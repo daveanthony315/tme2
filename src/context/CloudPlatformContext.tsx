@@ -19,6 +19,12 @@ import {
   clampNum,
   clampStr,
   ClientProposalStatus,
+  CrewChecklistItem,
+  CrewChecklistPriority,
+  CrewChecklistRecord,
+  CrewChecklistStatus,
+  CrewMessageChannel,
+  CrewMessageRecord,
   DEFAULT_FOUNDING_TENANT,
   DEFAULT_MASTER_TEMPLATES,
   DEFAULT_PUBLIC_PROFILE,
@@ -40,6 +46,7 @@ import {
   PlatformOwnerSection,
   PlatformRole,
   PublicProfileData,
+  QuoteLeadSource,
   QuoteRequestLead,
   QuoteRequestStatus,
   SharedProposalRoomSummary,
@@ -264,6 +271,8 @@ export interface CloudPlatformContextValue {
   expenses: ExpenseRecord[];
   quoteRequests: QuoteRequestLead[];
   sharedProposals: SharedProposalSnapshot[];
+  crewChecklists: CrewChecklistRecord[];
+  crewMessages: CrewMessageRecord[];
   publicProfile: PublicProfileData;
   loadingCloudData: boolean;
 
@@ -289,6 +298,29 @@ export interface CloudPlatformContextValue {
   }) => Promise<void>;
   toggleTimeEntryApproved: (id: string) => Promise<void>;
   deleteTimeEntry: (id: string) => Promise<void>;
+
+  // Employee Communications & Checklists CRUD
+  createCrewChecklist: (input: {
+    title: string;
+    projectName: string;
+    assignedTo: string;
+    dueDate: string;
+    priority: CrewChecklistPriority;
+    itemLabels: string[];
+    notes?: string;
+  }) => Promise<CrewChecklistRecord>;
+  toggleCrewChecklistItem: (checklistId: string, itemId: string) => Promise<void>;
+  updateCrewChecklistNotes: (checklistId: string, notes: string) => Promise<void>;
+  deleteCrewChecklist: (checklistId: string) => Promise<void>;
+  postCrewMessage: (input: {
+    channel: CrewMessageChannel;
+    projectName?: string;
+    body: string;
+    urgent?: boolean;
+    pinned?: boolean;
+  }) => Promise<void>;
+  toggleCrewMessagePinned: (messageId: string) => Promise<void>;
+  deleteCrewMessage: (messageId: string) => Promise<void>;
 
   // Expenses CRUD
   addExpense: (input: {
@@ -320,6 +352,8 @@ export interface CloudPlatformContextValue {
     projectCondition?: string;
     renovationProjectType?: string;
     isPreliminaryEstimate?: boolean;
+    leadSource?: QuoteLeadSource;
+    communicationOptIn?: boolean;
   }) => Promise<string>;
   updateLeadStatus: (
     leadId: string,
@@ -426,6 +460,12 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
   const [sharedProposals, setSharedProposals] = useState<SharedProposalSnapshot[]>(() =>
     readLocal<SharedProposalSnapshot[]>(localKey(FOUNDING_TENANT_ID, 'sharedProposals'), [])
   );
+  const [crewChecklists, setCrewChecklists] = useState<CrewChecklistRecord[]>(() =>
+    readLocal<CrewChecklistRecord[]>(localKey(FOUNDING_TENANT_ID, 'crewChecklists'), [])
+  );
+  const [crewMessages, setCrewMessages] = useState<CrewMessageRecord[]>(() =>
+    readLocal<CrewMessageRecord[]>(localKey(FOUNDING_TENANT_ID, 'crewMessages'), [])
+  );
   const [publicProfile, setPublicProfile] = useState<PublicProfileData>(() =>
     readLocal<PublicProfileData>(
       localKey(FOUNDING_TENANT_ID, 'publicProfile'),
@@ -484,6 +524,14 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(
     () => writeLocal(localKey(activeTenantId, 'sharedProposals'), sharedProposals),
     [activeTenantId, sharedProposals]
+  );
+  useEffect(
+    () => writeLocal(localKey(activeTenantId, 'crewChecklists'), crewChecklists),
+    [activeTenantId, crewChecklists]
+  );
+  useEffect(
+    () => writeLocal(localKey(activeTenantId, 'crewMessages'), crewMessages),
+    [activeTenantId, crewMessages]
   );
   useEffect(
     () => writeLocal(localKey(activeTenantId, 'publicProfile'), publicProfile),
@@ -987,6 +1035,102 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       )
     );
 
+    // 3b. Employee Checklists (Tenant Staff read & check off; Admin full control)
+    unsubs.push(
+      onSnapshot(
+        collection(db, 'tenants', activeTenantId, 'crewChecklists'),
+        (snap) => {
+          const rows: CrewChecklistRecord[] = snap.docs.map((d) => {
+            const v = d.data();
+            const createdTs = v.createdAt?.toDate ? v.createdAt.toDate() : null;
+            const rawItems = Array.isArray(v.items) ? v.items : [];
+            const items: CrewChecklistItem[] = rawItems.map((it: Record<string, unknown>, idx: number) => ({
+              id: String(it.id ?? `item_${idx}`),
+              label: String(it.label ?? ''),
+              done: Boolean(it.done ?? false),
+              completedBy: it.completedBy ? String(it.completedBy) : '',
+              completedAt: it.completedAt ? String(it.completedAt) : '',
+            }));
+            return {
+              id: d.id,
+              ownerId: String(v.ownerId ?? uid),
+              title: String(v.title ?? ''),
+              projectName: String(v.projectName ?? ''),
+              assignedTo: String(v.assignedTo ?? 'All Crew'),
+              dueDate: String(v.dueDate ?? ''),
+              priority: v.priority === 'urgent' ? 'urgent' : 'standard',
+              status:
+                v.status === 'completed' || v.status === 'in_progress'
+                  ? (v.status as CrewChecklistStatus)
+                  : 'open',
+              items,
+              notes: String(v.notes ?? ''),
+              createdAtLabel: createdTs ? createdTs.toLocaleDateString() : '',
+            };
+          });
+          rows.sort((a, b) => {
+            if (a.status === 'completed' && b.status !== 'completed') return 1;
+            if (a.status !== 'completed' && b.status === 'completed') return -1;
+            if (a.priority === 'urgent' && b.priority !== 'urgent') return -1;
+            if (a.priority !== 'urgent' && b.priority === 'urgent') return 1;
+            return b.id.localeCompare(a.id);
+          });
+          setCrewChecklists(rows);
+        },
+        (error) => {
+          handleFirestoreError(error, OperationType.LIST, `tenants/${activeTenantId}/crewChecklists`);
+        }
+      )
+    );
+
+    // 3c. Employee & Office Communications Feed (Tenant Staff read/post)
+    unsubs.push(
+      onSnapshot(
+        collection(db, 'tenants', activeTenantId, 'crewMessages'),
+        (snap) => {
+          const rows: CrewMessageRecord[] = snap.docs.map((d) => {
+            const v = d.data();
+            const createdTs = v.createdAt?.toDate ? v.createdAt.toDate() : null;
+            return {
+              id: d.id,
+              ownerId: String(v.ownerId ?? uid),
+              authorName: String(v.authorName ?? 'Team Member'),
+              authorRole:
+                v.authorRole === 'platform_owner' || v.authorRole === 'contractor_admin'
+                  ? v.authorRole
+                  : 'contractor_field',
+              channel:
+                v.channel === 'job_update' || v.channel === 'materials' || v.channel === 'safety'
+                  ? (v.channel as CrewMessageChannel)
+                  : 'general',
+              projectName: String(v.projectName ?? ''),
+              body: String(v.body ?? ''),
+              urgent: Boolean(v.urgent ?? false),
+              pinned: Boolean(v.pinned ?? false),
+              createdAtLabel: createdTs
+                ? createdTs.toLocaleString([], {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  })
+                : 'Just now',
+              createdAtMs: createdTs ? createdTs.getTime() : Date.now(),
+            };
+          });
+          rows.sort((a, b) => {
+            if (a.pinned && !b.pinned) return -1;
+            if (!a.pinned && b.pinned) return 1;
+            return (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0);
+          });
+          setCrewMessages(rows);
+        },
+        (error) => {
+          handleFirestoreError(error, OperationType.LIST, `tenants/${activeTenantId}/crewMessages`);
+        }
+      )
+    );
+
     // 4. Admin-Only Collections (Expenses, Quote Requests, Team Members & Invites)
     if (isContractorAdmin) {
       unsubs.push(
@@ -1041,6 +1185,15 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
                 renovationProjectType: v.renovationProjectType ? String(v.renovationProjectType) : undefined,
                 isPreliminaryEstimate:
                   typeof v.isPreliminaryEstimate === 'boolean' ? v.isPreliminaryEstimate : undefined,
+                leadSource:
+                  v.leadSource === 'save_pdf' ||
+                  v.leadSource === 'print_pdf' ||
+                  v.leadSource === 'forward_estimate' ||
+                  v.leadSource === 'quote_form'
+                    ? (v.leadSource as QuoteLeadSource)
+                    : undefined,
+                communicationOptIn:
+                  typeof v.communicationOptIn === 'boolean' ? v.communicationOptIn : undefined,
                 status: (v.status as QuoteRequestStatus) ?? 'new',
                 convertedEstimateId:
                   v.convertedEstimateId != null ? Number(v.convertedEstimateId) : null,
@@ -1150,6 +1303,8 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     setExpenses(readLocal<ExpenseRecord[]>(localKey(cleanId, 'expenses'), []));
     setQuoteRequests(readLocal<QuoteRequestLead[]>(localKey(cleanId, 'leads'), []));
     setSharedProposals(readLocal<SharedProposalSnapshot[]>(localKey(cleanId, 'sharedProposals'), []));
+    setCrewChecklists(readLocal<CrewChecklistRecord[]>(localKey(cleanId, 'crewChecklists'), []));
+    setCrewMessages(readLocal<CrewMessageRecord[]>(localKey(cleanId, 'crewMessages'), []));
     try {
       const url = new URL(window.location.href);
       if (cleanId === FOUNDING_TENANT_ID) url.searchParams.delete('tenant');
@@ -1821,7 +1976,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       const record: TimeEntryRecord = {
         id,
         ownerId: user?.uid ?? 'local_contractor',
-        employeeId: emp ? emp.id : makeSafeDocId('self'),
+        employeeId: emp ? emp.id : user?.uid ?? makeSafeDocId('self'),
         employeeName: emp
           ? emp.name
           : clampStr(user?.displayName || user?.email || 'Field Crew Member', 120),
@@ -1988,6 +2143,8 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       projectCondition?: string;
       renovationProjectType?: string;
       isPreliminaryEstimate?: boolean;
+      leadSource?: QuoteLeadSource;
+      communicationOptIn?: boolean;
     }) => {
       const id = makeSafeDocId('lead');
       const payload: Record<string, unknown> = {
@@ -2029,6 +2186,12 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       if (typeof input.isPreliminaryEstimate === 'boolean') {
         payload.isPreliminaryEstimate = input.isPreliminaryEstimate;
       }
+      if (input.leadSource) {
+        payload.leadSource = input.leadSource;
+      }
+      if (typeof input.communicationOptIn === 'boolean') {
+        payload.communicationOptIn = input.communicationOptIn;
+      }
 
       const path = `tenants/${activeTenantId}/quoteRequests/${id}`;
       try {
@@ -2056,6 +2219,8 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
           projectCondition: input.projectCondition,
           renovationProjectType: input.renovationProjectType,
           isPreliminaryEstimate: input.isPreliminaryEstimate,
+          leadSource: input.leadSource,
+          communicationOptIn: input.communicationOptIn,
           status: 'new',
           convertedEstimateId: null,
           createdAtLabel: new Date().toLocaleDateString(),
@@ -2066,6 +2231,259 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       return id;
     },
     [activeTenantId, isContractorAdmin]
+  );
+
+  // Employee Communications & Job Checklists CRUD
+  const createCrewChecklist = useCallback(
+    async (input: {
+      title: string;
+      projectName: string;
+      assignedTo: string;
+      dueDate: string;
+      priority: CrewChecklistPriority;
+      itemLabels: string[];
+      notes?: string;
+    }): Promise<CrewChecklistRecord> => {
+      const id = makeSafeDocId('chk');
+      const items: CrewChecklistItem[] = input.itemLabels
+        .map((label) => clampStr(label, 180))
+        .filter(Boolean)
+        .slice(0, 40)
+        .map((label, idx) => ({
+          id: `i_${idx + 1}_${Math.random().toString(36).slice(2, 6)}`,
+          label,
+          done: false,
+          completedBy: '',
+          completedAt: '',
+        }));
+
+      const record: CrewChecklistRecord = {
+        id,
+        ownerId: user?.uid ?? 'local_contractor',
+        title: clampStr(input.title, 160) || 'Job-Site Checklist',
+        projectName: clampStr(input.projectName, 200),
+        assignedTo: clampStr(input.assignedTo, 120) || 'All Crew',
+        dueDate: clampStr(input.dueDate, 32),
+        priority: input.priority === 'urgent' ? 'urgent' : 'standard',
+        status: 'open',
+        items,
+        notes: clampStr(input.notes, 1000),
+        createdAtLabel: new Date().toLocaleDateString(),
+      };
+
+      if (isVerifiedContractor && user) {
+        const path = `tenants/${activeTenantId}/crewChecklists/${id}`;
+        try {
+          await setDoc(doc(db, 'tenants', activeTenantId, 'crewChecklists', id), {
+            ownerId: user.uid,
+            title: record.title,
+            projectName: record.projectName,
+            assignedTo: record.assignedTo,
+            dueDate: record.dueDate,
+            priority: record.priority,
+            status: record.status,
+            items: record.items,
+            notes: record.notes,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } catch (error) {
+          handleFirestoreError(error, OperationType.CREATE, path);
+        }
+      } else {
+        setCrewChecklists((prev) => [record, ...prev]);
+      }
+
+      return record;
+    },
+    [isVerifiedContractor, user, activeTenantId]
+  );
+
+  const toggleCrewChecklistItem = useCallback(
+    async (checklistId: string, itemId: string) => {
+      const target = crewChecklists.find((c) => c.id === checklistId);
+      if (!target) return;
+      const actorName = clampStr(user?.displayName || user?.email || 'Crew Member', 120);
+      const stamp = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      const nextItems: CrewChecklistItem[] = target.items.map((it) =>
+        it.id === itemId
+          ? {
+              ...it,
+              done: !it.done,
+              completedBy: !it.done ? actorName : '',
+              completedAt: !it.done ? stamp : '',
+            }
+          : it
+      );
+      const doneCount = nextItems.filter((i) => i.done).length;
+      const nextStatus: CrewChecklistStatus =
+        nextItems.length > 0 && doneCount === nextItems.length
+          ? 'completed'
+          : doneCount > 0
+            ? 'in_progress'
+            : 'open';
+
+      if (isVerifiedContractor && user) {
+        const path = `tenants/${activeTenantId}/crewChecklists/${checklistId}`;
+        try {
+          await updateDoc(doc(db, 'tenants', activeTenantId, 'crewChecklists', checklistId), {
+            items: nextItems,
+            status: nextStatus,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (error) {
+          handleFirestoreError(error, OperationType.UPDATE, path);
+        }
+      } else {
+        setCrewChecklists((prev) =>
+          prev.map((c) =>
+            c.id === checklistId ? { ...c, items: nextItems, status: nextStatus } : c
+          )
+        );
+      }
+    },
+    [crewChecklists, isVerifiedContractor, user, activeTenantId]
+  );
+
+  const updateCrewChecklistNotes = useCallback(
+    async (checklistId: string, notes: string) => {
+      const cleanNotes = clampStr(notes, 1000);
+      if (isVerifiedContractor && user) {
+        const path = `tenants/${activeTenantId}/crewChecklists/${checklistId}`;
+        try {
+          await updateDoc(doc(db, 'tenants', activeTenantId, 'crewChecklists', checklistId), {
+            notes: cleanNotes,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (error) {
+          handleFirestoreError(error, OperationType.UPDATE, path);
+        }
+      } else {
+        setCrewChecklists((prev) =>
+          prev.map((c) => (c.id === checklistId ? { ...c, notes: cleanNotes } : c))
+        );
+      }
+    },
+    [isVerifiedContractor, user, activeTenantId]
+  );
+
+  const deleteCrewChecklist = useCallback(
+    async (checklistId: string) => {
+      if (!isContractorAdmin) return;
+      if (user) {
+        const path = `tenants/${activeTenantId}/crewChecklists/${checklistId}`;
+        try {
+          await deleteDoc(doc(db, 'tenants', activeTenantId, 'crewChecklists', checklistId));
+        } catch (error) {
+          handleFirestoreError(error, OperationType.DELETE, path);
+        }
+      } else {
+        setCrewChecklists((prev) => prev.filter((c) => c.id !== checklistId));
+      }
+    },
+    [isContractorAdmin, user, activeTenantId]
+  );
+
+  const postCrewMessage = useCallback(
+    async (input: {
+      channel: CrewMessageChannel;
+      projectName?: string;
+      body: string;
+      urgent?: boolean;
+      pinned?: boolean;
+    }) => {
+      const cleanBody = clampStr(input.body, 1500);
+      if (!cleanBody) return;
+      const id = makeSafeDocId('msg');
+      const authorName = clampStr(user?.displayName || user?.email || 'Team Member', 120);
+      const authorRole: 'platform_owner' | 'contractor_admin' | 'contractor_field' =
+        platformRole === 'platform_owner'
+          ? 'platform_owner'
+          : platformRole === 'contractor_admin'
+            ? 'contractor_admin'
+            : 'contractor_field';
+      const pinned = isContractorAdmin ? Boolean(input.pinned) : false;
+      const urgent = Boolean(input.urgent);
+      const projectName = clampStr(input.projectName, 200);
+
+      if (isVerifiedContractor && user) {
+        const path = `tenants/${activeTenantId}/crewMessages/${id}`;
+        try {
+          await setDoc(doc(db, 'tenants', activeTenantId, 'crewMessages', id), {
+            ownerId: user.uid,
+            authorName,
+            authorRole,
+            channel: input.channel,
+            projectName,
+            body: cleanBody,
+            urgent,
+            pinned,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } catch (error) {
+          handleFirestoreError(error, OperationType.CREATE, path);
+        }
+      } else {
+        setCrewMessages((prev) => [
+          {
+            id,
+            ownerId: user?.uid ?? 'local_contractor',
+            authorName,
+            authorRole,
+            channel: input.channel,
+            projectName,
+            body: cleanBody,
+            urgent,
+            pinned,
+            createdAtLabel: 'Just now',
+            createdAtMs: Date.now(),
+          },
+          ...prev,
+        ]);
+      }
+    },
+    [isVerifiedContractor, isContractorAdmin, user, platformRole, activeTenantId]
+  );
+
+  const toggleCrewMessagePinned = useCallback(
+    async (messageId: string) => {
+      if (!isContractorAdmin) return;
+      const target = crewMessages.find((m) => m.id === messageId);
+      if (!target) return;
+      if (user) {
+        const path = `tenants/${activeTenantId}/crewMessages/${messageId}`;
+        try {
+          await updateDoc(doc(db, 'tenants', activeTenantId, 'crewMessages', messageId), {
+            pinned: !target.pinned,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (error) {
+          handleFirestoreError(error, OperationType.UPDATE, path);
+        }
+      } else {
+        setCrewMessages((prev) =>
+          prev.map((m) => (m.id === messageId ? { ...m, pinned: !m.pinned } : m))
+        );
+      }
+    },
+    [isContractorAdmin, crewMessages, user, activeTenantId]
+  );
+
+  const deleteCrewMessage = useCallback(
+    async (messageId: string) => {
+      if (isVerifiedContractor && user) {
+        const path = `tenants/${activeTenantId}/crewMessages/${messageId}`;
+        try {
+          await deleteDoc(doc(db, 'tenants', activeTenantId, 'crewMessages', messageId));
+        } catch (error) {
+          handleFirestoreError(error, OperationType.DELETE, path);
+        }
+      } else {
+        setCrewMessages((prev) => prev.filter((m) => m.id !== messageId));
+      }
+    },
+    [isVerifiedContractor, user, activeTenantId]
   );
 
   const updateLeadStatus = useCallback(
@@ -2433,6 +2851,8 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     expenses,
     quoteRequests,
     sharedProposals,
+    crewChecklists,
+    crewMessages,
     publicProfile,
     loadingCloudData,
     addEmployee,
@@ -2441,6 +2861,13 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     addTimeEntry,
     toggleTimeEntryApproved,
     deleteTimeEntry,
+    createCrewChecklist,
+    toggleCrewChecklistItem,
+    updateCrewChecklistNotes,
+    deleteCrewChecklist,
+    postCrewMessage,
+    toggleCrewMessagePinned,
+    deleteCrewMessage,
     addExpense,
     deleteExpense,
     submitPublicQuoteRequest,

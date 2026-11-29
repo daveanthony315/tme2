@@ -19,6 +19,7 @@ import { useEstimator } from '../context/EstimatorContext';
 import { EstimatorEngine } from '../domain/estimatorEngine';
 import {
   CustomerEstimateSummaryPayload,
+  CustomerRegisteredContact,
   CustomerSelfEstimatorCard,
 } from './CustomerSelfEstimatorCard';
 import { PWAInstallButton } from '../components/PWAInstallButton';
@@ -68,6 +69,9 @@ export const PublicWebsiteView: React.FC = () => {
     signIn,
     authBusy,
     isPlatformOwner,
+    isContractorAdmin,
+    isFieldUser,
+    isVerifiedContractor,
     submitPublicQuoteRequest,
   } = useCloudPlatform();
   const { priceBook, settings } = useEstimator();
@@ -154,6 +158,8 @@ export const PublicWebsiteView: React.FC = () => {
         projectCondition: attachedEstimate?.projectCondition,
         renovationProjectType: attachedEstimate?.renovationProjectType,
         isPreliminaryEstimate: attachedEstimate ? true : undefined,
+        leadSource: 'quote_form',
+        communicationOptIn: true,
       });
       setSubmittedRefId(refId);
       setLeadName('');
@@ -473,6 +479,11 @@ export const PublicWebsiteView: React.FC = () => {
             publicProfile={publicProfile}
             externalCategoryTrigger={externalCategoryTrigger}
             onSendToQuote={handleSendEstimateToQuote}
+            onCustomerRegistered={(contact: CustomerRegisteredContact) => {
+              if (!leadName) setLeadName(contact.name);
+              if (!leadEmail) setLeadEmail(contact.email);
+              if (!leadPhone && contact.phone) setLeadPhone(contact.phone);
+            }}
           />
         </div>
       </section>
@@ -849,22 +860,35 @@ export const PublicWebsiteView: React.FC = () => {
                     Request a Quote
                   </button>
                 </li>
+                {isContractorAdmin && (
+                  <li>
+                    <button
+                      type="button"
+                      onClick={openAdminSuite}
+                      className="text-[#94C1D9] hover:text-white font-semibold transition-colors cursor-pointer"
+                    >
+                      Contractor Web Admin Suite
+                    </button>
+                  </li>
+                )}
+                {isVerifiedContractor && (
+                  <li>
+                    <button
+                      type="button"
+                      onClick={openFieldApp}
+                      className="hover:text-white transition-colors cursor-pointer"
+                    >
+                      Contractor Field App
+                    </button>
+                  </li>
+                )}
                 <li>
                   <button
                     type="button"
-                    onClick={openAdminSuite}
-                    className="text-[#94C1D9] hover:text-white font-semibold transition-colors cursor-pointer"
-                  >
-                    Contractor Web Admin Suite
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={openFieldApp}
+                    onClick={() => setMode('privacy_policy')}
                     className="hover:text-white transition-colors cursor-pointer"
                   >
-                    Contractor Field App
+                    Privacy Policy
                   </button>
                 </li>
               </ul>
@@ -883,39 +907,62 @@ export const PublicWebsiteView: React.FC = () => {
               >
                 Privacy Policy
               </button>
-              {!user && (
-                <button
-                  type="button"
-                  disabled={authBusy}
-                  onClick={() => void signIn()}
-                  className="hover:text-white/80 transition-colors cursor-pointer"
-                >
-                  {authBusy ? 'Signing in...' : 'Contractor Sign-In'}
-                </button>
+              {!user ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={authBusy}
+                    onClick={() => void signIn()}
+                    className="hover:text-white/80 transition-colors cursor-pointer"
+                  >
+                    {authBusy ? 'Signing in...' : 'Staff Sign-In'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openAdminSuite}
+                    className="hover:text-white/80 transition-colors cursor-pointer"
+                  >
+                    Admin Login
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openFieldApp}
+                    className="hover:text-white/80 transition-colors cursor-pointer"
+                  >
+                    Crew Login
+                  </button>
+                </>
+              ) : (
+                <>
+                  {isPlatformOwner && (
+                    <button
+                      type="button"
+                      onClick={() => setMode('platform_owner')}
+                      className="text-orange-300 hover:text-orange-200 font-semibold transition-colors cursor-pointer"
+                    >
+                      Platform Owner
+                    </button>
+                  )}
+                  {isContractorAdmin && (
+                    <button
+                      type="button"
+                      onClick={openAdminSuite}
+                      className="hover:text-white/80 transition-colors cursor-pointer"
+                    >
+                      Contractor Admin
+                    </button>
+                  )}
+                  {(isVerifiedContractor || isFieldUser) && (
+                    <button
+                      type="button"
+                      onClick={openFieldApp}
+                      className="hover:text-white/80 transition-colors cursor-pointer"
+                    >
+                      Field App
+                    </button>
+                  )}
+                </>
               )}
-              {isPlatformOwner && (
-                <button
-                  type="button"
-                  onClick={() => setMode('platform_owner')}
-                  className="text-orange-300 hover:text-orange-200 font-semibold transition-colors cursor-pointer"
-                >
-                  Platform Owner
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={openAdminSuite}
-                className="hover:text-white/80 transition-colors cursor-pointer"
-              >
-                Contractor Admin
-              </button>
-              <button
-                type="button"
-                onClick={openFieldApp}
-                className="hover:text-white/80 transition-colors cursor-pointer"
-              >
-                Field App
-              </button>
             </div>
           </div>
         </div>

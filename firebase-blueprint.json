@@ -542,7 +542,7 @@
       "properties": {
         "name": { "type": "string", "minLength": 2, "maxLength": 120 },
         "email": { "type": "string", "minLength": 5, "maxLength": 180 },
-        "phone": { "type": "string", "minLength": 7, "maxLength": 40 },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 40 },
         "address": { "type": "string", "maxLength": 240 },
         "serviceType": { "type": "string", "minLength": 2, "maxLength": 100 },
         "timeline": { "type": "string", "maxLength": 60 },
@@ -556,6 +556,11 @@
         "projectCondition": { "type": "string", "maxLength": 200 },
         "renovationProjectType": { "type": "string", "maxLength": 120 },
         "isPreliminaryEstimate": { "type": "boolean" },
+        "leadSource": {
+          "type": "string",
+          "enum": ["quote_form", "save_pdf", "print_pdf", "forward_estimate"]
+        },
+        "communicationOptIn": { "type": "boolean" },
         "status": { "type": "string", "enum": ["new", "contacted", "converted", "archived"] },
         "convertedEstimateId": { "type": "number" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -674,6 +679,85 @@
         "heroSubheadline",
         "updatedAt"
       ]
+    },
+    "CrewChecklistRecord": {
+      "title": "CrewChecklistRecord",
+      "description": "Tenant-isolated job-site checklist shared between Contractor Admin and Field Crew employees.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "projectName": { "type": "string", "maxLength": 200 },
+        "assignedTo": { "type": "string", "maxLength": 120 },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "priority": { "type": "string", "enum": ["standard", "urgent"] },
+        "status": { "type": "string", "enum": ["open", "in_progress", "completed"] },
+        "items": {
+          "type": "array",
+          "description": "Bounded list of up to 40 checklist task items."
+        },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "projectName",
+        "assignedTo",
+        "dueDate",
+        "priority",
+        "status",
+        "items",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CrewMessageRecord": {
+      "title": "CrewMessageRecord",
+      "description": "Tenant-isolated internal employee and office communication feed message.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "authorRole": {
+          "type": "string",
+          "enum": ["platform_owner", "contractor_admin", "contractor_field"]
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["general", "job_update", "materials", "safety"]
+        },
+        "projectName": { "type": "string", "maxLength": 200 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "urgent": { "type": "boolean" },
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "authorName",
+        "authorRole",
+        "channel",
+        "projectName",
+        "body",
+        "urgent",
+        "pinned",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -735,7 +819,15 @@
     },
     "/tenants/{tenantId}/quoteRequests/{requestId}": {
       "schema": { "$ref": "#/entities/QuoteRequestLead" },
-      "description": "Tenant-isolated homeowner quote leads (public write-only, Admin read/manage)."
+      "description": "Tenant-isolated homeowner quote leads and registered preliminary estimate captures (public write-only, Admin read/manage)."
+    },
+    "/tenants/{tenantId}/crewChecklists/{checklistId}": {
+      "schema": { "$ref": "#/entities/CrewChecklistRecord" },
+      "description": "Tenant-isolated job-site checklists for Field Crew employees and Contractor Admins."
+    },
+    "/tenants/{tenantId}/crewMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/CrewMessageRecord" },
+      "description": "Tenant-isolated internal crew and office communication feed."
     },
     "/sharedProposals/{shareId}": {
       "schema": { "$ref": "#/entities/SharedProposalSnapshot" },

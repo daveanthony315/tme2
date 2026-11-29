@@ -2,6 +2,7 @@ import React from 'react';
 import {
   BookOpen,
   Calculator,
+  ClipboardCheck,
   Clock,
   FileCheck2,
   FilePlus2,
@@ -41,7 +42,7 @@ export const HomeScreen: React.FC = () => {
     startNewEstimate,
     startNewProposal,
   } = useEstimator();
-  const { isFieldUser, timeEntries } = useCloudPlatform();
+  const { isFieldUser, timeEntries, crewChecklists, crewMessages } = useCloudPlatform();
 
   const savedEstimatesCount = savedProposals.filter(
     (p) => p.docType === DocumentType.ESTIMATE
@@ -50,6 +51,7 @@ export const HomeScreen: React.FC = () => {
     (p) => p.docType === DocumentType.PROPOSAL
   ).length;
   const loggedHoursTotal = timeEntries.reduce((sum, t) => sum + (t.hours || 0), 0);
+  const openChecklistsCount = crewChecklists.filter((c) => c.status !== 'completed').length;
 
   const brandLogoSrc = resolveBrandLogoSrc(settings);
   const mascotSrc = resolveMascotSrc(settings);
@@ -136,15 +138,15 @@ export const HomeScreen: React.FC = () => {
                 accent: palette.accent,
               },
               {
-                label: 'Customers',
-                value: customers.length,
-                route: 'customers' as const,
+                label: 'Open Checklists',
+                value: openChecklistsCount,
+                route: 'crew_hub' as const,
                 accent: palette.success,
               },
               {
-                label: 'Material Calcs',
-                value: 9,
-                route: 'materials' as const,
+                label: 'Crew Messages',
+                value: crewMessages.length,
+                route: 'crew_hub' as const,
                 accent: palette.brandHighlight,
               },
             ]
@@ -334,6 +336,12 @@ export const HomeScreen: React.FC = () => {
           {(isFieldUser
             ? [
                 {
+                  title: 'Crew Comms & Checklists',
+                  subtitle: `${openChecklistsCount} open job checklist${openChecklistsCount === 1 ? '' : 's'} · ${crewMessages.length} crew feed message${crewMessages.length === 1 ? '' : 's'} synced live with office.`,
+                  icon: ClipboardCheck,
+                  route: 'crew_hub' as const,
+                },
+                {
                   title: 'Material Calculators',
                   subtitle:
                     'Consolidated project takeoff plus 9 standalone calculators (Flooring, Paint, Roofing, Drywall, Framing, Concrete, CMU, Siding, Excavation).',
@@ -356,6 +364,12 @@ export const HomeScreen: React.FC = () => {
                 },
               ]
             : [
+                {
+                  title: 'Crew Comms & Checklists',
+                  subtitle: `${openChecklistsCount} active checklist${openChecklistsCount === 1 ? '' : 's'} · ${crewMessages.length} team message${crewMessages.length === 1 ? '' : 's'} for field employees.`,
+                  icon: ClipboardCheck,
+                  route: 'crew_hub' as const,
+                },
                 {
                   title: 'Price Book & Timeframes',
                   subtitle: `${priceBook.length} editable items, bulk category updates, JSON backup & project duration benchmarks.`,

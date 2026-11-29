@@ -35,6 +35,7 @@ export type WebAdminSection =
   | 'price_book'
   | 'customers'
   | 'time_management'
+  | 'crew_hub'
   | 'reports'
   | 'settings';
 
@@ -230,6 +231,8 @@ export interface ExpenseRecord {
 
 export type QuoteRequestStatus = 'new' | 'contacted' | 'converted' | 'archived';
 
+export type QuoteLeadSource = 'quote_form' | 'save_pdf' | 'print_pdf' | 'forward_estimate';
+
 export interface QuoteRequestLead {
   id: string;
   name: string;
@@ -248,10 +251,100 @@ export interface QuoteRequestLead {
   projectCondition?: string;
   renovationProjectType?: string;
   isPreliminaryEstimate?: boolean;
+  leadSource?: QuoteLeadSource;
+  communicationOptIn?: boolean;
   status: QuoteRequestStatus;
   convertedEstimateId?: number | null;
   createdAtLabel?: string;
 }
+
+export type CrewChecklistStatus = 'open' | 'in_progress' | 'completed';
+export type CrewChecklistPriority = 'standard' | 'urgent';
+
+export interface CrewChecklistItem {
+  id: string;
+  label: string;
+  done: boolean;
+  completedBy?: string;
+  completedAt?: string;
+}
+
+export interface CrewChecklistRecord {
+  id: string;
+  ownerId: string;
+  title: string;
+  projectName: string;
+  assignedTo: string;
+  dueDate: string;
+  priority: CrewChecklistPriority;
+  status: CrewChecklistStatus;
+  items: CrewChecklistItem[];
+  notes: string;
+  createdAtLabel?: string;
+}
+
+export type CrewMessageChannel = 'general' | 'job_update' | 'materials' | 'safety';
+
+export const CREW_MESSAGE_CHANNEL_LABELS: Record<CrewMessageChannel, string> = {
+  general: 'General',
+  job_update: 'Job Update',
+  materials: 'Materials & Runs',
+  safety: 'Site Safety',
+};
+
+export interface CrewMessageRecord {
+  id: string;
+  ownerId: string;
+  authorName: string;
+  authorRole: 'platform_owner' | 'contractor_admin' | 'contractor_field';
+  channel: CrewMessageChannel;
+  projectName: string;
+  body: string;
+  urgent: boolean;
+  pinned: boolean;
+  createdAtLabel?: string;
+  createdAtMs?: number;
+}
+
+export const CREW_CHECKLIST_TEMPLATES: {
+  id: string;
+  title: string;
+  items: string[];
+}[] = [
+  {
+    id: 'site_opening',
+    title: 'Daily Job-Site Opening & Protection',
+    items: [
+      'Confirm homeowner access & lockbox code',
+      'Lay floor protection / drop cloths on walkways',
+      'Verify material delivery matches job takeoff',
+      'Check power, water shutoffs, and work-zone safety',
+      'Review daily scope priorities with lead',
+    ],
+  },
+  {
+    id: 'interior_punch',
+    title: 'Interior Finish & Walkthrough Punch List',
+    items: [
+      'Inspect drywall seams, corners, and paint cut lines',
+      'Check trim miter joints, caulking, and nail holes',
+      'Verify doors, hardware, and transitions operate smoothly',
+      'Vacuum work area and wipe finished surfaces',
+      'Capture completion photos for office records',
+    ],
+  },
+  {
+    id: 'eod_lockup',
+    title: 'End-of-Day Cleanup & Lockup',
+    items: [
+      'Sweep debris and bag trash for haul-off',
+      'Stage tools and secure cords out of traffic paths',
+      'Log daily crew hours in Field Time Log',
+      'Post material needs or next-day blockers in Crew Messages',
+      'Confirm doors, windows, and gates are locked',
+    ],
+  },
+];
 
 export interface SharedProposalRoomSummary {
   name: string;

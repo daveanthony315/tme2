@@ -88,7 +88,18 @@ function esc(text: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeImgSrc(raw: string | undefined | null, fallback: string): string {
+  const candidate = (raw || '').trim();
+  if (!candidate) return esc(fallback);
+  const allowed =
+    /^https?:\/\//i.test(candidate) ||
+    /^(\.?\/)?assets\//i.test(candidate) ||
+    /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(candidate);
+  return esc(allowed ? candidate : fallback);
 }
 
 export function buildDocumentNumber(
@@ -278,11 +289,11 @@ export function buildEstimateHtml(
       </div>`
     : '';
 
-  const emblemSrc = settings.customHeaderEmblemPath || DEFAULT_BRAND_EMBLEM;
+  const emblemSrc = safeImgSrc(settings.customHeaderEmblemPath, DEFAULT_BRAND_EMBLEM);
   const fullLogoSrc =
     settings.pdfLogoMode === PdfLogoMode.CUSTOM_PDF_IMAGE && settings.customPdfLogoPath
-      ? settings.customPdfLogoPath
-      : settings.customBrandLogoPath || DEFAULT_BRAND_LOGO;
+      ? safeImgSrc(settings.customPdfLogoPath, DEFAULT_BRAND_LOGO)
+      : safeImgSrc(settings.customBrandLogoPath, DEFAULT_BRAND_LOGO);
 
   const showBadge = settings.pdfShowBrandBadge && settings.pdfLogoMode !== PdfLogoMode.HIDDEN;
   let badgeHtml = '';
@@ -290,7 +301,7 @@ export function buildEstimateHtml(
     if (settings.pdfLogoMode === PdfLogoMode.TEXT_BADGE) {
       badgeHtml = `<div class='brand-badge' style='color:#1D2B3A;font-size:12px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;'>${esc(companyHeading)} · ${esc(docWord)}</div>`;
     } else if (settings.pdfLogoMode === PdfLogoMode.CUSTOM_PDF_IMAGE && settings.customPdfLogoPath) {
-      badgeHtml = `<div class='brand-badge'><img src='${settings.customPdfLogoPath}' style='height:44px;width:auto;max-width:220px;object-fit:contain;background:transparent;' /></div>`;
+      badgeHtml = `<div class='brand-badge'><img src='${fullLogoSrc}' style='height:44px;width:auto;max-width:220px;object-fit:contain;background:transparent;' /></div>`;
     } else {
       const useEmblem = settings.pdfLogoMode !== PdfLogoMode.LOCKUP_ONLY;
       const useLockup = settings.pdfLogoMode !== PdfLogoMode.EMBLEM_ONLY;
@@ -509,8 +520,8 @@ export function buildCustomerPreliminaryEstimateHtml(
       day: 'numeric',
     });
   const companyHeading = (payload.companyName || 'THE HOUSE DR CNY').toUpperCase();
-  const logoSrc = payload.logoUrl || DEFAULT_BRAND_LOGO;
-  const emblemSrc = payload.emblemUrl || DEFAULT_BRAND_EMBLEM;
+  const logoSrc = safeImgSrc(payload.logoUrl, DEFAULT_BRAND_LOGO);
+  const emblemSrc = safeImgSrc(payload.emblemUrl, DEFAULT_BRAND_EMBLEM);
 
   const rangeText = `${EstimatorEngine.formatMoney(payload.lowEstimate, cur)} – ${EstimatorEngine.formatMoney(payload.highEstimate, cur)}`;
 

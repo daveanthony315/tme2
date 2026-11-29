@@ -1887,5 +1887,6 @@ export type AppRoute =
   | 'materials'
   | 'customers'
   | 'field_time_log'
+  | 'crew_hub'
   | 'settings'
   | 'privacy_policy';

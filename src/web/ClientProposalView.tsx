@@ -21,7 +21,7 @@ export const ClientProposalView: React.FC = () => {
     fetchSharedProposal,
     submitClientProposalResponse,
     setMode,
-    user,
+    isContractorAdmin,
     publicProfile,
   } = useCloudPlatform();
 
@@ -144,11 +144,11 @@ export const ClientProposalView: React.FC = () => {
         <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <button
             type="button"
-            onClick={() => setMode(user ? 'web_admin' : 'public_site')}
+            onClick={() => setMode(isContractorAdmin ? 'web_admin' : 'public_site')}
             className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-100 hover:text-white cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" />
-            {user ? 'Back to Admin Portal' : 'Back to Website'}
+            {isContractorAdmin ? 'Back to Admin Portal' : 'Back to Website'}
           </button>
           <div className="flex items-center gap-2">
             <button

@@ -766,15 +766,26 @@ export const AdminLeadsSection: React.FC = () => {
                     </span>
                   )}
                   <span className="text-xs text-slate-400">· {lead.createdAtLabel}</span>
+                  <span className="text-xs font-semibold text-slate-500">
+                    ·{' '}
+                    {lead.leadSource === 'save_pdf' || lead.leadSource === 'print_pdf'
+                      ? 'Email Gate · Saved/Printed PDF'
+                      : lead.leadSource === 'forward_estimate'
+                        ? 'Email Gate · Forwarded Estimate'
+                        : 'Website Quote Form'}
+                  </span>
                   {lead.status !== 'converted' && (
                     <span className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-0.5">
-                      Preliminary Estimate · Pending Contractor Review
+                      Preliminary Estimate · Pending Review
                     </span>
                   )}
                 </div>
                 <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-600">
-                  <span className="font-mono">{lead.phone}</span>
+                  {lead.phone && <span className="font-mono">{lead.phone}</span>}
                   <span>{lead.email}</span>
+                  {lead.communicationOptIn && (
+                    <span className="text-emerald-700 font-semibold">Email comms opted in</span>
+                  )}
                   {lead.address && <span>{lead.address}</span>}
                   {lead.timeline && <span>Timeline: {lead.timeline}</span>}
                 </div>
@@ -806,6 +817,12 @@ export const AdminLeadsSection: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <a
+                  href={`mailto:${encodeURIComponent(lead.email)}?subject=${encodeURIComponent(`Your Preliminary ${lead.serviceType} Estimate`)}`}
+                  className="px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold"
+                >
+                  Email Client
+                </a>
                 <select
                   value={lead.status}
                   onChange={(e) =>

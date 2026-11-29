@@ -35,7 +35,9 @@ service cloud.firestore {
 
     // Zero-DB-read Platform Owner gate safe for list rules (Pillar 8)
     function isPlatformOwner() {
-      return isVerifiedUser() && request.auth.token.email == 'daveanthony315@gmail.com';
+      return isVerifiedUser() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'daveanthony315@gmail.com';
     }
 
     // Legacy single-tenant admin compatibility
@@ -376,11 +378,12 @@ service cloud.firestore {
           'estimatedSqFt', 'ballparkLow', 'ballparkHigh', 'scopeDescription',
           'measurementsSummary', 'projectDescription', 'additionalNotes',
           'projectCondition', 'renovationProjectType', 'isPreliminaryEstimate',
+          'leadSource', 'communicationOptIn',
           'status', 'convertedEstimateId', 'createdAt', 'updatedAt'
         ]) &&
         isValidString(data.name, 2, 120) &&
         isValidString(data.email, 5, 180) &&
-        isValidString(data.phone, 7, 40) &&
+        isValidString(data.phone, 0, 40) &&
         isValidString(data.address, 0, 240) &&
         isValidString(data.serviceType, 2, 100) &&
         isValidString(data.timeline, 0, 60) &&
@@ -394,8 +397,54 @@ service cloud.firestore {
         isValidOptionalString(data, 'projectCondition', 200) &&
         isValidOptionalString(data, 'renovationProjectType', 120) &&
         (!('isPreliminaryEstimate' in data) || data.isPreliminaryEstimate is bool) &&
+        (!('leadSource' in data) || data.leadSource in ['quote_form', 'save_pdf', 'print_pdf', 'forward_estimate']) &&
+        (!('communicationOptIn' in data) || data.communicationOptIn is bool) &&
         data.status in ['new', 'contacted', 'converted', 'archived'] &&
         (!('convertedEstimateId' in data) || data.convertedEstimateId == null || data.convertedEstimateId is number) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCrewChecklist(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'projectName', 'assignedTo', 'dueDate',
+          'priority', 'status', 'items', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'title', 'projectName', 'assignedTo', 'dueDate',
+          'priority', 'status', 'items', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidString(data.title, 1, 160) &&
+        isValidString(data.projectName, 0, 200) &&
+        isValidString(data.assignedTo, 0, 120) &&
+        isValidString(data.dueDate, 0, 32) &&
+        data.priority in ['standard', 'urgent'] &&
+        data.status in ['open', 'in_progress', 'completed'] &&
+        data.items is list && data.items.size() <= 40 &&
+        (data.items.size() == 0 || data.items[0] is map) &&
+        isValidString(data.notes, 0, 1000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCrewMessage(data) {
+      return data.keys().hasAll([
+          'ownerId', 'authorName', 'authorRole', 'channel', 'projectName',
+          'body', 'urgent', 'pinned', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'authorName', 'authorRole', 'channel', 'projectName',
+          'body', 'urgent', 'pinned', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidString(data.authorName, 1, 120) &&
+        data.authorRole in ['platform_owner', 'contractor_admin', 'contractor_field'] &&
+        data.channel in ['general', 'job_update', 'materials', 'safety'] &&
+        isValidString(data.projectName, 0, 200) &&
+        isValidString(data.body, 1, 1500) &&
+        data.urgent is bool &&
+        data.pinned is bool &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -484,7 +533,7 @@ service cloud.firestore {
 
     // Platform Owner Master Templates & Global Config
     match /platformConfig/{configId} {
-      allow get: if isValidId(configId) && isVerifiedUser();
+      allow get: if isValidId(configId) && isPlatformOwner();
       allow list: if isPlatformOwner();
       allow create, update: if isValidId(configId) &&
         isPlatformOwner() &&
@@ -513,7 +562,11 @@ service cloud.firestore {
         isValidUserMembership(incoming()) &&
         incoming().uid == uid &&
         incoming().updatedAt == request.time &&
-        (isPlatformOwner() || (isVerifiedUser() && request.auth.uid == uid));
+        (isPlatformOwner() || (
+          isVerifiedUser() &&
+          request.auth.uid == uid &&
+          incoming().email == request.auth.token.email
+        ));
       allow update: if isValidId(uid) &&
         isValidUserMembership(incoming()) &&
         incoming().uid == existing().uid &&
@@ -521,6 +574,7 @@ service cloud.firestore {
         (isPlatformOwner() || (
           isVerifiedUser() &&
           request.auth.uid == uid &&
+          incoming().email == request.auth.token.email &&
           incoming().diff(existing()).affectedKeys().hasOnly([
             'email', 'tenantIds', 'rolesByTenant', 'defaultTenantId', 'updatedAt'
           ])
@@ -654,7 +708,7 @@ service cloud.firestore {
         );
       }
 
-      // Tenant-Isolated Estimates & Proposals (Field Users + Admins can create/edit; Admins delete)
+      // Tenant-Isolated Estimates & Proposals (Field Users: draft estimates only; Admins: full access)
       match /estimates/{estimateId} {
         allow get: if isValidId(tenantId) && isValidId(estimateId) && isTenantStaff(tenantId);
         allow list: if isValidId(tenantId) && isTenantStaff(tenantId);
@@ -663,20 +717,27 @@ service cloud.firestore {
           isValidEstimate(incoming()) &&
           incoming().ownerId == request.auth.uid &&
           incoming().createdAt == request.time &&
-          incoming().updatedAt == request.time;
+          incoming().updatedAt == request.time && (
+            isTenantAdmin(tenantId) ||
+            (incoming().docType == 'estimate' && incoming().status == 'draft' && !('shareToken' in incoming()))
+          );
         allow update: if isValidId(tenantId) && isValidId(estimateId) &&
           isTenantStaff(tenantId) &&
           isValidEstimate(incoming()) &&
           incoming().ownerId == existing().ownerId &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time && (
-            isTenantAdmin(tenantId) ||
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'docType', 'status', 'customerId', 'customer', 'project', 'date', 'validUntil',
-              'depositPercentText', 'termsText', 'estimateSide', 'discountText', 'taxText',
-              'total', 'laborTotal', 'materialsTotal', 'estimatedHours', 'rooms',
-              'manualMaterials', 'revisionNotes', 'shareToken', 'savedAt', 'updatedAt'
-            ])
+            isTenantAdmin(tenantId) || (
+              existing().docType == 'estimate' &&
+              incoming().docType == 'estimate' &&
+              incoming().status == 'draft' &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'customerId', 'customer', 'project', 'date', 'estimateSide',
+                'discountText', 'taxText', 'total', 'laborTotal', 'materialsTotal',
+                'estimatedHours', 'rooms', 'manualMaterials', 'revisionNotes',
+                'savedAt', 'updatedAt'
+              ])
+            )
           );
         allow delete: if isValidId(tenantId) && isValidId(estimateId) && isTenantAdmin(tenantId);
       }
@@ -777,8 +838,20 @@ service cloud.firestore {
           incoming().ownerId == request.auth.uid &&
           (isTenantAdmin(tenantId) || incoming().approved == false) &&
           incoming().createdAt == request.time &&
-          incoming().updatedAt == request.time &&
-          exists(/databases/$(database)/documents/tenants/$(tenantId)/employees/$(incoming().employeeId));
+          incoming().updatedAt == request.time && (
+            (
+              exists(/databases/$(database)/documents/tenants/$(tenantId)/employees/$(incoming().employeeId)) &&
+              (
+                isTenantAdmin(tenantId) ||
+                incoming().hourlyRate == get(/databases/$(database)/documents/tenants/$(tenantId)/employees/$(incoming().employeeId)).data.hourlyRate
+              )
+            ) ||
+            (
+              incoming().employeeId == request.auth.uid &&
+              incoming().hourlyRate == 0 &&
+              incoming().laborCost == 0
+            )
+          );
         allow update: if isValidId(tenantId) && isValidId(entryId) &&
           isValidTimeEntry(incoming()) &&
           incoming().ownerId == existing().ownerId &&
@@ -791,6 +864,7 @@ service cloud.firestore {
               existing().ownerId == request.auth.uid &&
               existing().approved == false &&
               incoming().approved == false &&
+              incoming().hourlyRate == existing().hourlyRate &&
               incoming().diff(existing()).affectedKeys().hasOnly([
                 'projectName', 'workDate', 'hours', 'laborCost', 'notes', 'updatedAt'
               ])
@@ -818,11 +892,12 @@ service cloud.firestore {
         allow delete: if isValidId(tenantId) && isValidId(expenseId) && isTenantAdmin(tenantId);
       }
 
-      // Tenant-Isolated Public Quote Requests (Write-only public create; Tenant Admin read/manage)
+      // Tenant-Isolated Public Quote Requests (Write-only public create for existing tenants; Tenant Admin read/manage)
       match /quoteRequests/{requestId} {
         allow get: if isValidId(tenantId) && isValidId(requestId) && isTenantAdmin(tenantId);
         allow list: if isValidId(tenantId) && isTenantAdmin(tenantId);
         allow create: if isValidId(tenantId) && isValidId(requestId) &&
+          exists(/databases/$(database)/documents/tenants/$(tenantId)) &&
           isValidQuoteRequest(incoming()) &&
           incoming().status == 'new' &&
           incoming().createdAt == request.time &&
@@ -837,6 +912,66 @@ service cloud.firestore {
           ]);
         allow delete: if isValidId(tenantId) && isValidId(requestId) && isTenantAdmin(tenantId);
       }
+
+      // Tenant-Isolated Employee Job Checklists (Admin full control; Field Crew can create & check off items/notes)
+      match /crewChecklists/{checklistId} {
+        allow get: if isValidId(tenantId) && isValidId(checklistId) && isTenantStaff(tenantId);
+        allow list: if isValidId(tenantId) && isTenantStaff(tenantId);
+        allow create: if isValidId(tenantId) && isValidId(checklistId) &&
+          isTenantStaff(tenantId) &&
+          isValidCrewChecklist(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(tenantId) && isValidId(checklistId) &&
+          isValidCrewChecklist(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isTenantAdmin(tenantId) ||
+            (
+              isTenantStaff(tenantId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'items', 'status', 'notes', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(tenantId) && isValidId(checklistId) && isTenantAdmin(tenantId);
+      }
+
+      // Tenant-Isolated Employee & Office Communications Feed (Admin & Field Crew post/read; only Admin can pin)
+      match /crewMessages/{messageId} {
+        allow get: if isValidId(tenantId) && isValidId(messageId) && isTenantStaff(tenantId);
+        allow list: if isValidId(tenantId) && isTenantStaff(tenantId);
+        allow create: if isValidId(tenantId) && isValidId(messageId) &&
+          isTenantStaff(tenantId) &&
+          isValidCrewMessage(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          (isTenantAdmin(tenantId) || incoming().pinned == false) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(tenantId) && isValidId(messageId) &&
+          isValidCrewMessage(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().authorName == existing().authorName &&
+          incoming().authorRole == existing().authorRole &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isTenantAdmin(tenantId) ||
+            (
+              isTenantStaff(tenantId) &&
+              existing().ownerId == request.auth.uid &&
+              incoming().pinned == existing().pinned &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'body', 'projectName', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(tenantId) && isValidId(messageId) && (
+          isTenantAdmin(tenantId) ||
+          (isTenantStaff(tenantId) && existing().ownerId == request.auth.uid)
+        );
+      }
     }
 
     // =========================================================================
@@ -849,7 +984,7 @@ service cloud.firestore {
       allow list, create, update, delete: if false;
     }
 
-    // Published Client Proposal Snapshots (Read by exact shareId token; terminal lock after approval)
+    // Published Client Proposal Snapshots (Admin/Owner publish; client reads by exact shareId token; terminal lock after approval)
     match /sharedProposals/{shareId} {
       allow get: if isValidId(shareId);
       allow list: if isVerifiedUser() && (
@@ -861,7 +996,10 @@ service cloud.firestore {
         incoming().ownerId == request.auth.uid &&
         incoming().clientStatus == 'pending' &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time && (
+          isPlatformOwner() ||
+          ('tenantId' in incoming() && isTenantAdmin(incoming().tenantId))
+        );
       allow update: if isValidId(shareId) &&
         isValidSharedProposal(incoming()) &&
         incoming().ownerId == existing().ownerId &&
@@ -889,225 +1027,50 @@ service cloud.firestore {
       );
     }
 
-    // Legacy single-tenant root collections (retained for zero-data-loss migration)
+    // Legacy single-tenant root collections (FROZEN READ-ONLY for Platform Owner migration only)
     match /estimates/{estimateId} {
-      allow get: if isVerifiedUser() && isValidId(estimateId) &&
-        (existing().ownerId == request.auth.uid || isAdmin());
-      allow list: if isVerifiedUser() &&
-        (existing().ownerId == request.auth.uid || isBootstrapAdmin());
-      allow create: if isVerifiedUser() && isValidId(estimateId) &&
-        isValidEstimate(incoming()) &&
-        incoming().ownerId == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() && isValidId(estimateId) &&
-        isValidEstimate(incoming()) &&
-        incoming().ownerId == existing().ownerId &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time && (
-          isAdmin() ||
-          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
-            'docType', 'status', 'customerId', 'customer', 'project', 'date', 'validUntil',
-            'depositPercentText', 'termsText', 'estimateSide', 'discountText', 'taxText',
-            'total', 'laborTotal', 'materialsTotal', 'estimatedHours', 'rooms',
-            'manualMaterials', 'revisionNotes', 'shareToken', 'savedAt', 'updatedAt'
-          ]))
-        );
-      allow delete: if isVerifiedUser() && isValidId(estimateId) &&
-        (existing().ownerId == request.auth.uid || isAdmin());
+      allow get, list: if isPlatformOwner();
+      allow create, update, delete: if false;
     }
 
     match /customers/{customerId} {
-      allow get: if isVerifiedUser() && isValidId(customerId) &&
-        (existing().ownerId == request.auth.uid || isAdmin());
-      allow list: if isVerifiedUser() &&
-        (existing().ownerId == request.auth.uid || isBootstrapAdmin());
-      allow create: if isVerifiedUser() && isValidId(customerId) &&
-        isValidCustomer(incoming()) &&
-        incoming().ownerId == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() && isValidId(customerId) &&
-        isValidCustomer(incoming()) &&
-        incoming().ownerId == existing().ownerId &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time && (
-          isAdmin() ||
-          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
-            'name', 'company', 'phone', 'email', 'address', 'notes', 'source', 'updatedAt'
-          ]))
-        );
-      allow delete: if isVerifiedUser() && isValidId(customerId) &&
-        (existing().ownerId == request.auth.uid || isAdmin());
+      allow get, list: if isPlatformOwner();
+      allow create, update, delete: if false;
     }
 
     match /priceBookOverrides/{overrideId} {
-      allow get: if isVerifiedUser() && isValidId(overrideId) &&
-        (existing().ownerId == request.auth.uid || isAdmin());
-      allow list: if isVerifiedUser() &&
-        (existing().ownerId == request.auth.uid || isBootstrapAdmin());
-      allow create: if isVerifiedUser() && isValidId(overrideId) &&
-        isValidPriceBookOverride(incoming()) &&
-        incoming().ownerId == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() && isValidId(overrideId) &&
-        isValidPriceBookOverride(incoming()) &&
-        incoming().ownerId == existing().ownerId &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time && (
-          isAdmin() ||
-          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
-            'deleted', 'category', 'item', 'unit', 'measurementBasis', 'marketSection',
-            'laborRate', 'hourlyRate', 'estimatedCompletionHours', 'benchmarkUnitPrice',
-            'lowUnitPrice', 'highUnitPrice', 'payload', 'updatedAt'
-          ]))
-        );
-      allow delete: if isVerifiedUser() && isValidId(overrideId) &&
-        (existing().ownerId == request.auth.uid || isAdmin());
+      allow get, list: if isPlatformOwner();
+      allow create, update, delete: if false;
     }
 
     match /workspaceSettings/{ownerId} {
-      allow get: if isVerifiedUser() && isValidId(ownerId) &&
-        (ownerId == request.auth.uid || isAdmin());
-      allow list: if false;
-      allow create: if isVerifiedUser() && isValidId(ownerId) &&
-        isValidWorkspaceSettings(incoming()) &&
-        ownerId == request.auth.uid &&
-        incoming().ownerId == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() && isValidId(ownerId) &&
-        isValidWorkspaceSettings(incoming()) &&
-        incoming().ownerId == existing().ownerId &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time && (
-          isAdmin() ||
-          (isOwner(ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
-            'settings', 'categories', 'timeframes', 'updatedAt'
-          ]))
-        );
-      allow delete: if isVerifiedUser() && isValidId(ownerId) &&
-        (ownerId == request.auth.uid || isAdmin());
+      allow get: if isPlatformOwner();
+      allow list, create, update, delete: if false;
     }
 
     match /employees/{employeeId} {
-      allow get: if isVerifiedUser() && isValidId(employeeId) &&
-        (existing().ownerId == request.auth.uid || isAdmin());
-      allow list: if isVerifiedUser() &&
-        (existing().ownerId == request.auth.uid || isBootstrapAdmin());
-      allow create: if isVerifiedUser() && isValidId(employeeId) &&
-        isValidEmployee(incoming()) &&
-        incoming().ownerId == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() && isValidId(employeeId) &&
-        isValidEmployee(incoming()) &&
-        incoming().ownerId == existing().ownerId &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time && (
-          isAdmin() ||
-          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
-            'name', 'role', 'hourlyRate', 'phone', 'active', 'updatedAt'
-          ]))
-        );
-      allow delete: if isVerifiedUser() && isValidId(employeeId) &&
-        (existing().ownerId == request.auth.uid || isAdmin());
+      allow get, list: if isPlatformOwner();
+      allow create, update, delete: if false;
     }
 
     match /timeEntries/{entryId} {
-      allow get: if isVerifiedUser() && isValidId(entryId) &&
-        (existing().ownerId == request.auth.uid || isAdmin());
-      allow list: if isVerifiedUser() &&
-        (existing().ownerId == request.auth.uid || isBootstrapAdmin());
-      allow create: if isVerifiedUser() && isValidId(entryId) &&
-        isValidTimeEntry(incoming()) &&
-        incoming().ownerId == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time &&
-        exists(/databases/$(database)/documents/employees/$(incoming().employeeId)) &&
-        get(/databases/$(database)/documents/employees/$(incoming().employeeId)).data.ownerId == request.auth.uid;
-      allow update: if isVerifiedUser() && isValidId(entryId) &&
-        isValidTimeEntry(incoming()) &&
-        incoming().ownerId == existing().ownerId &&
-        incoming().employeeId == existing().employeeId &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time && (
-          isAdmin() ||
-          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
-            'employeeName', 'estimateNumericId', 'projectName', 'workDate',
-            'hours', 'hourlyRate', 'laborCost', 'billable', 'approved', 'notes', 'updatedAt'
-          ]))
-        );
-      allow delete: if isVerifiedUser() && isValidId(entryId) &&
-        (existing().ownerId == request.auth.uid || isAdmin());
+      allow get, list: if isPlatformOwner();
+      allow create, update, delete: if false;
     }
 
     match /expenses/{expenseId} {
-      allow get: if isVerifiedUser() && isValidId(expenseId) &&
-        (existing().ownerId == request.auth.uid || isAdmin());
-      allow list: if isVerifiedUser() &&
-        (existing().ownerId == request.auth.uid || isBootstrapAdmin());
-      allow create: if isVerifiedUser() && isValidId(expenseId) &&
-        isValidExpense(incoming()) &&
-        incoming().ownerId == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() && isValidId(expenseId) &&
-        isValidExpense(incoming()) &&
-        incoming().ownerId == existing().ownerId &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time && (
-          isAdmin() ||
-          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
-            'estimateNumericId', 'projectName', 'category', 'vendor',
-            'description', 'amount', 'expenseDate', 'updatedAt'
-          ]))
-        );
-      allow delete: if isVerifiedUser() && isValidId(expenseId) &&
-        (existing().ownerId == request.auth.uid || isAdmin());
+      allow get, list: if isPlatformOwner();
+      allow create, update, delete: if false;
     }
 
     match /quoteRequests/{requestId} {
-      allow get: if isValidId(requestId) && isAdmin();
-      allow list: if isBootstrapAdmin();
-      allow create: if isValidId(requestId) &&
-        isValidQuoteRequest(incoming()) &&
-        incoming().status == 'new' &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isValidId(requestId) &&
-        isValidQuoteRequest(incoming()) &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time && (
-          isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
-            'status', 'convertedEstimateId', 'updatedAt'
-          ])
-        );
-      allow delete: if isValidId(requestId) && isAdmin();
+      allow get, list: if isPlatformOwner();
+      allow create, update, delete: if false;
     }
 
     match /publicProfile/{profileId} {
       allow get: if isValidId(profileId);
-      allow list: if false;
-      allow create: if isValidId(profileId) &&
-        isValidPublicProfile(incoming()) &&
-        incoming().updatedAt == request.time &&
-        isAdmin();
-      allow update: if isValidId(profileId) &&
-        isValidPublicProfile(incoming()) &&
-        incoming().updatedAt == request.time &&
-        isAdmin() &&
-        incoming().diff(existing()).affectedKeys().hasOnly([
-          'companyName', 'tagline', 'serviceArea', 'phoneDisplay', 'emailDisplay',
-          'heroHeadline', 'heroSubheadline',
-          'squareEmblemUrl', 'wideLogoUrl', 'documentLogoUrl', 'heroPhotoUrl',
-          'heroFocusPosition', 'heroOverlayStrength', 'heroBackdropMode',
-          'headerLogoMode', 'footerLogoMode',
-          'renovationLowPerSqFt', 'renovationHighPerSqFt',
-          'updatedAt'
-        ]);
-      allow delete: if isValidId(profileId) && isAdmin();
+      allow list, create, update, delete: if false;
     }
   }
 }

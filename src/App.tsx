@@ -3,13 +3,16 @@ import {
   ArrowLeft,
   BookOpen,
   Calculator,
+  ClipboardCheck,
   Clock,
   Cloud,
   FileCheck2,
   Globe,
   Home,
   LayoutDashboard,
+  Lock,
   LogIn,
+  LogOut,
   Ruler,
   Shield,
 } from 'lucide-react';
@@ -30,6 +33,7 @@ import { CustomersScreen } from './screens/CustomersScreen';
 import { PriceBookScreen } from './screens/PriceBookScreen';
 import { MaterialsScreen } from './screens/MaterialsScreen';
 import { FieldTimeLogScreen } from './screens/FieldTimeLogScreen';
+import { CrewHubScreen } from './screens/CrewHubScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { PrivacyPolicyScreen } from './screens/PrivacyPolicyScreen';
 import { PublicWebsiteView } from './web/PublicWebsiteView';
@@ -48,10 +52,17 @@ const ADMIN_DESKTOP_NAV: {
   { route: 'proposals', label: 'Proposals', icon: FileCheck2 },
   { route: 'price_book', label: 'Price Book', icon: BookOpen },
   { route: 'materials', label: 'Materials', icon: Calculator },
+  { route: 'crew_hub', label: 'Crew Hub', icon: ClipboardCheck },
   { route: 'field_time_log', label: 'Time Log', icon: Clock },
 ];
 
-const ADMIN_MOBILE_NAV = ADMIN_DESKTOP_NAV.slice(0, 5);
+const ADMIN_MOBILE_NAV = [
+  ADMIN_DESKTOP_NAV[0],
+  ADMIN_DESKTOP_NAV[1],
+  ADMIN_DESKTOP_NAV[2],
+  ADMIN_DESKTOP_NAV[5],
+  ADMIN_DESKTOP_NAV[6],
+];
 
 const FIELD_USER_NAV: {
   route: AppRoute;
@@ -60,6 +71,7 @@ const FIELD_USER_NAV: {
 }[] = [
   { route: 'home', label: 'Home', icon: Home },
   { route: 'estimator', label: 'Estimate', icon: Ruler },
+  { route: 'crew_hub', label: 'Crew Hub', icon: ClipboardCheck },
   { route: 'materials', label: 'Materials', icon: Calculator },
   { route: 'field_time_log', label: 'Time Log', icon: Clock },
 ];
@@ -70,12 +82,123 @@ const ThdrFieldAppShell: React.FC = () => {
     setMode,
     setAdminSection,
     user,
+    authReady,
+    authError,
     signIn,
+    signOut,
     authBusy,
+    isVerifiedContractor,
     isPlatformOwner,
     isFieldUser,
     activeTenant,
   } = useCloudPlatform();
+
+  // Enforce verified contractor authentication before exposing internal Field App tools or rates
+  if (!authReady) {
+    return (
+      <BlueprintBackdrop>
+        <div className="flex-1 flex items-center justify-center p-6">
+          <div className="rounded-2xl bg-[#10243E]/72 backdrop-blur-md border border-sky-200/25 px-6 py-5 text-sm font-bold text-sky-100">
+            Verifying Field App access...
+          </div>
+        </div>
+      </BlueprintBackdrop>
+    );
+  }
+
+  if (!user) {
+    return (
+      <BlueprintBackdrop>
+        <div className="flex-1 flex items-center justify-center p-5">
+          <div className="w-full max-w-md rounded-3xl bg-[#10243E]/78 backdrop-blur-md border border-sky-200/30 p-7 space-y-5 shadow-2xl text-white">
+            <div className="flex items-center gap-3">
+              <div className="h-11 w-11 rounded-2xl bg-orange-500/20 border border-orange-400/40 flex items-center justify-center text-orange-300">
+                <Lock className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-widest text-orange-300">
+                  Contractor Field App
+                </div>
+                <h1 className="text-lg font-extrabold text-white">{activeTenant.companyName}</h1>
+              </div>
+            </div>
+            <p className="text-xs text-sky-100/80 leading-relaxed">
+              Sign in with your invited Google account to access job-site estimating, room
+              measurements, material calculators, and field shift time logging.
+            </p>
+            {authError && (
+              <div className="rounded-xl border border-red-400/40 bg-red-950/55 px-3.5 py-2.5 text-xs text-red-200 font-semibold">
+                {authError}
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={() => void signIn()}
+                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+              >
+                <LogIn className="h-4 w-4" />
+                {authBusy ? 'Signing In...' : 'Crew & Contractor Sign-In'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('public_site')}
+                className="px-4 py-2.5 rounded-xl border border-sky-200/25 hover:bg-white/10 text-sky-100 text-xs font-bold cursor-pointer"
+              >
+                Back to Website
+              </button>
+            </div>
+          </div>
+        </div>
+      </BlueprintBackdrop>
+    );
+  }
+
+  if (!isVerifiedContractor) {
+    return (
+      <BlueprintBackdrop>
+        <div className="flex-1 flex items-center justify-center p-5">
+          <div className="w-full max-w-md rounded-3xl bg-[#10243E]/78 backdrop-blur-md border border-sky-200/30 p-7 space-y-4 shadow-2xl text-white">
+            <div className="flex items-center gap-3">
+              <div className="h-11 w-11 rounded-2xl bg-amber-500/20 border border-amber-300/40 flex items-center justify-center text-amber-300">
+                <Lock className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-widest text-amber-300">
+                  Invitation Required
+                </div>
+                <h1 className="text-lg font-extrabold text-white">Workspace Access Pending</h1>
+              </div>
+            </div>
+            <p className="text-xs text-sky-100/80 leading-relaxed">
+              Signed in as <span className="font-mono font-bold text-white">{user.email}</span>.
+              Ask your Contractor Admin on{' '}
+              <span className="font-bold text-white">{activeTenant.companyName}</span> to invite
+              this email under Settings → Team Access, then refresh or sign in again.
+            </p>
+            <div className="flex flex-wrap gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+              >
+                <LogOut className="h-4 w-4" />
+                Switch Google Account
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('public_site')}
+                className="px-4 py-2.5 rounded-xl border border-sky-200/25 hover:bg-white/10 text-sky-100 text-xs font-bold cursor-pointer"
+              >
+                Back to Website
+              </button>
+            </div>
+          </div>
+        </div>
+      </BlueprintBackdrop>
+    );
+  }
 
   const desktopNav = isFieldUser ? FIELD_USER_NAV : ADMIN_DESKTOP_NAV;
   const mobileNav = isFieldUser ? FIELD_USER_NAV : ADMIN_MOBILE_NAV;
@@ -100,6 +223,8 @@ const ThdrFieldAppShell: React.FC = () => {
         return <MaterialsScreen />;
       case 'field_time_log':
         return <FieldTimeLogScreen />;
+      case 'crew_hub':
+        return <CrewHubScreen />;
       case 'customers':
         return <CustomersScreen />;
       case 'settings':
@@ -244,9 +369,7 @@ const ThdrFieldAppShell: React.FC = () => {
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile Navigation"
-        className={`md:hidden fixed bottom-0 left-0 right-0 z-30 grid ${
-          isFieldUser ? 'grid-cols-4' : 'grid-cols-5'
-        } border-t backdrop-blur-md px-1 py-1.5`}
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t backdrop-blur-md px-1 py-1.5"
         style={{
           backgroundColor: navBg,
           borderColor: palette.outlineSubtle,

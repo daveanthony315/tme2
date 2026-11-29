@@ -3,11 +3,14 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  CheckCircle2,
   Download,
   Edit3,
   FileText,
   Home,
   Layers,
+  Lock,
+  Mail,
   Plus,
   Printer,
   RefreshCw,
@@ -20,6 +23,7 @@ import {
 } from 'lucide-react';
 import { PriceBookItem } from '../types/models';
 import { PublicProfileData } from '../types/cloudModels';
+import { useCloudPlatform } from '../context/CloudPlatformContext';
 import {
   CUSTOMER_CATEGORIES,
   CustomerCategoryId,
@@ -53,12 +57,19 @@ export interface CustomerEstimateSummaryPayload {
   isPreliminaryEstimate: true;
 }
 
+export interface CustomerRegisteredContact {
+  name: string;
+  email: string;
+  phone: string;
+}
+
 interface CustomerSelfEstimatorCardProps {
   priceBook: PriceBookItem[];
   currencySymbol?: string;
   publicProfile: PublicProfileData;
   externalCategoryTrigger?: string | null;
   onSendToQuote: (payload: CustomerEstimateSummaryPayload) => void;
+  onCustomerRegistered?: (contact: CustomerRegisteredContact) => void;
 }
 
 const DEFAULT_INPUT: CustomerEstimateInput = {
@@ -110,13 +121,41 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
   publicProfile,
   externalCategoryTrigger,
   onSendToQuote,
+  onCustomerRegistered,
 }) => {
+  const { activeTenantId, isVerifiedContractor, submitPublicQuoteRequest } = useCloudPlatform();
+  const regStorageKey = `tme_customer_reg_${activeTenantId}`;
+
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [input, setInput] = useState<CustomerEstimateInput>(DEFAULT_INPUT);
   const [refreshTick, setRefreshTick] = useState(0);
   const [lastRefreshedLabel, setLastRefreshedLabel] = useState<string | null>(null);
   const [pdfPreviewHtml, setPdfPreviewHtml] = useState<string | null>(null);
   const cardTopRef = useRef<HTMLDivElement | null>(null);
+
+  // Customer Email Registration Gate state (required for Save, Print, or Forward Estimate)
+  const [registeredCustomer, setRegisteredCustomer] = useState<CustomerRegisteredContact | null>(
+    () => {
+      try {
+        const raw = sessionStorage.getItem(regStorageKey);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw) as CustomerRegisteredContact;
+        return parsed?.email ? parsed : null;
+      } catch {
+        return null;
+      }
+    }
+  );
+  const [pendingGateAction, setPendingGateAction] = useState<'save_pdf' | 'forward_estimate' | null>(
+    null
+  );
+  const [gateName, setGateName] = useState('');
+  const [gateEmail, setGateEmail] = useState('');
+  const [gatePhone, setGatePhone] = useState('');
+  const [gateOptIn, setGateOptIn] = useState(true);
+  const [gateError, setGateError] = useState<string | null>(null);
+  const [gateSubmitting, setGateSubmitting] = useState(false);
+  const [forwardedRefId, setForwardedRefId] = useState<string | null>(null);
 
   const renovationLowPsf = publicProfile.renovationLowPerSqFt ?? 85;
   const renovationHighPsf = publicProfile.renovationHighPerSqFt ?? 150;
@@ -221,7 +260,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
     cardTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const handleRequestFormalQuote = () => {
+  const buildSummaryPayload = (): CustomerEstimateSummaryPayload => {
     const lines = [
       `Category: ${estimate.categoryLabel} (${estimate.subcategoryLabel})`,
       `Measurements: ${estimate.measurementsSummary}`,
@@ -244,7 +283,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
       `Preliminary Estimated Range: ${EstimatorEngine.formatMoney(estimate.lowEstimate, currencySymbol)} – ${EstimatorEngine.formatMoney(estimate.highEstimate, currencySymbol)} (Pending Contractor Review)`
     );
 
-    onSendToQuote({
+    return {
       side: input.side,
       primaryServiceLabel: estimate.categoryLabel,
       subcategoryLabel: estimate.subcategoryLabel,
@@ -259,10 +298,10 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
       projectCondition: estimate.isFullRenovation ? input.projectCondition : '',
       renovationProjectType: estimate.isFullRenovation ? input.renovationProjectType : '',
       isPreliminaryEstimate: true,
-    });
+    };
   };
 
-  const handleOpenCustomerPdf = () => {
+  const openCustomerPdfPreview = () => {
     const html = buildCustomerPreliminaryEstimateHtml({
       companyName: publicProfile.companyName,
       tagline: publicProfile.tagline,
@@ -285,6 +324,133 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
       currencySymbol,
     });
     setPdfPreviewHtml(html);
+  };
+
+  const logRegisteredEstimateAction = async (
+    contact: CustomerRegisteredContact,
+    action: 'save_pdf' | 'forward_estimate'
+  ): Promise<string> => {
+    const payload = buildSummaryPayload();
+    return submitPublicQuoteRequest({
+      name: contact.name,
+      email: contact.email,
+      phone: contact.phone,
+      address: '',
+      serviceType: payload.primaryServiceLabel,
+      timeline:
+        action === 'forward_estimate'
+          ? 'Forwarded Preliminary Estimate'
+          : 'Saved / Printed Preliminary PDF',
+      estimatedSqFt: payload.totalMeasureQty > 0 ? payload.totalMeasureQty : undefined,
+      ballparkLow: payload.totalLow,
+      ballparkHigh: payload.totalHigh,
+      scopeDescription: payload.scopeSummaryText,
+      measurementsSummary: payload.measurementsSummary,
+      projectDescription: payload.projectDescription,
+      additionalNotes: payload.additionalNotes,
+      projectCondition: payload.projectCondition,
+      renovationProjectType: payload.renovationProjectType,
+      isPreliminaryEstimate: true,
+      leadSource: action,
+      communicationOptIn: true,
+    });
+  };
+
+  const handleRequestFormalQuote = () => {
+    const payload = buildSummaryPayload();
+    if (!registeredCustomer) {
+      setGateError(null);
+      setPendingGateAction('forward_estimate');
+      return;
+    }
+    setGateSubmitting(true);
+    void logRegisteredEstimateAction(registeredCustomer, 'forward_estimate')
+      .then((refId) => {
+        setForwardedRefId(refId);
+        onCustomerRegistered?.(registeredCustomer);
+      })
+      .catch(() => {
+        // Fallback to scrolling into full quote request form if network unavailable
+        onSendToQuote(payload);
+      })
+      .finally(() => setGateSubmitting(false));
+  };
+
+  const handleOpenCustomerPdf = () => {
+    if (!registeredCustomer) {
+      setGateError(null);
+      setPendingGateAction('save_pdf');
+      return;
+    }
+    openCustomerPdfPreview();
+  };
+
+  const handleSubmitEmailGate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingGateAction) return;
+    setGateError(null);
+
+    const cleanName = gateName.trim();
+    const cleanEmail = gateEmail.trim();
+    const cleanPhone = gatePhone.trim();
+
+    if (cleanName.length < 2) {
+      setGateError('Please enter your name (at least 2 characters).');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setGateError('Please enter a valid email address.');
+      return;
+    }
+    if (!gateOptIn) {
+      setGateError(
+        `Please confirm email registration so ${publicProfile.companyName} can communicate with you regarding this estimate.`
+      );
+      return;
+    }
+
+    const contact: CustomerRegisteredContact = {
+      name: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone,
+    };
+
+    setGateSubmitting(true);
+    try {
+      const refId = await logRegisteredEstimateAction(contact, pendingGateAction);
+      try {
+        sessionStorage.setItem(regStorageKey, JSON.stringify(contact));
+      } catch {
+        // ignore storage quota
+      }
+      setRegisteredCustomer(contact);
+      onCustomerRegistered?.(contact);
+      const completedAction = pendingGateAction;
+      setPendingGateAction(null);
+      if (completedAction === 'save_pdf') {
+        openCustomerPdfPreview();
+      } else {
+        setForwardedRefId(refId);
+      }
+    } catch (err) {
+      setGateError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to register your estimate right now. Please retry.'
+      );
+    } finally {
+      setGateSubmitting(false);
+    }
+  };
+
+  const handleStaffBypassGate = () => {
+    const action = pendingGateAction;
+    setPendingGateAction(null);
+    if (action === 'save_pdf') {
+      openCustomerPdfPreview();
+    } else if (action === 'forward_estimate') {
+      onSendToQuote(buildSummaryPayload());
+    }
   };
 
   const stepLabels = [
@@ -1818,16 +1984,66 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                 )}
               </div>
 
+              {/* Registered Email Confirmation Strip or Forwarded Confirmation */}
+              {registeredCustomer && (
+                <div className="rounded-xl border border-emerald-400/35 bg-emerald-950/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-100">
+                  <span className="inline-flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                    <span>
+                      Registered for estimate communications:{' '}
+                      <strong className="text-white">{registeredCustomer.name}</strong> (
+                      {registeredCustomer.email})
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGateName(registeredCustomer.name);
+                      setGateEmail(registeredCustomer.email);
+                      setGatePhone(registeredCustomer.phone);
+                      setPendingGateAction('save_pdf');
+                    }}
+                    className="text-sky-200 hover:text-white underline font-semibold cursor-pointer"
+                  >
+                    Update Email
+                  </button>
+                </div>
+              )}
+
+              {forwardedRefId && (
+                <div className="rounded-2xl border border-emerald-400/45 bg-emerald-950/55 p-4 space-y-2 text-xs text-emerald-100">
+                  <div className="flex items-center gap-2 font-extrabold text-sm text-white">
+                    <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
+                    <span>Estimate forwarded to {publicProfile.companyName}</span>
+                  </div>
+                  <p className="leading-relaxed">
+                    Your preliminary estimate and contact details have been sent under reference{' '}
+                    <span className="font-mono font-bold text-emerald-300">{forwardedRefId}</span>.
+                    We will reach out via email to follow up on your project.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onSendToQuote(buildSummaryPayload())}
+                    className="inline-flex items-center gap-1.5 text-sky-200 hover:text-white font-bold underline cursor-pointer"
+                  >
+                    Add property address or schedule notes
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+
               {/* ALL 4 REQUIRED FINAL CUSTOMER ACTIONS */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <button
                   type="button"
                   onClick={handleRequestFormalQuote}
-                  disabled={!estimate.hasValidMeasurements}
+                  disabled={!estimate.hasValidMeasurements || gateSubmitting}
                   className="sm:col-span-2 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-[#4A7C96] hover:bg-[#142038] disabled:opacity-50 text-white text-xs sm:text-sm font-extrabold uppercase tracking-wider transition-colors cursor-pointer"
                 >
                   <Send className="h-4 w-4" />
-                  Request Formal Quote
+                  {gateSubmitting
+                    ? 'Forwarding Estimate...'
+                    : `Forward Estimate to ${publicProfile.companyName}`}
                 </button>
 
                 <button
@@ -1863,6 +2079,15 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                   )}
                 </button>
               </div>
+              {!registeredCustomer && (
+                <p className="text-[11px] text-sky-100/75 flex items-center gap-1.5">
+                  <Mail className="h-3.5 w-3.5 text-[#94C1D9] shrink-0" />
+                  <span>
+                    Quick email registration is required to save, print, or forward your estimate
+                    for website communications.
+                  </span>
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -1994,15 +2219,163 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
             <button
               type="button"
               onClick={handleRequestFormalQuote}
-              disabled={!estimate.hasValidMeasurements}
+              disabled={!estimate.hasValidMeasurements || gateSubmitting}
               className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#4A7C96] hover:bg-[#142038] disabled:opacity-50 text-white text-xs font-extrabold uppercase tracking-wider transition-colors cursor-pointer"
             >
               <Send className="h-3.5 w-3.5" />
-              Request Formal Quote
+              {gateSubmitting ? 'Forwarding...' : 'Forward Estimate'}
             </button>
           </div>
         </aside>
       </div>
+
+      {/* Customer Email Registration Gate Modal (Required to Save, Print, or Forward Estimate) */}
+      {pendingGateAction && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4"
+          onClick={() => !gateSubmitting && setPendingGateAction(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl bg-[#10243E]/90 backdrop-blur-md border border-sky-200/35 p-6 sm:p-7 shadow-2xl text-white space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-xl bg-orange-500/20 border border-orange-400/40 flex items-center justify-center text-orange-300 shrink-0">
+                  <Lock className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-orange-300">
+                    Quick Email Registration
+                  </div>
+                  <h3 className="text-base sm:text-lg font-extrabold text-white">
+                    {pendingGateAction === 'forward_estimate'
+                      ? `Forward Estimate to ${publicProfile.companyName}`
+                      : 'Unlock Save & Print PDF'}
+                  </h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={gateSubmitting}
+                onClick={() => setPendingGateAction(null)}
+                aria-label="Close registration modal"
+                className="p-1.5 rounded-lg text-sky-200/75 hover:text-white cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-sky-100/85 leading-relaxed">
+              Browsing the estimator is always open. Register your email below to{' '}
+              {pendingGateAction === 'forward_estimate'
+                ? 'send this preliminary estimate to our contractor queue'
+                : 'save, download, or print your preliminary PDF copy'}{' '}
+              and enable follow-up communications through {publicProfile.companyName}.
+            </p>
+
+            {/* Compact Range Preview */}
+            <div className="rounded-xl border border-sky-200/25 bg-[#0B1B32]/60 px-4 py-3 flex items-center justify-between gap-3 text-xs">
+              <span className="text-sky-200/85 font-semibold truncate">
+                {estimate.categoryLabel} · {estimate.subcategoryLabel}
+              </span>
+              <span className="font-mono font-extrabold text-[#94C1D9] tabular-nums shrink-0">
+                {EstimatorEngine.formatMoney(estimate.lowEstimate, currencySymbol)} –{' '}
+                {EstimatorEngine.formatMoney(estimate.highEstimate, currencySymbol)}
+              </span>
+            </div>
+
+            {gateError && (
+              <div className="rounded-xl border border-red-400/40 bg-red-950/55 px-3.5 py-2.5 text-xs font-semibold text-red-200">
+                {gateError}
+              </div>
+            )}
+
+            <form onSubmit={(e) => void handleSubmitEmailGate(e)} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-bold text-sky-100 mb-1">Full Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={gateName}
+                  onChange={(e) => setGateName(e.target.value)}
+                  placeholder="Jordan Rivera"
+                  className="w-full rounded-xl border border-sky-200/35 bg-[#0B1B32]/65 px-3.5 py-2.5 text-sm text-white placeholder:text-sky-200/50 focus:outline-none focus:border-orange-400"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-sky-100 mb-1">
+                  Email Address *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={gateEmail}
+                  onChange={(e) => setGateEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full rounded-xl border border-sky-200/35 bg-[#0B1B32]/65 px-3.5 py-2.5 text-sm text-white placeholder:text-sky-200/50 focus:outline-none focus:border-orange-400"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-sky-100 mb-1">
+                  Phone Number (Optional)
+                </label>
+                <input
+                  type="tel"
+                  value={gatePhone}
+                  onChange={(e) => setGatePhone(e.target.value)}
+                  placeholder="(315) 555-0142"
+                  className="w-full rounded-xl border border-sky-200/35 bg-[#0B1B32]/65 px-3.5 py-2.5 text-sm text-white placeholder:text-sky-200/50 focus:outline-none focus:border-orange-400"
+                />
+              </div>
+
+              <label className="flex items-start gap-2.5 text-xs text-sky-100/85 cursor-pointer pt-1">
+                <input
+                  type="checkbox"
+                  checked={gateOptIn}
+                  onChange={(e) => setGateOptIn(e.target.checked)}
+                  className="h-4 w-4 mt-0.5 accent-orange-500 shrink-0"
+                />
+                <span className="leading-snug">
+                  Register my email for project communications and follow-up from{' '}
+                  {publicProfile.companyName}.
+                </span>
+              </label>
+
+              <div className="flex flex-col gap-2 pt-1">
+                <button
+                  type="submit"
+                  disabled={gateSubmitting}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-extrabold uppercase tracking-wider cursor-pointer"
+                >
+                  {pendingGateAction === 'forward_estimate' ? (
+                    <Send className="h-4 w-4" />
+                  ) : (
+                    <FileText className="h-4 w-4" />
+                  )}
+                  {gateSubmitting
+                    ? 'Registering...'
+                    : pendingGateAction === 'forward_estimate'
+                      ? 'Register & Forward Estimate'
+                      : 'Register & Open Printable PDF'}
+                </button>
+
+                {isVerifiedContractor && (
+                  <button
+                    type="button"
+                    onClick={handleStaffBypassGate}
+                    className="w-full py-2 text-[11px] font-semibold text-sky-200/75 hover:text-white cursor-pointer"
+                  >
+                    Signed in as Staff · Skip Customer Gate
+                  </button>
+                )}
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Customer Preliminary Estimate PDF Preview & Print / Download Modal */}
       {pdfPreviewHtml && (
@@ -2015,10 +2388,11 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-[#142038] text-white">
-              <div className="flex items-center gap-2">
-                <FileText className="h-4 w-4 text-[#94C1D9]" />
-                <span className="text-sm font-extrabold">
-                  Preliminary Estimate Summary — Ready to Save or Print
+              <div className="flex items-center gap-2 min-w-0">
+                <FileText className="h-4 w-4 text-[#94C1D9] shrink-0" />
+                <span className="text-sm font-extrabold truncate">
+                  Preliminary Estimate Summary
+                  {registeredCustomer ? ` · ${registeredCustomer.email}` : ''}
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -2056,6 +2430,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
             <div className="flex-1 bg-slate-100 p-3 sm:p-5 overflow-auto">
               <iframe
                 title="Customer Preliminary Estimate Preview"
+                sandbox="allow-same-origin"
                 srcDoc={pdfPreviewHtml}
                 className="w-full h-[68vh] bg-white rounded-xl border border-slate-300 shadow-xs"
               />

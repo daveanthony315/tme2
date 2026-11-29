@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   BarChart3,
   BookOpen,
+  ClipboardCheck,
   Clock,
   Cloud,
   FileCheck2,
@@ -42,6 +43,7 @@ import {
 } from './AdminPriceBookCustomersSettings';
 import { AdminReportsSection } from './AdminReportsSection';
 import { AdminTimeManagementSection } from './AdminTimeManagementSection';
+import { AdminCrewHubSection } from './AdminCrewHubSection';
 
 interface NavGroup {
   groupLabel: string;
@@ -73,6 +75,7 @@ const ADMIN_NAV_GROUPS: NavGroup[] = [
       { id: 'price_book', label: 'Price Book', icon: BookOpen },
       { id: 'customers', label: 'Customers', icon: Users },
       { id: 'time_management', label: 'Time Management', icon: Clock },
+      { id: 'crew_hub', label: 'Crew Comms & Checklists', icon: ClipboardCheck },
       { id: 'reports', label: 'Reports', icon: BarChart3 },
     ],
   },
@@ -92,6 +95,7 @@ const SECTION_TITLES: Record<WebAdminSection, string> = {
   price_book: 'Price Book',
   customers: 'Customers',
   time_management: 'Time Management',
+  crew_hub: 'Crew Communications & Checklists',
   reports: 'Financial Reports & Expenses',
   settings: 'Settings & Storefront',
 };
@@ -102,12 +106,16 @@ export const WebAdminShell: React.FC = () => {
     setAdminSection,
     setMode,
     user,
+    authReady,
+    authError,
     signIn,
     signOut,
     authBusy,
     quoteRequests,
+    crewChecklists,
     publicProfile,
     isPlatformOwner,
+    isContractorAdmin,
     isFieldUser,
     activeTenant,
     activeTenantId,
@@ -124,6 +132,75 @@ export const WebAdminShell: React.FC = () => {
   const adminBackdropSrc = publicProfile.heroPhotoUrl || DEFAULT_BRAND_BACKGROUND;
 
   const unreadLeads = quoteRequests.filter((q) => q.status === 'new').length;
+  const openChecklistsCount = crewChecklists.filter((c) => c.status !== 'completed').length;
+
+  // Enforce strict authentication & 3-tier RBAC before rendering Admin Portal
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-[#0B1630] text-white flex items-center justify-center p-6">
+        <div className="rounded-2xl bg-[#10243E]/70 backdrop-blur-md border border-sky-200/25 px-6 py-5 text-sm font-bold text-sky-100">
+          Verifying contractor credentials...
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="relative min-h-screen bg-[#0B1630] text-white flex items-center justify-center p-5">
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+          <img
+            src={adminBackdropSrc}
+            alt=""
+            className="w-full h-full object-cover object-center"
+          />
+          <div className="absolute inset-0 bg-[#0B1630]/60" />
+        </div>
+        <div className="relative z-10 w-full max-w-md rounded-3xl bg-[#10243E]/78 backdrop-blur-md border border-sky-200/30 p-7 space-y-5 shadow-2xl">
+          <div className="flex items-center gap-3">
+            <img
+              src={sidebarEmblemSrc}
+              alt={publicProfile.companyName}
+              className="h-11 w-11 object-contain shrink-0"
+            />
+            <div>
+              <div className="text-[11px] font-bold uppercase tracking-widest text-orange-300">
+                Contractor Admin Portal
+              </div>
+              <h1 className="text-lg font-extrabold text-white">{activeTenant.companyName}</h1>
+            </div>
+          </div>
+          <p className="text-xs text-sky-100/80 leading-relaxed">
+            Sign in with your authorized Google account to access company estimates, Price Book
+            rates, customer leads, time approvals, financials, and storefront branding.
+          </p>
+          {authError && (
+            <div className="rounded-xl border border-red-400/40 bg-red-950/55 px-3.5 py-2.5 text-xs text-red-200 font-semibold">
+              {authError}
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2.5">
+            <button
+              type="button"
+              disabled={authBusy}
+              onClick={() => void signIn()}
+              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+            >
+              <LogIn className="h-4 w-4" />
+              {authBusy ? 'Signing In...' : 'Contractor Google Sign-In'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('public_site')}
+              className="px-4 py-2.5 rounded-xl border border-sky-200/25 hover:bg-white/10 text-sky-100 text-xs font-bold cursor-pointer"
+            >
+              Back to Website
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // Enforce 3-tier RBAC: Contractor Field Users cannot enter the Web Admin Portal
   if (isFieldUser) {
@@ -177,6 +254,58 @@ export const WebAdminShell: React.FC = () => {
     );
   }
 
+  // Block signed-in Google accounts that are not invited as Contractor Admin / Platform Owner
+  if (!isContractorAdmin) {
+    return (
+      <div className="relative min-h-screen bg-[#0B1630] text-white flex items-center justify-center p-5">
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+          <img
+            src={adminBackdropSrc}
+            alt=""
+            className="w-full h-full object-cover object-center"
+          />
+          <div className="absolute inset-0 bg-[#0B1630]/60" />
+        </div>
+        <div className="relative z-10 w-full max-w-md rounded-3xl bg-[#10243E]/78 backdrop-blur-md border border-sky-200/30 p-7 space-y-4 shadow-2xl">
+          <div className="flex items-center gap-3">
+            <div className="h-11 w-11 rounded-2xl bg-amber-500/20 border border-amber-300/40 flex items-center justify-center text-amber-300">
+              <Lock className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-[11px] font-bold uppercase tracking-widest text-amber-300">
+                Admin Access Restricted
+              </div>
+              <h1 className="text-lg font-extrabold text-white">Account Not Authorized</h1>
+            </div>
+          </div>
+          <p className="text-xs text-sky-100/80 leading-relaxed">
+            Signed in as <span className="font-mono font-bold text-white">{user.email}</span>. This
+            Google account is not currently assigned as a Contractor Admin for{' '}
+            <span className="font-bold text-white">{activeTenant.companyName}</span>. Ask your
+            Platform Owner or Contractor Admin to send an invitation first.
+          </p>
+          <div className="flex flex-wrap gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+            >
+              <LogOut className="h-4 w-4" />
+              Switch Google Account
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('public_site')}
+              className="px-4 py-2.5 rounded-xl border border-sky-200/25 hover:bg-white/10 text-sky-100 text-xs font-bold cursor-pointer"
+            >
+              Back to Website
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const renderSection = () => {
     switch (adminSection) {
       case 'dashboard':
@@ -197,6 +326,8 @@ export const WebAdminShell: React.FC = () => {
         return <AdminCustomersSection />;
       case 'time_management':
         return <AdminTimeManagementSection />;
+      case 'crew_hub':
+        return <AdminCrewHubSection />;
       case 'reports':
         return <AdminReportsSection />;
       case 'settings':
@@ -266,6 +397,15 @@ export const WebAdminShell: React.FC = () => {
                         }`}
                       >
                         {unreadLeads}
+                      </span>
+                    )}
+                    {item.id === 'crew_hub' && openChecklistsCount > 0 && (
+                      <span
+                        className={`font-mono text-[10px] px-1.5 py-0.5 rounded font-extrabold ${
+                          active ? 'bg-white text-orange-600' : 'bg-sky-500/80 text-white'
+                        }`}
+                      >
+                        {openChecklistsCount}
                       </span>
                     )}
                   </button>

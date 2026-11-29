@@ -715,6 +715,7 @@ export const PdfPreviewModal: React.FC = () => {
         <div className="flex-1 bg-slate-200 p-2 sm:p-4 overflow-hidden">
           <iframe
             title="Document Print Preview"
+            sandbox="allow-same-origin"
             srcDoc={pdfPreviewHtml}
             className="h-full w-full rounded-xl bg-white shadow-md border border-slate-300"
           />
