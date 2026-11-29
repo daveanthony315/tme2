@@ -1,0 +1,855 @@
+{
+  "entities": {
+    "EstimateRecord": {
+      "title": "EstimateRecord",
+      "description": "Cloud-synced contractor estimate or proposal document with native rooms list, pricing summary, and lifecycle status.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "numericId": {
+          "type": "number"
+        },
+        "docType": {
+          "type": "string",
+          "enum": ["estimate", "proposal"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "sent", "approved", "declined"]
+        },
+        "customerId": {
+          "type": "number"
+        },
+        "customer": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "project": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "validUntil": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "depositPercentText": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "termsText": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "estimateSide": {
+          "type": "string",
+          "enum": ["interior", "exterior"]
+        },
+        "discountText": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "taxText": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "total": {
+          "type": "number"
+        },
+        "laborTotal": {
+          "type": "number"
+        },
+        "materialsTotal": {
+          "type": "number"
+        },
+        "estimatedHours": {
+          "type": "number"
+        },
+        "rooms": {
+          "type": "array",
+          "description": "Bounded list of up to 50 EstimateRoom maps."
+        },
+        "manualMaterials": {
+          "type": "object",
+          "description": "Map of manual material label to quantity."
+        },
+        "revisionNotes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "shareToken": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "savedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "numericId",
+        "docType",
+        "status",
+        "customer",
+        "project",
+        "date",
+        "total",
+        "rooms",
+        "manualMaterials",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomerRecord": {
+      "title": "CustomerRecord",
+      "description": "Private contractor CRM customer record containing client PII restricted strictly to owner/admin.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "numericId": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "company": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "numericId",
+        "name",
+        "company",
+        "phone",
+        "email",
+        "address",
+        "notes",
+        "createdDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PriceBookOverride": {
+      "title": "PriceBookOverride",
+      "description": "Custom or modified Price Book line item override layered onto the bundled 300-item seed catalog.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "numericId": {
+          "type": "number"
+        },
+        "deleted": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "item": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "unit": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "measurementBasis": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "marketSection": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "laborRate": {
+          "type": "number"
+        },
+        "hourlyRate": {
+          "type": "number"
+        },
+        "estimatedCompletionHours": {
+          "type": "number"
+        },
+        "benchmarkUnitPrice": {
+          "type": "number"
+        },
+        "lowUnitPrice": {
+          "type": "number"
+        },
+        "highUnitPrice": {
+          "type": "number"
+        },
+        "payload": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "numericId",
+        "deleted",
+        "category",
+        "item",
+        "unit",
+        "benchmarkUnitPrice",
+        "payload",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceSettings": {
+      "title": "WorkspaceSettings",
+      "description": "Contractor workspace settings, custom branding, categories metadata, and timeframe benchmarks.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "settings": {
+          "type": "object"
+        },
+        "categories": {
+          "type": "array"
+        },
+        "timeframes": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "settings",
+        "categories",
+        "timeframes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EmployeeRecord": {
+      "title": "EmployeeRecord",
+      "description": "Contractor crew member directory record for time tracking and labor cost rollups.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "hourlyRate": {
+          "type": "number"
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "role",
+        "hourlyRate",
+        "phone",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TimeEntryRecord": {
+      "title": "TimeEntryRecord",
+      "description": "Employee shift and job labor hours log entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "estimateNumericId": {
+          "type": "number"
+        },
+        "projectName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "workDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32
+        },
+        "hours": {
+          "type": "number"
+        },
+        "hourlyRate": {
+          "type": "number"
+        },
+        "laborCost": {
+          "type": "number"
+        },
+        "billable": {
+          "type": "boolean"
+        },
+        "approved": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "employeeId",
+        "employeeName",
+        "projectName",
+        "workDate",
+        "hours",
+        "hourlyRate",
+        "laborCost",
+        "billable",
+        "approved",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExpenseRecord": {
+      "title": "ExpenseRecord",
+      "description": "Job or overhead expense entry for financial reporting and profit tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "estimateNumericId": {
+          "type": "number"
+        },
+        "projectName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "category": {
+          "type": "string",
+          "enum": ["materials", "subcontractor", "equipment", "permits", "fuel", "overhead", "other"]
+        },
+        "vendor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "amount": {
+          "type": "number"
+        },
+        "expenseDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "projectName",
+        "category",
+        "vendor",
+        "description",
+        "amount",
+        "expenseDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuoteRequestLead": {
+      "title": "QuoteRequestLead",
+      "description": "Publicly submittable homeowner quote request from The House DR CNY website; readable and manageable strictly by admin.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 180
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 40
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "serviceType": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "timeline": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "estimatedSqFt": {
+          "type": "number"
+        },
+        "ballparkLow": {
+          "type": "number"
+        },
+        "ballparkHigh": {
+          "type": "number"
+        },
+        "scopeDescription": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 2000
+        },
+        "measurementsSummary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "projectDescription": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "additionalNotes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "projectCondition": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "renovationProjectType": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "isPreliminaryEstimate": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "contacted", "converted", "archived"]
+        },
+        "convertedEstimateId": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "email",
+        "phone",
+        "address",
+        "serviceType",
+        "timeline",
+        "scopeDescription",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SharedProposalSnapshot": {
+      "title": "SharedProposalSnapshot",
+      "description": "Client-safe published proposal snapshot readable by exact shareId token without exposing internal costs or margins.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "estimateNumericId": {
+          "type": "number"
+        },
+        "companyName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "companyLogoUrl": {
+          "type": "string",
+          "maxLength": 300000
+        },
+        "companyTagline": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "companyPhone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "companyEmail": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "companyAddress": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "customerName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "projectName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "docType": {
+          "type": "string",
+          "enum": ["estimate", "proposal"]
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "validUntil": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "depositPercent": {
+          "type": "number"
+        },
+        "termsText": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "discount": {
+          "type": "number"
+        },
+        "tax": {
+          "type": "number"
+        },
+        "grandTotal": {
+          "type": "number"
+        },
+        "currencySymbol": {
+          "type": "string",
+          "maxLength": 8
+        },
+        "roomSummaries": {
+          "type": "array"
+        },
+        "clientStatus": {
+          "type": "string",
+          "enum": ["pending", "approved", "revision_requested"]
+        },
+        "clientResponseNote": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "estimateNumericId",
+        "companyName",
+        "customerName",
+        "projectName",
+        "docType",
+        "date",
+        "validUntil",
+        "depositPercent",
+        "termsText",
+        "subtotal",
+        "discount",
+        "tax",
+        "grandTotal",
+        "currencySymbol",
+        "roomSummaries",
+        "clientStatus",
+        "clientResponseNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Publicly readable non-PII business branding for The House DR CNY website.",
+      "type": "object",
+      "properties": {
+        "companyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "serviceArea": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "phoneDisplay": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "emailDisplay": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "heroHeadline": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "heroSubheadline": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "squareEmblemUrl": {
+          "type": "string",
+          "maxLength": 300000
+        },
+        "wideLogoUrl": {
+          "type": "string",
+          "maxLength": 300000
+        },
+        "documentLogoUrl": {
+          "type": "string",
+          "maxLength": 300000
+        },
+        "heroPhotoUrl": {
+          "type": "string",
+          "maxLength": 300000
+        },
+        "heroFocusPosition": {
+          "type": "string",
+          "enum": ["top", "center", "bottom"]
+        },
+        "heroOverlayStrength": {
+          "type": "number"
+        },
+        "heroBackdropMode": {
+          "type": "string",
+          "enum": ["photo", "solid"]
+        },
+        "headerLogoMode": {
+          "type": "string",
+          "enum": ["emblem_and_text", "wide_logo", "text_only"]
+        },
+        "footerLogoMode": {
+          "type": "string",
+          "enum": ["wide_logo", "emblem_and_text", "text_only"]
+        },
+        "renovationLowPerSqFt": {
+          "type": "number"
+        },
+        "renovationHighPerSqFt": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "companyName",
+        "tagline",
+        "serviceArea",
+        "phoneDisplay",
+        "emailDisplay",
+        "heroHeadline",
+        "heroSubheadline",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/estimates/{estimateId}": {
+      "schema": { "$ref": "#/entities/EstimateRecord" },
+      "description": "Private contractor estimates and proposals synced between Web Admin Suite and Field App."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/CustomerRecord" },
+      "description": "Private contractor CRM customers containing client PII."
+    },
+    "/priceBookOverrides/{overrideId}": {
+      "schema": { "$ref": "#/entities/PriceBookOverride" },
+      "description": "Custom or edited Price Book items synced across devices."
+    },
+    "/workspaceSettings/{ownerId}": {
+      "schema": { "$ref": "#/entities/WorkspaceSettings" },
+      "description": "Contractor workspace settings, custom categories, and timeframe benchmarks."
+    },
+    "/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/EmployeeRecord" },
+      "description": "Crew member roster and hourly pay rates."
+    },
+    "/timeEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/TimeEntryRecord" },
+      "description": "Job-linked employee time entries and approval status."
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/ExpenseRecord" },
+      "description": "Project and overhead expense records for financial reports."
+    },
+    "/quoteRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/QuoteRequestLead" },
+      "description": "Publicly submittable homeowner quote requests readable only by admin."
+    },
+    "/sharedProposals/{shareId}": {
+      "schema": { "$ref": "#/entities/SharedProposalSnapshot" },
+      "description": "Published client-safe proposal snapshots accessible by exact share token."
+    },
+    "/publicProfile/{profileId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Publicly readable business profile for The House DR CNY storefront."
+    }
+  }
+}

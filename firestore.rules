@@ -1,0 +1,623 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -------------------------------------------------------------------------
+    // Global Safety Net (Default Deny)
+    // -------------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Hardened Global Primitives
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Zero-DB-read bootstrap admin check safe for list rules (Pillar 8)
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'daveanthony315@gmail.com';
+    }
+
+    // Full admin check for single-doc get/write/delete operations
+    function isAdmin() {
+      return isBootstrapAdmin() ||
+        (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOwner(ownerId) {
+      return isVerifiedUser() && request.auth.uid == ownerId;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalNumber(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidEstimate(data) {
+      return data.keys().hasAll([
+          'ownerId', 'numericId', 'docType', 'status', 'customer', 'project',
+          'date', 'total', 'rooms', 'manualMaterials', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'numericId', 'docType', 'status', 'customerId', 'customer', 'project',
+          'date', 'validUntil', 'depositPercentText', 'termsText', 'estimateSide',
+          'discountText', 'taxText', 'total', 'laborTotal', 'materialsTotal', 'estimatedHours',
+          'rooms', 'manualMaterials', 'revisionNotes', 'shareToken', 'savedAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.numericId is number && data.numericId >= 1 &&
+        data.docType in ['estimate', 'proposal'] &&
+        data.status in ['draft', 'sent', 'approved', 'declined'] &&
+        isValidString(data.customer, 0, 160) &&
+        isValidString(data.project, 0, 200) &&
+        isValidString(data.date, 0, 32) &&
+        isValidOptionalString(data, 'validUntil', 32) &&
+        isValidOptionalString(data, 'depositPercentText', 24) &&
+        isValidOptionalString(data, 'termsText', 4000) &&
+        (!('estimateSide' in data) || data.estimateSide in ['interior', 'exterior']) &&
+        isValidOptionalString(data, 'discountText', 24) &&
+        isValidOptionalString(data, 'taxText', 24) &&
+        (!('customerId' in data) || data.customerId == null || data.customerId is number) &&
+        data.total is number && data.total >= 0 && data.total <= 100000000 &&
+        isValidOptionalNumber(data, 'laborTotal', 0, 100000000) &&
+        isValidOptionalNumber(data, 'materialsTotal', 0, 100000000) &&
+        isValidOptionalNumber(data, 'estimatedHours', 0, 100000) &&
+        data.rooms is list && data.rooms.size() <= 50 &&
+        (data.rooms.size() == 0 || data.rooms[0] is map) &&
+        data.manualMaterials is map &&
+        isValidOptionalString(data, 'revisionNotes', 2000) &&
+        isValidOptionalString(data, 'shareToken', 128) &&
+        isValidOptionalString(data, 'savedAt', 64) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll([
+          'ownerId', 'numericId', 'name', 'company', 'phone', 'email',
+          'address', 'notes', 'createdDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'numericId', 'name', 'company', 'phone', 'email',
+          'address', 'notes', 'source', 'createdDate', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.numericId is number && data.numericId >= 1 &&
+        isValidString(data.name, 1, 160) &&
+        isValidString(data.company, 0, 160) &&
+        isValidString(data.phone, 0, 40) &&
+        isValidString(data.email, 0, 180) &&
+        isValidString(data.address, 0, 300) &&
+        isValidString(data.notes, 0, 2000) &&
+        isValidOptionalString(data, 'source', 40) &&
+        isValidString(data.createdDate, 0, 32) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPriceBookOverride(data) {
+      return data.keys().hasAll([
+          'ownerId', 'numericId', 'deleted', 'category', 'item', 'unit',
+          'benchmarkUnitPrice', 'payload', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'numericId', 'deleted', 'category', 'item', 'unit',
+          'measurementBasis', 'marketSection', 'laborRate', 'hourlyRate',
+          'estimatedCompletionHours', 'benchmarkUnitPrice', 'lowUnitPrice',
+          'highUnitPrice', 'payload', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.numericId is number && data.numericId >= 1 &&
+        data.deleted is bool &&
+        isValidString(data.category, 0, 120) &&
+        isValidString(data.item, 0, 200) &&
+        isValidString(data.unit, 0, 24) &&
+        isValidOptionalString(data, 'measurementBasis', 64) &&
+        isValidOptionalString(data, 'marketSection', 40) &&
+        isValidOptionalNumber(data, 'laborRate', 0, 10000) &&
+        isValidOptionalNumber(data, 'hourlyRate', 0, 10000) &&
+        isValidOptionalNumber(data, 'estimatedCompletionHours', 0, 10000) &&
+        data.benchmarkUnitPrice is number && data.benchmarkUnitPrice >= 0 && data.benchmarkUnitPrice <= 1000000 &&
+        isValidOptionalNumber(data, 'lowUnitPrice', 0, 1000000) &&
+        isValidOptionalNumber(data, 'highUnitPrice', 0, 1000000) &&
+        data.payload is map &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceSettings(data) {
+      return data.keys().hasAll(['ownerId', 'settings', 'categories', 'timeframes', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'settings', 'categories', 'timeframes', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.settings is map &&
+        data.categories is list && data.categories.size() <= 100 &&
+        (data.categories.size() == 0 || data.categories[0] is map) &&
+        data.timeframes is list && data.timeframes.size() <= 100 &&
+        (data.timeframes.size() == 0 || data.timeframes[0] is map) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEmployee(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'role', 'hourlyRate', 'phone', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'name', 'role', 'hourlyRate', 'phone', 'active', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        isValidString(data.name, 1, 120) &&
+        isValidString(data.role, 1, 80) &&
+        data.hourlyRate is number && data.hourlyRate >= 0 && data.hourlyRate <= 2000 &&
+        isValidString(data.phone, 0, 40) &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTimeEntry(data) {
+      return data.keys().hasAll([
+          'ownerId', 'employeeId', 'employeeName', 'projectName', 'workDate',
+          'hours', 'hourlyRate', 'laborCost', 'billable', 'approved', 'notes',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'employeeId', 'employeeName', 'estimateNumericId', 'projectName',
+          'workDate', 'hours', 'hourlyRate', 'laborCost', 'billable', 'approved', 'notes',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.employeeId) &&
+        isValidString(data.employeeName, 1, 120) &&
+        (!('estimateNumericId' in data) || data.estimateNumericId == null || data.estimateNumericId is number) &&
+        isValidString(data.projectName, 1, 200) &&
+        isValidString(data.workDate, 4, 32) &&
+        data.hours is number && data.hours > 0 && data.hours <= 24 &&
+        data.hourlyRate is number && data.hourlyRate >= 0 && data.hourlyRate <= 2000 &&
+        data.laborCost is number && data.laborCost >= 0 && data.laborCost <= 50000 &&
+        data.billable is bool &&
+        data.approved is bool &&
+        isValidString(data.notes, 0, 500) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll([
+          'ownerId', 'projectName', 'category', 'vendor', 'description',
+          'amount', 'expenseDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'estimateNumericId', 'projectName', 'category', 'vendor',
+          'description', 'amount', 'expenseDate', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        (!('estimateNumericId' in data) || data.estimateNumericId == null || data.estimateNumericId is number) &&
+        isValidString(data.projectName, 0, 200) &&
+        data.category in ['materials', 'subcontractor', 'equipment', 'permits', 'fuel', 'overhead', 'other'] &&
+        isValidString(data.vendor, 1, 140) &&
+        isValidString(data.description, 0, 400) &&
+        data.amount is number && data.amount >= 0 && data.amount <= 10000000 &&
+        isValidString(data.expenseDate, 4, 32) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuoteRequest(data) {
+      return data.keys().hasAll([
+          'name', 'email', 'phone', 'address', 'serviceType', 'timeline',
+          'scopeDescription', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'email', 'phone', 'address', 'serviceType', 'timeline',
+          'estimatedSqFt', 'ballparkLow', 'ballparkHigh', 'scopeDescription',
+          'measurementsSummary', 'projectDescription', 'additionalNotes',
+          'projectCondition', 'renovationProjectType', 'isPreliminaryEstimate',
+          'status', 'convertedEstimateId', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data.name, 2, 120) &&
+        isValidString(data.email, 5, 180) &&
+        isValidString(data.phone, 7, 40) &&
+        isValidString(data.address, 0, 240) &&
+        isValidString(data.serviceType, 2, 100) &&
+        isValidString(data.timeline, 0, 60) &&
+        isValidOptionalNumber(data, 'estimatedSqFt', 0, 500000) &&
+        isValidOptionalNumber(data, 'ballparkLow', 0, 10000000) &&
+        isValidOptionalNumber(data, 'ballparkHigh', 0, 10000000) &&
+        isValidString(data.scopeDescription, 5, 2000) &&
+        isValidOptionalString(data, 'measurementsSummary', 1000) &&
+        isValidOptionalString(data, 'projectDescription', 1000) &&
+        isValidOptionalString(data, 'additionalNotes', 1000) &&
+        isValidOptionalString(data, 'projectCondition', 200) &&
+        isValidOptionalString(data, 'renovationProjectType', 120) &&
+        (!('isPreliminaryEstimate' in data) || data.isPreliminaryEstimate is bool) &&
+        data.status in ['new', 'contacted', 'converted', 'archived'] &&
+        (!('convertedEstimateId' in data) || data.convertedEstimateId == null || data.convertedEstimateId is number) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSharedProposal(data) {
+      return data.keys().hasAll([
+          'ownerId', 'estimateNumericId', 'companyName', 'customerName', 'projectName',
+          'docType', 'date', 'validUntil', 'depositPercent', 'termsText',
+          'subtotal', 'discount', 'tax', 'grandTotal', 'currencySymbol',
+          'roomSummaries', 'clientStatus', 'clientResponseNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'estimateNumericId', 'companyName', 'companyLogoUrl', 'companyTagline', 'companyPhone',
+          'companyEmail', 'companyAddress', 'customerName', 'projectName', 'docType',
+          'date', 'validUntil', 'depositPercent', 'termsText', 'subtotal', 'discount',
+          'tax', 'grandTotal', 'currencySymbol', 'roomSummaries', 'clientStatus',
+          'clientResponseNote', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.estimateNumericId is number && data.estimateNumericId >= 1 &&
+        isValidString(data.companyName, 1, 160) &&
+        isValidOptionalString(data, 'companyLogoUrl', 300000) &&
+        isValidOptionalString(data, 'companyTagline', 180) &&
+        isValidOptionalString(data, 'companyPhone', 40) &&
+        isValidOptionalString(data, 'companyEmail', 180) &&
+        isValidOptionalString(data, 'companyAddress', 240) &&
+        isValidString(data.customerName, 1, 160) &&
+        isValidString(data.projectName, 1, 200) &&
+        data.docType in ['estimate', 'proposal'] &&
+        isValidString(data.date, 0, 32) &&
+        isValidString(data.validUntil, 0, 32) &&
+        data.depositPercent is number && data.depositPercent >= 0 && data.depositPercent <= 100 &&
+        isValidString(data.termsText, 0, 4000) &&
+        data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 100000000 &&
+        data.discount is number && data.discount >= 0 && data.discount <= 100000000 &&
+        data.tax is number && data.tax >= 0 && data.tax <= 100000000 &&
+        data.grandTotal is number && data.grandTotal >= 0 && data.grandTotal <= 100000000 &&
+        isValidString(data.currencySymbol, 1, 8) &&
+        data.roomSummaries is list && data.roomSummaries.size() <= 50 &&
+        (data.roomSummaries.size() == 0 || data.roomSummaries[0] is map) &&
+        data.clientStatus in ['pending', 'approved', 'revision_requested'] &&
+        isValidString(data.clientResponseNote, 0, 1500) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPublicProfile(data) {
+      return data.keys().hasAll([
+          'companyName', 'tagline', 'serviceArea', 'phoneDisplay', 'emailDisplay',
+          'heroHeadline', 'heroSubheadline', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'companyName', 'tagline', 'serviceArea', 'phoneDisplay', 'emailDisplay',
+          'heroHeadline', 'heroSubheadline',
+          'squareEmblemUrl', 'wideLogoUrl', 'documentLogoUrl', 'heroPhotoUrl',
+          'heroFocusPosition', 'heroOverlayStrength', 'heroBackdropMode',
+          'headerLogoMode', 'footerLogoMode',
+          'renovationLowPerSqFt', 'renovationHighPerSqFt',
+          'updatedAt'
+        ]) &&
+        isValidString(data.companyName, 1, 140) &&
+        isValidString(data.tagline, 0, 180) &&
+        isValidString(data.serviceArea, 0, 160) &&
+        isValidString(data.phoneDisplay, 0, 40) &&
+        isValidString(data.emailDisplay, 0, 160) &&
+        isValidString(data.heroHeadline, 1, 160) &&
+        isValidString(data.heroSubheadline, 1, 400) &&
+        isValidOptionalString(data, 'squareEmblemUrl', 300000) &&
+        isValidOptionalString(data, 'wideLogoUrl', 300000) &&
+        isValidOptionalString(data, 'documentLogoUrl', 300000) &&
+        isValidOptionalString(data, 'heroPhotoUrl', 300000) &&
+        (!('heroFocusPosition' in data) || data.heroFocusPosition in ['top', 'center', 'bottom']) &&
+        isValidOptionalNumber(data, 'heroOverlayStrength', 40, 85) &&
+        (!('heroBackdropMode' in data) || data.heroBackdropMode in ['photo', 'solid']) &&
+        (!('headerLogoMode' in data) || data.headerLogoMode in ['emblem_and_text', 'wide_logo', 'text_only']) &&
+        (!('footerLogoMode' in data) || data.footerLogoMode in ['wide_logo', 'emblem_and_text', 'text_only']) &&
+        isValidOptionalNumber(data, 'renovationLowPerSqFt', 0, 5000) &&
+        isValidOptionalNumber(data, 'renovationHighPerSqFt', 0, 5000) &&
+        data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    // Admins registry (read own record only; never client-writable)
+    match /admins/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid) && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    // Private Contractor Estimates & Proposals
+    match /estimates/{estimateId} {
+      allow get: if isVerifiedUser() && isValidId(estimateId) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() &&
+        (existing().ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser() && isValidId(estimateId) &&
+        isValidEstimate(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(estimateId) &&
+        isValidEstimate(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'docType', 'status', 'customerId', 'customer', 'project', 'date', 'validUntil',
+            'depositPercentText', 'termsText', 'estimateSide', 'discountText', 'taxText',
+            'total', 'laborTotal', 'materialsTotal', 'estimatedHours', 'rooms',
+            'manualMaterials', 'revisionNotes', 'shareToken', 'savedAt', 'updatedAt'
+          ])) ||
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'updatedAt'
+          ]))
+        );
+      allow delete: if isVerifiedUser() && isValidId(estimateId) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Private Contractor CRM Customers (PII isolated to owner/admin)
+    match /customers/{customerId} {
+      allow get: if isVerifiedUser() && isValidId(customerId) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() &&
+        (existing().ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser() && isValidId(customerId) &&
+        isValidCustomer(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(customerId) &&
+        isValidCustomer(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'company', 'phone', 'email', 'address', 'notes', 'source', 'updatedAt'
+          ]))
+        );
+      allow delete: if isVerifiedUser() && isValidId(customerId) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Master Price Book Overrides
+    match /priceBookOverrides/{overrideId} {
+      allow get: if isVerifiedUser() && isValidId(overrideId) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() &&
+        (existing().ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser() && isValidId(overrideId) &&
+        isValidPriceBookOverride(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(overrideId) &&
+        isValidPriceBookOverride(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'deleted', 'category', 'item', 'unit', 'measurementBasis', 'marketSection',
+            'laborRate', 'hourlyRate', 'estimatedCompletionHours', 'benchmarkUnitPrice',
+            'lowUnitPrice', 'highUnitPrice', 'payload', 'updatedAt'
+          ]))
+        );
+      allow delete: if isVerifiedUser() && isValidId(overrideId) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Contractor Workspace Settings, Categories & Timeframes
+    match /workspaceSettings/{ownerId} {
+      allow get: if isVerifiedUser() && isValidId(ownerId) &&
+        (ownerId == request.auth.uid || isAdmin());
+      allow list: if false;
+      allow create: if isVerifiedUser() && isValidId(ownerId) &&
+        isValidWorkspaceSettings(incoming()) &&
+        ownerId == request.auth.uid &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(ownerId) &&
+        isValidWorkspaceSettings(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'settings', 'categories', 'timeframes', 'updatedAt'
+          ]))
+        );
+      allow delete: if isVerifiedUser() && isValidId(ownerId) &&
+        (ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Crew Employees (Time Management)
+    match /employees/{employeeId} {
+      allow get: if isVerifiedUser() && isValidId(employeeId) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() &&
+        (existing().ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser() && isValidId(employeeId) &&
+        isValidEmployee(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(employeeId) &&
+        isValidEmployee(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'role', 'hourlyRate', 'phone', 'active', 'updatedAt'
+          ]))
+        );
+      allow delete: if isVerifiedUser() && isValidId(employeeId) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Employee Time Entries (Relational existence check on employeeId)
+    match /timeEntries/{entryId} {
+      allow get: if isVerifiedUser() && isValidId(entryId) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() &&
+        (existing().ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser() && isValidId(entryId) &&
+        isValidTimeEntry(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/employees/$(incoming().employeeId)) &&
+        get(/databases/$(database)/documents/employees/$(incoming().employeeId)).data.ownerId == request.auth.uid;
+      allow update: if isVerifiedUser() && isValidId(entryId) &&
+        isValidTimeEntry(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().employeeId == existing().employeeId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'employeeName', 'estimateNumericId', 'projectName', 'workDate',
+            'hours', 'hourlyRate', 'laborCost', 'billable', 'approved', 'notes', 'updatedAt'
+          ])) ||
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'approved', 'updatedAt'
+          ]))
+        );
+      allow delete: if isVerifiedUser() && isValidId(entryId) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Job & Overhead Expenses (Reports)
+    match /expenses/{expenseId} {
+      allow get: if isVerifiedUser() && isValidId(expenseId) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() &&
+        (existing().ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser() && isValidId(expenseId) &&
+        isValidExpense(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(expenseId) &&
+        isValidExpense(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'estimateNumericId', 'projectName', 'category', 'vendor',
+            'description', 'amount', 'expenseDate', 'updatedAt'
+          ]))
+        );
+      allow delete: if isVerifiedUser() && isValidId(expenseId) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Public Website Homeowner Quote Requests (Write-only public create; Admin-only read/manage)
+    match /quoteRequests/{requestId} {
+      allow get: if isValidId(requestId) && isAdmin();
+      allow list: if isBootstrapAdmin();
+      allow create: if isValidId(requestId) &&
+        isValidQuoteRequest(incoming()) &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId) &&
+        isValidQuoteRequest(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'convertedEstimateId', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // Published Client Proposal Snapshots (Read by exact shareId token; terminal lock after approval)
+    match /sharedProposals/{shareId} {
+      allow get: if isValidId(shareId);
+      allow list: if isVerifiedUser() &&
+        (existing().ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser() && isValidId(shareId) &&
+        isValidSharedProposal(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().clientStatus == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(shareId) &&
+        isValidSharedProposal(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().estimateNumericId == existing().estimateNumericId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'companyName', 'companyLogoUrl', 'companyTagline', 'companyPhone', 'companyEmail', 'companyAddress',
+            'customerName', 'projectName', 'docType', 'date', 'validUntil', 'depositPercent',
+            'termsText', 'subtotal', 'discount', 'tax', 'grandTotal', 'currencySymbol',
+            'roomSummaries', 'clientStatus', 'clientResponseNote', 'updatedAt'
+          ])) ||
+          (existing().clientStatus == 'pending' &&
+            incoming().clientStatus in ['approved', 'revision_requested'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'clientStatus', 'clientResponseNote', 'updatedAt'
+            ]))
+        );
+      allow delete: if isVerifiedUser() && isValidId(shareId) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Public Storefront Branding (Non-PII business copy; public single-doc get, admin write)
+    match /publicProfile/{profileId} {
+      allow get: if isValidId(profileId);
+      allow list: if false;
+      allow create: if isValidId(profileId) &&
+        isValidPublicProfile(incoming()) &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isValidId(profileId) &&
+        isValidPublicProfile(incoming()) &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'companyName', 'tagline', 'serviceArea', 'phoneDisplay', 'emailDisplay',
+          'heroHeadline', 'heroSubheadline',
+          'squareEmblemUrl', 'wideLogoUrl', 'documentLogoUrl', 'heroPhotoUrl',
+          'heroFocusPosition', 'heroOverlayStrength', 'heroBackdropMode',
+          'headerLogoMode', 'footerLogoMode',
+          'renovationLowPerSqFt', 'renovationHighPerSqFt',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(profileId) && isAdmin();
+    }
+  }
+}

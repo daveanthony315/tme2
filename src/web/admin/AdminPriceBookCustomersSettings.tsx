@@ -1,0 +1,421 @@
+import React, { useMemo, useState } from 'react';
+import { Globe, Plus, Save, Search, Trash2, UserPlus } from 'lucide-react';
+import { useCloudPlatform } from '../../context/CloudPlatformContext';
+import { useEstimator } from '../../context/EstimatorContext';
+import { EstimatorEngine } from '../../domain/estimatorEngine';
+import { PriceBookScreen } from '../../screens/PriceBookScreen';
+import { SettingsScreen } from '../../screens/SettingsScreen';
+import { PublicProfileData } from '../../types/cloudModels';
+import { BrandArtworkStudio } from './BrandArtworkStudio';
+
+export const AdminPriceBookSection: React.FC = () => {
+  return (
+    <div className="space-y-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-extrabold text-slate-900">
+            Master Price Book (Cloud-Synced to Field App & Website)
+          </h2>
+          <p className="text-xs text-slate-500">
+            Any item, category, or rate update saved here propagates immediately to your streamlined
+            Field App and updates the public Self-Service Estimator ranges.
+          </p>
+        </div>
+      </div>
+      <div className="bg-slate-950 rounded-2xl border border-slate-800 overflow-hidden">
+        <PriceBookScreen />
+      </div>
+    </div>
+  );
+};
+
+export const AdminCustomersSection: React.FC = () => {
+  const { setAdminSection } = useCloudPlatform();
+  const {
+    customers,
+    savedProposals,
+    settings,
+    saveCustomer,
+    deleteCustomer,
+    startNewEstimate,
+  } = useEstimator();
+
+  const [search, setSearch] = useState('');
+  const [name, setName] = useState('');
+  const [company, setCompany] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [address, setAddress] = useState('');
+  const [notes, setNotes] = useState('');
+  const [showForm, setShowForm] = useState(false);
+
+  const cur = settings.currencySymbol || '$';
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return customers;
+    return customers.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.email.toLowerCase().includes(q) ||
+        c.phone.toLowerCase().includes(q) ||
+        c.address.toLowerCase().includes(q)
+    );
+  }, [customers, search]);
+
+  const handleCreateCustomer = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    saveCustomer({ name, company, phone, email, address, notes });
+    setName('');
+    setCompany('');
+    setPhone('');
+    setEmail('');
+    setAddress('');
+    setNotes('');
+    setShowForm(false);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="relative flex-1 min-w-[220px] max-w-sm">
+          <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search customers by name, phone, email, address..."
+            className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-slate-900"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowForm((v) => !v)}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+        >
+          <UserPlus className="h-3.5 w-3.5" />
+          {showForm ? 'Cancel' : 'Add Customer'}
+        </button>
+      </div>
+
+      {showForm && (
+        <form
+          onSubmit={handleCreateCustomer}
+          className="bg-white border border-slate-200 rounded-xl p-5 space-y-3"
+        >
+          <h3 className="text-sm font-extrabold text-slate-900">New CRM Customer</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Full name *"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900"
+            />
+            <input
+              type="text"
+              value={company}
+              onChange={(e) => setCompany(e.target.value)}
+              placeholder="Company (optional)"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900"
+            />
+            <input
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="Phone"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Email address"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900"
+            />
+            <input
+              type="text"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="Job site address"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900"
+            />
+          </div>
+          <input
+            type="text"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Internal notes (gate code, pet alert, preferred materials...)"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900"
+          />
+          <button
+            type="submit"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Save Customer to Cloud
+          </button>
+        </form>
+      )}
+
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        {filtered.length === 0 ? (
+          <div className="p-10 text-center text-xs text-slate-500">
+            No customers found. Add a client above or convert a Website Quote Lead.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 font-bold uppercase tracking-wider">
+                  <th className="py-2.5 px-4">Customer</th>
+                  <th className="py-2.5 px-3">Contact</th>
+                  <th className="py-2.5 px-3">Job Site Address</th>
+                  <th className="py-2.5 px-3 text-right">Quoted Total</th>
+                  <th className="py-2.5 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filtered.map((cust) => {
+                  const linkedDocs = savedProposals.filter(
+                    (p) => p.customer.toLowerCase() === cust.name.toLowerCase()
+                  );
+                  const totalQuoted = linkedDocs.reduce((s, d) => s + (d.total || 0), 0);
+                  return (
+                    <tr key={cust.id} className="hover:bg-slate-50/70">
+                      <td className="py-3 px-4">
+                        <div className="font-bold text-slate-900">{cust.name}</div>
+                        <div className="text-slate-500">
+                          {cust.company ? `${cust.company} · ` : ''}Added {cust.createdAt}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3">
+                        <div className="font-mono text-slate-800">{cust.phone || '—'}</div>
+                        <div className="text-slate-500">{cust.email || '—'}</div>
+                      </td>
+                      <td className="py-3 px-3 text-slate-700">{cust.address || '—'}</td>
+                      <td className="py-3 px-3 text-right font-mono font-bold text-slate-900 tabular-nums">
+                        {EstimatorEngine.formatMoney(totalQuoted, cur)}
+                        <div className="text-[11px] font-normal text-slate-500">
+                          {linkedDocs.length} doc{linkedDocs.length === 1 ? '' : 's'}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap space-x-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            startNewEstimate(cust);
+                            setAdminSection('estimate_builder');
+                          }}
+                          className="px-2.5 py-1.5 rounded bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer"
+                        >
+                          New Estimate
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteCustomer(cust.id)}
+                          className="p-1.5 text-slate-400 hover:text-red-600 cursor-pointer align-middle"
+                        >
+                          <Trash2 className="h-4 w-4 inline" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export const AdminSettingsSection: React.FC = () => {
+  const { publicProfile, savePublicProfile, isAdmin } = useCloudPlatform();
+  const { showSnackbar } = useEstimator();
+  const [form, setForm] = useState<PublicProfileData>(publicProfile);
+  const [savingPublic, setSavingPublic] = useState(false);
+
+  const handleSavePublic = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingPublic(true);
+    try {
+      const lowPsf = Math.max(0, Number(form.renovationLowPerSqFt ?? 85));
+      const highPsf = Math.max(lowPsf, Number(form.renovationHighPerSqFt ?? 150));
+      await savePublicProfile({
+        ...publicProfile,
+        companyName: form.companyName,
+        tagline: form.tagline,
+        serviceArea: form.serviceArea,
+        phoneDisplay: form.phoneDisplay,
+        emailDisplay: form.emailDisplay,
+        heroHeadline: form.heroHeadline,
+        heroSubheadline: form.heroSubheadline,
+        renovationLowPerSqFt: lowPsf,
+        renovationHighPerSqFt: highPsf,
+      });
+      showSnackbar(
+        isAdmin
+          ? 'Published updated Public Website copy & Renovation $/SF pricing to Cloud'
+          : 'Updated Public Website settings locally'
+      );
+    } finally {
+      setSavingPublic(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Unified Brand & Artwork Studio (Website, Admin, Field App, Proposals & PDFs) */}
+      <BrandArtworkStudio />
+
+      {/* Public Website Storefront Copy & Customer Renovation Pricing Controls */}
+      <form
+        onSubmit={(e) => void handleSavePublic(e)}
+        className="bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Globe className="h-4 w-4 text-orange-500" />
+            <h3 className="text-sm font-extrabold text-slate-900">
+              Public Website Storefront Settings (thehousedrsny.com)
+            </h3>
+          </div>
+          <button
+            type="submit"
+            disabled={savingPublic}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+          >
+            <Save className="h-3.5 w-3.5" />
+            {savingPublic ? 'Saving...' : 'Save Website Settings'}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Brand Name</label>
+            <input
+              type="text"
+              value={form.companyName}
+              onChange={(e) => setForm({ ...form, companyName: e.target.value })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Service Area</label>
+            <input
+              type="text"
+              value={form.serviceArea}
+              onChange={(e) => setForm({ ...form, serviceArea: e.target.value })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Tagline</label>
+            <input
+              type="text"
+              value={form.tagline}
+              onChange={(e) => setForm({ ...form, tagline: e.target.value })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Public Phone</label>
+            <input
+              type="text"
+              value={form.phoneDisplay}
+              onChange={(e) => setForm({ ...form, phoneDisplay: e.target.value })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs text-slate-900"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Public Contact Email</label>
+            <input
+              type="email"
+              value={form.emailDisplay}
+              onChange={(e) => setForm({ ...form, emailDisplay: e.target.value })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900"
+            />
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+          <div>
+            <div className="text-xs font-extrabold text-slate-900">
+              Customer Full Renovation / Remodel Price Range ($ per Square Foot)
+            </div>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Contractor-controlled rates used by the customer-facing Full Renovation calculator.
+              Customers see only the calculated Low–High range, never your $/SF rates.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Low Rate ($/SF)
+              </label>
+              <input
+                type="number"
+                min={0}
+                step="1"
+                value={form.renovationLowPerSqFt ?? 85}
+                onChange={(e) =>
+                  setForm({ ...form, renovationLowPerSqFt: Number(e.target.value) || 0 })
+                }
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-900"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                High Rate ($/SF)
+              </label>
+              <input
+                type="number"
+                min={0}
+                step="1"
+                value={form.renovationHighPerSqFt ?? 150}
+                onChange={(e) =>
+                  setForm({ ...form, renovationHighPerSqFt: Number(e.target.value) || 0 })
+                }
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-900"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-slate-700 mb-1">Hero Headline</label>
+          <input
+            type="text"
+            value={form.heroHeadline}
+            onChange={(e) => setForm({ ...form, heroHeadline: e.target.value })}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-900"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-slate-700 mb-1">Hero Subheadline</label>
+          <textarea
+            rows={2}
+            value={form.heroSubheadline}
+            onChange={(e) => setForm({ ...form, heroSubheadline: e.target.value })}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900"
+          />
+        </div>
+      </form>
+
+      {/* Full Estimator & PDF Customizations */}
+      <div className="bg-slate-950 rounded-2xl border border-slate-800 overflow-hidden">
+        <SettingsScreen />
+      </div>
+    </div>
+  );
+};

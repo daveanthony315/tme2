@@ -1,0 +1,2068 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Download,
+  Edit3,
+  FileText,
+  Home,
+  Layers,
+  Plus,
+  Printer,
+  RefreshCw,
+  Ruler,
+  Send,
+  Sparkles,
+  Trash2,
+  Trees,
+  X,
+} from 'lucide-react';
+import { PriceBookItem } from '../types/models';
+import { PublicProfileData } from '../types/cloudModels';
+import {
+  CUSTOMER_CATEGORIES,
+  CustomerCategoryId,
+  CustomerEstimateInput,
+  CustomerSide,
+  EstimatorEngine,
+  RENOVATION_CONDITIONS,
+  RENOVATION_PROJECT_TYPES,
+  computeCustomerEstimate,
+} from '../domain/estimatorEngine';
+import {
+  buildCustomerPreliminaryEstimateHtml,
+  downloadHtmlAsFile,
+  printHtmlViaHiddenIframe,
+} from '../domain/printHelper';
+
+export interface CustomerEstimateSummaryPayload {
+  side: CustomerSide;
+  primaryServiceLabel: string;
+  subcategoryLabel: string;
+  compactBadgeText: string;
+  totalMeasureQty: number;
+  totalLow: number;
+  totalHigh: number;
+  scopeSummaryText: string;
+  measurementsSummary: string;
+  projectDescription: string;
+  additionalNotes: string;
+  projectCondition: string;
+  renovationProjectType: string;
+  isPreliminaryEstimate: true;
+}
+
+interface CustomerSelfEstimatorCardProps {
+  priceBook: PriceBookItem[];
+  currencySymbol?: string;
+  publicProfile: PublicProfileData;
+  externalCategoryTrigger?: string | null;
+  onSendToQuote: (payload: CustomerEstimateSummaryPayload) => void;
+}
+
+const DEFAULT_INPUT: CustomerEstimateInput = {
+  side: 'interior',
+  categoryId: 'drywall',
+  subcategoryId: 'drywall_hang_finish',
+  lengthFt: 12,
+  widthFt: 10,
+  heightFt: 8,
+  includeCeiling: false,
+  includeTrimLf: false,
+  trimLinearFt: 0,
+  transitionLinearFt: 0,
+  doorCount: 0,
+  areas: [{ label: 'Main Room', lengthFt: 12, widthFt: 10 }],
+  walls: [
+    { label: 'Back Wall', lengthFt: 5, heightFt: 8 },
+    { label: 'Left Wall', lengthFt: 3, heightFt: 8 },
+    { label: 'Right Wall', lengthFt: 3, heightFt: 8 },
+  ],
+  gables: [],
+  openingDeductionSqFt: 0,
+  openings: [{ label: 'Opening 1', widthFt: 3, heightFt: 4 }],
+  linearRunsFt: [60],
+  roofSections: [{ label: 'Main Roof', lengthFt: 30, widthFt: 20, rise: 6, run: 12 }],
+  renovationProjectType: RENOVATION_PROJECT_TYPES[0],
+  projectDescription: '',
+  projectCondition: RENOVATION_CONDITIONS[0],
+  additionalNotes: '',
+};
+
+const PITCH_OPTIONS = [
+  { rise: 0, label: 'Flat (0/12)' },
+  { rise: 4, label: 'Low Slope (4/12)' },
+  { rise: 6, label: 'Standard Pitch (6/12)' },
+  { rise: 8, label: 'Moderate Steep (8/12)' },
+  { rise: 10, label: 'Steep (10/12)' },
+  { rise: 12, label: 'Very Steep (12/12)' },
+];
+
+function parseNonNegative(value: string): number {
+  const n = parseFloat(value);
+  return Number.isFinite(n) && n >= 0 ? n : 0;
+}
+
+export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps> = ({
+  priceBook,
+  currencySymbol = '$',
+  publicProfile,
+  externalCategoryTrigger,
+  onSendToQuote,
+}) => {
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [input, setInput] = useState<CustomerEstimateInput>(DEFAULT_INPUT);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const [lastRefreshedLabel, setLastRefreshedLabel] = useState<string | null>(null);
+  const [pdfPreviewHtml, setPdfPreviewHtml] = useState<string | null>(null);
+  const cardTopRef = useRef<HTMLDivElement | null>(null);
+
+  const renovationLowPsf = publicProfile.renovationLowPerSqFt ?? 85;
+  const renovationHighPsf = publicProfile.renovationHighPerSqFt ?? 150;
+
+  // Support footer/external quick links into any category
+  useEffect(() => {
+    if (!externalCategoryTrigger) return;
+    const mapLegacy: Record<string, CustomerCategoryId> = {
+      'windows-doors': 'windows_doors',
+      'decks-porches': 'decks',
+      'full-renovation': 'full_renovation',
+    };
+    const resolvedId = (mapLegacy[externalCategoryTrigger] ??
+      externalCategoryTrigger) as CustomerCategoryId;
+    const found = CUSTOMER_CATEGORIES.find((c) => c.id === resolvedId);
+    if (!found) return;
+    setInput((prev) => ({
+      ...prev,
+      side: found.side,
+      categoryId: found.id,
+      subcategoryId: found.subcategories[0]?.id ?? '',
+    }));
+    setStep(3);
+  }, [externalCategoryTrigger]);
+
+  const activeCategory = useMemo(
+    () => CUSTOMER_CATEGORIES.find((c) => c.id === input.categoryId) ?? CUSTOMER_CATEGORIES[0],
+    [input.categoryId]
+  );
+
+  const activeSubcategory = useMemo(
+    () =>
+      activeCategory.subcategories.find((s) => s.id === input.subcategoryId) ??
+      activeCategory.subcategories[0] ??
+      null,
+    [activeCategory, input.subcategoryId]
+  );
+
+  const visibleCategories = useMemo(
+    () => CUSTOMER_CATEGORIES.filter((c) => c.side === input.side),
+    [input.side]
+  );
+
+  // Centralized ME-CALC-001 calculation (runs continuously for Live Estimate Preview)
+  const estimate = useMemo(
+    () => computeCustomerEstimate(input, priceBook, renovationLowPsf, renovationHighPsf),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [input, priceBook, renovationLowPsf, renovationHighPsf, refreshTick]
+  );
+
+  const selectSide = (side: CustomerSide) => {
+    const firstInSide = CUSTOMER_CATEGORIES.find((c) => c.side === side) ?? CUSTOMER_CATEGORIES[0];
+    setInput((prev) => ({
+      ...prev,
+      side,
+      categoryId: firstInSide.id,
+      subcategoryId: firstInSide.subcategories[0]?.id ?? '',
+    }));
+    setStep(2);
+  };
+
+  const selectCategory = (categoryId: CustomerCategoryId) => {
+    const found = CUSTOMER_CATEGORIES.find((c) => c.id === categoryId);
+    if (!found) return;
+    setInput((prev) => ({
+      ...prev,
+      side: found.side,
+      categoryId: found.id,
+      subcategoryId: found.subcategories[0]?.id ?? '',
+      // Give sensible clean starter rows for multi-row categories if currently empty
+      areas:
+        prev.areas.length > 0
+          ? prev.areas
+          : [{ label: found.isFullRenovation ? 'Renovation Area 1' : 'Room 1', lengthFt: 12, widthFt: 10 }],
+      walls:
+        found.id === 'siding'
+          ? prev.walls.length > 0
+            ? prev.walls
+            : [{ label: 'Front Elevation', lengthFt: 30, heightFt: 10 }]
+          : prev.walls.length > 0
+            ? prev.walls
+            : [
+                { label: 'Back Wall', lengthFt: 5, heightFt: 8 },
+                { label: 'Left Wall', lengthFt: 3, heightFt: 8 },
+                { label: 'Right Wall', lengthFt: 3, heightFt: 8 },
+              ],
+    }));
+    setStep(3);
+  };
+
+  // --- 4 FINAL CUSTOMER ACTIONS ---
+
+  const handleRefreshEstimate = () => {
+    setRefreshTick((t) => t + 1);
+    setLastRefreshedLabel(
+      new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+    );
+  };
+
+  const handleEditMeasurements = () => {
+    setStep(3);
+    cardTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleRequestFormalQuote = () => {
+    const lines = [
+      `Category: ${estimate.categoryLabel} (${estimate.subcategoryLabel})`,
+      `Measurements: ${estimate.measurementsSummary}`,
+    ];
+    if (estimate.unitLines.length > 0) {
+      lines.push(
+        `Calculated Quantities: ${estimate.unitLines.map((u) => `${u.label}: ${u.formatted}`).join(' · ')}`
+      );
+    }
+    if (estimate.isFullRenovation && input.projectCondition) {
+      lines.push(`Reported Conditions: ${input.projectCondition}`);
+    }
+    if (input.projectDescription.trim()) {
+      lines.push(`Description: ${input.projectDescription.trim()}`);
+    }
+    if (input.additionalNotes.trim()) {
+      lines.push(`Customer Notes: ${input.additionalNotes.trim()}`);
+    }
+    lines.push(
+      `Preliminary Estimated Range: ${EstimatorEngine.formatMoney(estimate.lowEstimate, currencySymbol)} – ${EstimatorEngine.formatMoney(estimate.highEstimate, currencySymbol)} (Pending Contractor Review)`
+    );
+
+    onSendToQuote({
+      side: input.side,
+      primaryServiceLabel: estimate.categoryLabel,
+      subcategoryLabel: estimate.subcategoryLabel,
+      compactBadgeText: `${estimate.categoryLabel} · ${estimate.subcategoryLabel}`,
+      totalMeasureQty: estimate.totalSqFt > 0 ? estimate.totalSqFt : estimate.totalLinearFt,
+      totalLow: estimate.lowEstimate,
+      totalHigh: estimate.highEstimate,
+      scopeSummaryText: lines.join('\n'),
+      measurementsSummary: estimate.measurementsSummary,
+      projectDescription: input.projectDescription.trim(),
+      additionalNotes: input.additionalNotes.trim(),
+      projectCondition: estimate.isFullRenovation ? input.projectCondition : '',
+      renovationProjectType: estimate.isFullRenovation ? input.renovationProjectType : '',
+      isPreliminaryEstimate: true,
+    });
+  };
+
+  const handleOpenCustomerPdf = () => {
+    const html = buildCustomerPreliminaryEstimateHtml({
+      companyName: publicProfile.companyName,
+      tagline: publicProfile.tagline,
+      serviceArea: publicProfile.serviceArea,
+      phoneDisplay: publicProfile.phoneDisplay,
+      emailDisplay: publicProfile.emailDisplay,
+      logoUrl: publicProfile.documentLogoUrl || publicProfile.wideLogoUrl,
+      emblemUrl: publicProfile.squareEmblemUrl,
+      sideLabel: input.side === 'exterior' ? 'Exterior' : 'Interior',
+      categoryLabel: estimate.categoryLabel,
+      subcategoryLabel: estimate.subcategoryLabel,
+      isFullRenovation: estimate.isFullRenovation,
+      projectCondition: estimate.isFullRenovation ? input.projectCondition : undefined,
+      projectDescription: input.projectDescription.trim() || undefined,
+      additionalNotes: input.additionalNotes.trim() || undefined,
+      measurementsSummary: estimate.measurementsSummary,
+      unitLines: estimate.unitLines.map((u) => ({ label: u.label, formatted: u.formatted })),
+      lowEstimate: estimate.lowEstimate,
+      highEstimate: estimate.highEstimate,
+      currencySymbol,
+    });
+    setPdfPreviewHtml(html);
+  };
+
+  const stepLabels = [
+    { num: 1 as const, label: 'Area' },
+    { num: 2 as const, label: 'Category' },
+    { num: 3 as const, label: 'Measurements' },
+    { num: 4 as const, label: 'Review' },
+  ];
+
+  const renderMeasurementInputs = () => {
+    // DEDICATED FULL RENOVATION / REMODEL WORKFLOW (NO TRADITIONAL SUBCATEGORIES)
+    if (activeCategory.isFullRenovation) {
+      return (
+        <div className="space-y-5">
+          <div className="rounded-2xl border border-[#94C1D9] bg-[#F4F9FC] p-4">
+            <div className="text-xs font-extrabold uppercase tracking-wider text-[#1D4E89]">
+              Full Renovation / Remodel Planner
+            </div>
+            <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+              Tell us about your renovation and enter the approximate dimensions of the space(s).
+              Your preliminary high-to-low range updates live as you type.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-[#293241] mb-1.5">
+                Project Type *
+              </label>
+              <select
+                value={input.renovationProjectType}
+                onChange={(e) => setInput((p) => ({ ...p, renovationProjectType: e.target.value }))}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-[#293241] focus:outline-none focus:border-[#4A7C96]"
+              >
+                {RENOVATION_PROJECT_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-[#293241] mb-1.5">
+                General Project Conditions
+              </label>
+              <select
+                value={input.projectCondition}
+                onChange={(e) => setInput((p) => ({ ...p, projectCondition: e.target.value }))}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#293241] focus:outline-none focus:border-[#4A7C96]"
+              >
+                {RENOVATION_CONDITIONS.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-[#293241] mb-1.5">
+              Brief Project Description
+            </label>
+            <textarea
+              rows={2}
+              value={input.projectDescription}
+              onChange={(e) => setInput((p) => ({ ...p, projectDescription: e.target.value }))}
+              placeholder="Example: Full kitchen remodel opening wall to dining area, new layout, updated lighting and finishes..."
+              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#293241] focus:outline-none focus:border-[#4A7C96]"
+            />
+          </div>
+
+          {/* Multi-Area Renovation Measurements */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-extrabold uppercase tracking-wider text-[#293241]">
+                  Relevant Measurements (Feet)
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  Add one or more rooms/areas. Each area is calculated as Length × Width.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setInput((p) => ({
+                    ...p,
+                    areas: [
+                      ...p.areas,
+                      { label: `Area ${p.areas.length + 1}`, lengthFt: 10, widthFt: 10 },
+                    ],
+                  }))
+                }
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#293241] hover:bg-[#4A7C96] text-white text-xs font-bold cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Area
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              {input.areas.map((area, idx) => (
+                <div
+                  key={idx}
+                  className="grid grid-cols-12 gap-2 items-end bg-slate-50 border border-slate-200 rounded-xl p-3"
+                >
+                  <div className="col-span-12 sm:col-span-5">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Room / Area Name
+                    </label>
+                    <input
+                      type="text"
+                      value={area.label ?? ''}
+                      onChange={(e) =>
+                        setInput((p) => ({
+                          ...p,
+                          areas: p.areas.map((a, i) =>
+                            i === idx ? { ...a, label: e.target.value } : a
+                          ),
+                        }))
+                      }
+                      placeholder={`Area ${idx + 1}`}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs text-[#293241]"
+                    />
+                  </div>
+                  <div className="col-span-5 sm:col-span-3">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Length (FT)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.5"
+                      value={area.lengthFt || ''}
+                      onChange={(e) =>
+                        setInput((p) => ({
+                          ...p,
+                          areas: p.areas.map((a, i) =>
+                            i === idx ? { ...a, lengthFt: parseNonNegative(e.target.value) } : a
+                          ),
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 font-mono text-xs text-[#293241]"
+                    />
+                  </div>
+                  <div className="col-span-5 sm:col-span-3">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Width (FT)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.5"
+                      value={area.widthFt || ''}
+                      onChange={(e) =>
+                        setInput((p) => ({
+                          ...p,
+                          areas: p.areas.map((a, i) =>
+                            i === idx ? { ...a, widthFt: parseNonNegative(e.target.value) } : a
+                          ),
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 font-mono text-xs text-[#293241]"
+                    />
+                  </div>
+                  <div className="col-span-2 sm:col-span-1 flex justify-end">
+                    {input.areas.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setInput((p) => ({
+                            ...p,
+                            areas: p.areas.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        aria-label="Remove area"
+                        className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-[#293241] mb-1.5">
+              Additional Customer Notes (Optional)
+            </label>
+            <textarea
+              rows={2}
+              value={input.additionalNotes}
+              onChange={(e) => setInput((p) => ({ ...p, additionalNotes: e.target.value }))}
+              placeholder="Timeline goals, access notes, or questions for our contractor walkthrough..."
+              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#293241] focus:outline-none focus:border-[#4A7C96]"
+            />
+          </div>
+        </div>
+      );
+    }
+
+    if (!activeSubcategory) return null;
+
+    // STANDARD MATERIAL-FREE SERVICE SCOPES + EXACT ME-CALC-001 INPUTS
+    return (
+      <div className="space-y-5">
+        {/* Material-Free Scope Selector */}
+        <div>
+          <label className="block text-xs font-extrabold uppercase tracking-wider text-[#293241] mb-2">
+            Select Project Scope
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {activeCategory.subcategories.map((sub) => {
+              const selected = sub.id === activeSubcategory.id;
+              return (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() =>
+                    setInput((p) => ({
+                      ...p,
+                      subcategoryId: sub.id,
+                      includeCeiling: Boolean(sub.includesCeilingByDefault),
+                    }))
+                  }
+                  className={`text-left rounded-xl border p-3.5 transition-all cursor-pointer ${
+                    selected
+                      ? 'border-[#1D4E89] bg-[#EFF6FC] ring-1 ring-[#1D4E89]'
+                      : 'border-slate-200 bg-white hover:border-[#94C1D9]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-extrabold text-[#0F172A]">{sub.label}</span>
+                    {selected && <Check className="h-4 w-4 text-[#1D4E89] shrink-0" />}
+                  </div>
+                  <p className="text-[11px] text-slate-600 mt-1 leading-snug">{sub.helper}</p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Mode-Specific Measured Dimension Inputs */}
+        <div className="rounded-2xl border border-slate-200 bg-slate-50/90 p-4 space-y-4">
+          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#1D4E89]">
+            <Ruler className="h-4 w-4" />
+            <span>Enter Actual Measurements (Feet)</span>
+          </div>
+
+          {activeSubcategory.measurementMode === 'room_lwh' && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Length (FT)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.5"
+                    value={input.lengthFt || ''}
+                    onChange={(e) =>
+                      setInput((p) => ({ ...p, lengthFt: parseNonNegative(e.target.value) }))
+                    }
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-mono text-sm text-[#293241]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Width (FT)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.5"
+                    value={input.widthFt || ''}
+                    onChange={(e) =>
+                      setInput((p) => ({ ...p, widthFt: parseNonNegative(e.target.value) }))
+                    }
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-mono text-sm text-[#293241]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Height (FT)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.5"
+                    value={input.heightFt || ''}
+                    onChange={(e) =>
+                      setInput((p) => ({ ...p, heightFt: parseNonNegative(e.target.value) }))
+                    }
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-mono text-sm text-[#293241]"
+                  />
+                </div>
+              </div>
+
+              {activeSubcategory.supportsCeilingToggle && (
+                <label className="flex items-center gap-2.5 text-xs font-bold text-[#293241] bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={input.includeCeiling}
+                    onChange={(e) => setInput((p) => ({ ...p, includeCeiling: e.target.checked }))}
+                    className="h-4 w-4 accent-[#1D4E89]"
+                  />
+                  <span>Include ceiling area (adds Length × Width to four-wall area)</span>
+                </label>
+              )}
+
+              {activeSubcategory.supportsTrimLf && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Trim Linear Footage (LF) — Optional override (defaults to room perimeter)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="1"
+                    value={input.trimLinearFt || ''}
+                    placeholder={`Auto perimeter: ${EstimatorEngine.formatQty(2 * (input.lengthFt + input.widthFt))} LF`}
+                    onChange={(e) =>
+                      setInput((p) => ({ ...p, trimLinearFt: parseNonNegative(e.target.value) }))
+                    }
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-[#293241]"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {(activeSubcategory.measurementMode === 'patch_lw' ||
+            activeSubcategory.measurementMode === 'deck_lw') && (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Length (FT)</label>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.5"
+                  value={input.lengthFt || ''}
+                  onChange={(e) =>
+                    setInput((p) => ({ ...p, lengthFt: parseNonNegative(e.target.value) }))
+                  }
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-mono text-sm text-[#293241]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Width (FT)</label>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.5"
+                  value={input.widthFt || ''}
+                  onChange={(e) =>
+                    setInput((p) => ({ ...p, widthFt: parseNonNegative(e.target.value) }))
+                  }
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-mono text-sm text-[#293241]"
+                />
+              </div>
+            </div>
+          )}
+
+          {activeSubcategory.measurementMode === 'backsplash_lh' && (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Backsplash Length (FT)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.5"
+                  value={input.lengthFt || ''}
+                  onChange={(e) =>
+                    setInput((p) => ({ ...p, lengthFt: parseNonNegative(e.target.value) }))
+                  }
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-mono text-sm text-[#293241]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Backsplash Height (FT)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.25"
+                  value={input.heightFt || ''}
+                  onChange={(e) =>
+                    setInput((p) => ({ ...p, heightFt: parseNonNegative(e.target.value) }))
+                  }
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-mono text-sm text-[#293241]"
+                />
+              </div>
+            </div>
+          )}
+
+          {activeSubcategory.measurementMode === 'multi_room_lw' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-600">
+                  Add each room&apos;s Length × Width (SF)
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInput((p) => ({
+                      ...p,
+                      areas: [
+                        ...p.areas,
+                        { label: `Room ${p.areas.length + 1}`, lengthFt: 10, widthFt: 10 },
+                      ],
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#293241] hover:bg-[#4A7C96] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Room
+                </button>
+              </div>
+              {input.areas.map((area, idx) => (
+                <div
+                  key={idx}
+                  className="grid grid-cols-12 gap-2 items-end bg-white border border-slate-200 rounded-xl p-3"
+                >
+                  <div className="col-span-12 sm:col-span-5">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Room</label>
+                    <input
+                      type="text"
+                      value={area.label ?? ''}
+                      onChange={(e) =>
+                        setInput((p) => ({
+                          ...p,
+                          areas: p.areas.map((a, i) =>
+                            i === idx ? { ...a, label: e.target.value } : a
+                          ),
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs text-[#293241]"
+                    />
+                  </div>
+                  <div className="col-span-5 sm:col-span-3">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Length (FT)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.5"
+                      value={area.lengthFt || ''}
+                      onChange={(e) =>
+                        setInput((p) => ({
+                          ...p,
+                          areas: p.areas.map((a, i) =>
+                            i === idx ? { ...a, lengthFt: parseNonNegative(e.target.value) } : a
+                          ),
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 font-mono text-xs text-[#293241]"
+                    />
+                  </div>
+                  <div className="col-span-5 sm:col-span-3">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Width (FT)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.5"
+                      value={area.widthFt || ''}
+                      onChange={(e) =>
+                        setInput((p) => ({
+                          ...p,
+                          areas: p.areas.map((a, i) =>
+                            i === idx ? { ...a, widthFt: parseNonNegative(e.target.value) } : a
+                          ),
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 font-mono text-xs text-[#293241]"
+                    />
+                  </div>
+                  <div className="col-span-2 sm:col-span-1 flex justify-end">
+                    {input.areas.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setInput((p) => ({
+                            ...p,
+                            areas: p.areas.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        className="p-2 text-slate-400 hover:text-red-600 cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {activeSubcategory.supportsTransitionsLf && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Flooring Transitions (LF — optional, calculated separately)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="1"
+                    value={input.transitionLinearFt || ''}
+                    placeholder="0"
+                    onChange={(e) =>
+                      setInput((p) => ({
+                        ...p,
+                        transitionLinearFt: parseNonNegative(e.target.value),
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-[#293241]"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeSubcategory.measurementMode === 'shower_walls' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-600">
+                  Measure each wall independently (Length × Height)
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInput((p) => ({
+                      ...p,
+                      walls: [
+                        ...p.walls,
+                        { label: `Wall ${p.walls.length + 1}`, lengthFt: 3, heightFt: 8 },
+                      ],
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#293241] hover:bg-[#4A7C96] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Wall
+                </button>
+              </div>
+              {input.walls.map((wall, idx) => (
+                <div
+                  key={idx}
+                  className="grid grid-cols-12 gap-2 items-end bg-white border border-slate-200 rounded-xl p-3"
+                >
+                  <div className="col-span-12 sm:col-span-5">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Wall</label>
+                    <input
+                      type="text"
+                      value={wall.label ?? ''}
+                      onChange={(e) =>
+                        setInput((p) => ({
+                          ...p,
+                          walls: p.walls.map((w, i) =>
+                            i === idx ? { ...w, label: e.target.value } : w
+                          ),
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs text-[#293241]"
+                    />
+                  </div>
+                  <div className="col-span-5 sm:col-span-3">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Length (FT)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.5"
+                      value={wall.lengthFt || ''}
+                      onChange={(e) =>
+                        setInput((p) => ({
+                          ...p,
+                          walls: p.walls.map((w, i) =>
+                            i === idx ? { ...w, lengthFt: parseNonNegative(e.target.value) } : w
+                          ),
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 font-mono text-xs text-[#293241]"
+                    />
+                  </div>
+                  <div className="col-span-5 sm:col-span-3">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Height (FT)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.5"
+                      value={wall.heightFt || ''}
+                      onChange={(e) =>
+                        setInput((p) => ({
+                          ...p,
+                          walls: p.walls.map((w, i) =>
+                            i === idx ? { ...w, heightFt: parseNonNegative(e.target.value) } : w
+                          ),
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 font-mono text-xs text-[#293241]"
+                    />
+                  </div>
+                  <div className="col-span-2 sm:col-span-1 flex justify-end">
+                    {input.walls.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setInput((p) => ({
+                            ...p,
+                            walls: p.walls.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        className="p-2 text-slate-400 hover:text-red-600 cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {activeSubcategory.measurementMode === 'openings' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-600">
+                  Enter each opening (Width × Height in FT)
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInput((p) => ({
+                      ...p,
+                      openings: [
+                        ...p.openings,
+                        { label: `Opening ${p.openings.length + 1}`, widthFt: 3, heightFt: 4 },
+                      ],
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#293241] hover:bg-[#4A7C96] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Opening
+                </button>
+              </div>
+              {input.openings.map((op, idx) => (
+                <div
+                  key={idx}
+                  className="grid grid-cols-12 gap-2 items-end bg-white border border-slate-200 rounded-xl p-3"
+                >
+                  <div className="col-span-12 sm:col-span-5">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Label</label>
+                    <input
+                      type="text"
+                      value={op.label ?? ''}
+                      onChange={(e) =>
+                        setInput((p) => ({
+                          ...p,
+                          openings: p.openings.map((o, i) =>
+                            i === idx ? { ...o, label: e.target.value } : o
+                          ),
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs text-[#293241]"
+                    />
+                  </div>
+                  <div className="col-span-5 sm:col-span-3">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Width (FT)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.25"
+                      value={op.widthFt || ''}
+                      onChange={(e) =>
+                        setInput((p) => ({
+                          ...p,
+                          openings: p.openings.map((o, i) =>
+                            i === idx ? { ...o, widthFt: parseNonNegative(e.target.value) } : o
+                          ),
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 font-mono text-xs text-[#293241]"
+                    />
+                  </div>
+                  <div className="col-span-5 sm:col-span-3">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Height (FT)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.25"
+                      value={op.heightFt || ''}
+                      onChange={(e) =>
+                        setInput((p) => ({
+                          ...p,
+                          openings: p.openings.map((o, i) =>
+                            i === idx ? { ...o, heightFt: parseNonNegative(e.target.value) } : o
+                          ),
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 font-mono text-xs text-[#293241]"
+                    />
+                  </div>
+                  <div className="col-span-2 sm:col-span-1 flex justify-end">
+                    {input.openings.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setInput((p) => ({
+                            ...p,
+                            openings: p.openings.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        className="p-2 text-slate-400 hover:text-red-600 cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {activeSubcategory.supportsTrimLf && (
+                <label className="flex items-center gap-2.5 text-xs font-bold text-[#293241] bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={input.includeTrimLf}
+                    onChange={(e) => setInput((p) => ({ ...p, includeTrimLf: e.target.checked }))}
+                    className="h-4 w-4 accent-[#1D4E89]"
+                  />
+                  <span>Include trim / casing (tracked separately in linear feet)</span>
+                </label>
+              )}
+            </div>
+          )}
+
+          {activeSubcategory.measurementMode === 'linear_runs' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-600">
+                  Add each run in linear feet (LF)
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInput((p) => ({ ...p, linearRunsFt: [...p.linearRunsFt, 20] }))
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#293241] hover:bg-[#4A7C96] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Run
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {input.linearRunsFt.map((run, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-end gap-2 bg-white border border-slate-200 rounded-xl p-3"
+                  >
+                    <div className="flex-1">
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        Run {idx + 1} (LF)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step="1"
+                        value={run || ''}
+                        onChange={(e) =>
+                          setInput((p) => ({
+                            ...p,
+                            linearRunsFt: p.linearRunsFt.map((r, i) =>
+                              i === idx ? parseNonNegative(e.target.value) : r
+                            ),
+                          }))
+                        }
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 font-mono text-xs text-[#293241]"
+                      />
+                    </div>
+                    {input.linearRunsFt.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setInput((p) => ({
+                            ...p,
+                            linearRunsFt: p.linearRunsFt.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        className="p-2 text-slate-400 hover:text-red-600 cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {activeSubcategory.supportsDoorCount && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Number of Doors (EA — optional, tracked separately)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="1"
+                    value={input.doorCount || ''}
+                    placeholder="0"
+                    onChange={(e) =>
+                      setInput((p) => ({
+                        ...p,
+                        doorCount: Math.floor(parseNonNegative(e.target.value)),
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-[#293241]"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeSubcategory.measurementMode === 'siding_walls_gables' && (
+            <div className="space-y-4">
+              {/* Exterior Wall Elevations */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-700">Wall Elevations (L × H)</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setInput((p) => ({
+                        ...p,
+                        walls: [
+                          ...p.walls,
+                          { label: `Wall ${p.walls.length + 1}`, lengthFt: 25, heightFt: 10 },
+                        ],
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#293241] hover:bg-[#4A7C96] text-white text-xs font-bold cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add Wall
+                  </button>
+                </div>
+                {input.walls.map((wall, idx) => (
+                  <div
+                    key={idx}
+                    className="grid grid-cols-12 gap-2 items-end bg-white border border-slate-200 rounded-xl p-3"
+                  >
+                    <div className="col-span-12 sm:col-span-5">
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        Wall Side
+                      </label>
+                      <input
+                        type="text"
+                        value={wall.label ?? ''}
+                        onChange={(e) =>
+                          setInput((p) => ({
+                            ...p,
+                            walls: p.walls.map((w, i) =>
+                              i === idx ? { ...w, label: e.target.value } : w
+                            ),
+                          }))
+                        }
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs text-[#293241]"
+                      />
+                    </div>
+                    <div className="col-span-5 sm:col-span-3">
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        Length (FT)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step="1"
+                        value={wall.lengthFt || ''}
+                        onChange={(e) =>
+                          setInput((p) => ({
+                            ...p,
+                            walls: p.walls.map((w, i) =>
+                              i === idx ? { ...w, lengthFt: parseNonNegative(e.target.value) } : w
+                            ),
+                          }))
+                        }
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 font-mono text-xs text-[#293241]"
+                      />
+                    </div>
+                    <div className="col-span-5 sm:col-span-3">
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        Height (FT)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step="1"
+                        value={wall.heightFt || ''}
+                        onChange={(e) =>
+                          setInput((p) => ({
+                            ...p,
+                            walls: p.walls.map((w, i) =>
+                              i === idx ? { ...w, heightFt: parseNonNegative(e.target.value) } : w
+                            ),
+                          }))
+                        }
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 font-mono text-xs text-[#293241]"
+                      />
+                    </div>
+                    <div className="col-span-2 sm:col-span-1 flex justify-end">
+                      {input.walls.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setInput((p) => ({
+                              ...p,
+                              walls: p.walls.filter((_, i) => i !== idx),
+                            }))
+                          }
+                          className="p-2 text-slate-400 hover:text-red-600 cursor-pointer"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Optional Gables ((Base × Height) ÷ 2) */}
+              <div className="space-y-2.5 pt-2 border-t border-slate-200">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-700">
+                    Gable Peaks (Optional — Base × Height ÷ 2)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setInput((p) => ({
+                        ...p,
+                        gables: [
+                          ...p.gables,
+                          { label: `Gable ${p.gables.length + 1}`, baseFt: 24, heightFt: 8 },
+                        ],
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:border-[#4A7C96] text-[#293241] text-xs font-bold cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add Gable
+                  </button>
+                </div>
+                {input.gables.map((g, idx) => (
+                  <div
+                    key={idx}
+                    className="grid grid-cols-12 gap-2 items-end bg-white border border-slate-200 rounded-xl p-3"
+                  >
+                    <div className="col-span-12 sm:col-span-5">
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        Gable
+                      </label>
+                      <input
+                        type="text"
+                        value={g.label ?? ''}
+                        onChange={(e) =>
+                          setInput((p) => ({
+                            ...p,
+                            gables: p.gables.map((item, i) =>
+                              i === idx ? { ...item, label: e.target.value } : item
+                            ),
+                          }))
+                        }
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs text-[#293241]"
+                      />
+                    </div>
+                    <div className="col-span-5 sm:col-span-3">
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        Base (FT)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step="1"
+                        value={g.baseFt || ''}
+                        onChange={(e) =>
+                          setInput((p) => ({
+                            ...p,
+                            gables: p.gables.map((item, i) =>
+                              i === idx ? { ...item, baseFt: parseNonNegative(e.target.value) } : item
+                            ),
+                          }))
+                        }
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 font-mono text-xs text-[#293241]"
+                      />
+                    </div>
+                    <div className="col-span-5 sm:col-span-3">
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        Height (FT)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step="1"
+                        value={g.heightFt || ''}
+                        onChange={(e) =>
+                          setInput((p) => ({
+                            ...p,
+                            gables: p.gables.map((item, i) =>
+                              i === idx ? { ...item, heightFt: parseNonNegative(e.target.value) } : item
+                            ),
+                          }))
+                        }
+                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 font-mono text-xs text-[#293241]"
+                      />
+                    </div>
+                    <div className="col-span-2 sm:col-span-1 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setInput((p) => ({
+                            ...p,
+                            gables: p.gables.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        className="p-2 text-slate-400 hover:text-red-600 cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeSubcategory.measurementMode === 'roof_sections' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-600">
+                  Add each roof section (Horizontal L × W &amp; Pitch)
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInput((p) => ({
+                      ...p,
+                      roofSections: [
+                        ...p.roofSections,
+                        {
+                          label: `Section ${p.roofSections.length + 1}`,
+                          lengthFt: 20,
+                          widthFt: 15,
+                          rise: 6,
+                          run: 12,
+                        },
+                      ],
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#293241] hover:bg-[#4A7C96] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Section
+                </button>
+              </div>
+              {input.roofSections.map((sec, idx) => (
+                <div
+                  key={idx}
+                  className="grid grid-cols-12 gap-2 items-end bg-white border border-slate-200 rounded-xl p-3"
+                >
+                  <div className="col-span-12 sm:col-span-3">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Section
+                    </label>
+                    <input
+                      type="text"
+                      value={sec.label ?? ''}
+                      onChange={(e) =>
+                        setInput((p) => ({
+                          ...p,
+                          roofSections: p.roofSections.map((s, i) =>
+                            i === idx ? { ...s, label: e.target.value } : s
+                          ),
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs text-[#293241]"
+                    />
+                  </div>
+                  <div className="col-span-4 sm:col-span-2">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Length (FT)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="1"
+                      value={sec.lengthFt || ''}
+                      onChange={(e) =>
+                        setInput((p) => ({
+                          ...p,
+                          roofSections: p.roofSections.map((s, i) =>
+                            i === idx ? { ...s, lengthFt: parseNonNegative(e.target.value) } : s
+                          ),
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 font-mono text-xs text-[#293241]"
+                    />
+                  </div>
+                  <div className="col-span-4 sm:col-span-2">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Width (FT)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="1"
+                      value={sec.widthFt || ''}
+                      onChange={(e) =>
+                        setInput((p) => ({
+                          ...p,
+                          roofSections: p.roofSections.map((s, i) =>
+                            i === idx ? { ...s, widthFt: parseNonNegative(e.target.value) } : s
+                          ),
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 font-mono text-xs text-[#293241]"
+                    />
+                  </div>
+                  <div className="col-span-4 sm:col-span-4">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Roof Pitch
+                    </label>
+                    <select
+                      value={sec.rise ?? 6}
+                      onChange={(e) =>
+                        setInput((p) => ({
+                          ...p,
+                          roofSections: p.roofSections.map((s, i) =>
+                            i === idx ? { ...s, rise: Number(e.target.value), run: 12 } : s
+                          ),
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs text-[#293241]"
+                    >
+                      {PITCH_OPTIONS.map((po) => (
+                        <option key={po.rise} value={po.rise}>
+                          {po.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="col-span-12 sm:col-span-1 flex justify-end">
+                    {input.roofSections.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setInput((p) => ({
+                            ...p,
+                            roofSections: p.roofSections.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        className="p-2 text-slate-400 hover:text-red-600 cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Optional Description & Notes */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-bold text-[#293241] mb-1">
+              Brief Project Description (Optional)
+            </label>
+            <input
+              type="text"
+              value={input.projectDescription}
+              onChange={(e) => setInput((p) => ({ ...p, projectDescription: e.target.value }))}
+              placeholder="e.g., Main bedroom and hallway refresh"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-[#293241]"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-[#293241] mb-1">
+              Additional Notes (Optional)
+            </label>
+            <input
+              type="text"
+              value={input.additionalNotes}
+              onChange={(e) => setInput((p) => ({ ...p, additionalNotes: e.target.value }))}
+              placeholder="e.g., Prefer weekday walkthrough"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-[#293241]"
+            />
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div
+      ref={cardTopRef}
+      className="blueprint-glass-canvas border border-sky-200/35 rounded-3xl shadow-xl overflow-hidden"
+    >
+      {/* Top Progress Header */}
+      <div className="bg-[#0F243E]/70 border-b border-sky-200/20 text-white px-5 sm:px-7 py-4 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5">
+          <div className="h-8 w-8 rounded-xl bg-[#4A7C96]/40 border border-[#94C1D9]/40 flex items-center justify-center">
+            <Layers className="h-4 w-4 text-[#94C1D9]" />
+          </div>
+          <div>
+            <div className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#94C1D9]">
+              Guided Project Estimator
+            </div>
+            <div className="text-xs text-white/75">
+              Measured dimensions · Zero material guesswork · Instant preliminary range
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {stepLabels.map((s) => {
+            const active = step === s.num;
+            const done = step > s.num;
+            return (
+              <button
+                key={s.num}
+                type="button"
+                onClick={() => setStep(s.num)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#4A7C96] text-white'
+                    : done
+                      ? 'bg-white/15 text-[#94C1D9] hover:bg-white/25'
+                      : 'text-white/55 hover:text-white/85'
+                }`}
+              >
+                <span className="font-mono">{s.num}</span>
+                <span className="hidden sm:inline">{s.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Two-Column Responsive Body: Guided Workflow + Continuous Live Estimate Preview */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
+        {/* LEFT COLUMN: Active Step Workflow */}
+        <div className="lg:col-span-7 p-5 sm:p-7 space-y-6">
+          {/* STEP 1: INTERIOR OR EXTERIOR */}
+          {step === 1 && (
+            <div className="space-y-5">
+              <div>
+                <h3 className="font-display-thdr text-xl sm:text-2xl font-extrabold text-[#0F172A]">
+                  1. Where is your project located?
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                  Start by selecting Interior or Exterior, or jump directly into a Full Renovation.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <button
+                  type="button"
+                  onClick={() => selectSide('interior')}
+                  className={`text-left rounded-2xl border-2 p-5 transition-all cursor-pointer ${
+                    input.side === 'interior'
+                      ? 'border-[#1D4E89] bg-[#F2F7FC]'
+                      : 'border-slate-200 bg-white hover:border-[#94C1D9]'
+                  }`}
+                >
+                  <Home className="h-7 w-7 text-[#1D4E89] mb-3" />
+                  <div className="text-lg font-extrabold text-[#0F172A]">Interior Project</div>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                    Drywall, Painting, Flooring, Tile, Windows &amp; Doors, or Full Renovation /
+                    Remodel.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => selectSide('exterior')}
+                  className={`text-left rounded-2xl border-2 p-5 transition-all cursor-pointer ${
+                    input.side === 'exterior'
+                      ? 'border-[#1D4E89] bg-[#F2F7FC]'
+                      : 'border-slate-200 bg-white hover:border-[#94C1D9]'
+                  }`}
+                >
+                  <Trees className="h-7 w-7 text-[#1D4E89] mb-3" />
+                  <div className="text-lg font-extrabold text-[#0F172A]">Exterior Project</div>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                    Decks &amp; Porches, Fencing, Siding, and Roofing.
+                  </p>
+                </button>
+              </div>
+
+              {/* Dedicated Full Renovation / Remodel Direct Card */}
+              <button
+                type="button"
+                onClick={() => selectCategory('full_renovation')}
+                className="w-full text-left rounded-2xl border-2 border-[#4A7C96]/40 bg-gradient-to-r from-[#142038] to-[#23395D] text-white p-5 hover:border-[#94C1D9] transition-all cursor-pointer"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#94C1D9]">
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>Dedicated Remodel Planner</span>
+                    </div>
+                    <div className="text-lg font-extrabold">Full Renovation / Remodel</div>
+                    <p className="text-xs text-white/75 leading-relaxed">
+                      Planning a kitchen, bathroom, basement, or whole-home remodel? Enter your
+                      project type, rough measurements, and notes for an instant renovation range.
+                    </p>
+                  </div>
+                  <ArrowRight className="h-5 w-5 text-[#94C1D9] shrink-0 mt-1" />
+                </div>
+              </button>
+            </div>
+          )}
+
+          {/* STEP 2: CATEGORY SELECTION */}
+          {step === 2 && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-display-thdr text-xl sm:text-2xl font-extrabold text-[#0F172A]">
+                    2. Choose your {input.side === 'exterior' ? 'Exterior' : 'Interior'} category
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                    Select the primary project category below.
+                  </p>
+                </div>
+                <div className="inline-flex rounded-xl border border-sky-200/30 bg-[#0D213B]/55 p-0.5 text-xs font-bold">
+                  <button
+                    type="button"
+                    onClick={() => selectSide('interior')}
+                    className={`px-3 py-1.5 rounded-lg cursor-pointer transition-colors ${
+                      input.side === 'interior'
+                        ? 'bg-[#F5832B] text-white shadow-xs'
+                        : 'text-sky-100/80 hover:text-white'
+                    }`}
+                  >
+                    Interior
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => selectSide('exterior')}
+                    className={`px-3 py-1.5 rounded-lg cursor-pointer transition-colors ${
+                      input.side === 'exterior'
+                        ? 'bg-[#F5832B] text-white shadow-xs'
+                        : 'text-sky-100/80 hover:text-white'
+                    }`}
+                  >
+                    Exterior
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {visibleCategories.map((cat) => {
+                  const selected = cat.id === input.categoryId;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => selectCategory(cat.id)}
+                      className={`text-left rounded-2xl border p-4 transition-all cursor-pointer ${
+                        cat.isFullRenovation
+                          ? selected
+                            ? 'sm:col-span-2 border-2 border-[#1D4E89] bg-[#142038] text-white'
+                            : 'sm:col-span-2 border border-[#4A7C96]/50 bg-[#1B2B48] text-white hover:bg-[#142038]'
+                          : selected
+                            ? 'border-2 border-[#1D4E89] bg-[#EFF6FC]'
+                            : 'border-slate-200 bg-white hover:border-[#94C1D9]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-extrabold">{cat.label}</span>
+                        <ArrowRight
+                          className={`h-4 w-4 shrink-0 ${
+                            cat.isFullRenovation ? 'text-[#94C1D9]' : 'text-[#4A7C96]'
+                          }`}
+                        />
+                      </div>
+                      <p
+                        className={`text-xs mt-1 leading-snug ${
+                          cat.isFullRenovation ? 'text-white/75' : 'text-slate-600'
+                        }`}
+                      >
+                        {cat.shortDesc}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex justify-between pt-2">
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-[#0F172A] cursor-pointer"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  Back to Area
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 3: PROJECT INFO & MEASUREMENTS */}
+          {step === 3 && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-display-thdr text-xl sm:text-2xl font-extrabold text-[#0F172A]">
+                    3. {activeCategory.label} — Details &amp; Measurements
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Enter your measurements in feet. Your Live Estimate Preview updates immediately.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStep(2)}
+                  className="text-xs font-bold text-[#1D4E89] hover:underline cursor-pointer"
+                >
+                  Change Category
+                </button>
+              </div>
+
+              {renderMeasurementInputs()}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setStep(2)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 hover:border-[#4A7C96] cursor-pointer"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  Back
+                </button>
+                <button
+                  type="button"
+                  disabled={!estimate.hasValidMeasurements}
+                  onClick={() => setStep(4)}
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#1D4E89] hover:bg-[#142038] disabled:opacity-50 text-white text-xs font-extrabold uppercase tracking-wider cursor-pointer"
+                >
+                  Review Estimate &amp; Actions
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 4: REVIEW & ALL 4 FINAL CUSTOMER ACTIONS */}
+          {step === 4 && (
+            <div className="space-y-5">
+              <div>
+                <div className="text-xs font-extrabold uppercase tracking-wider text-[#1D4E89]">
+                  Preliminary Estimate Summary
+                </div>
+                <h3 className="font-display-thdr text-xl sm:text-2xl font-extrabold text-[#0F172A] mt-0.5">
+                  4. Review Your Estimated Range
+                </h3>
+                <p className="text-xs text-slate-600 mt-1">
+                  This is a preliminary high-to-low estimate based on your entered measurements.
+                  Request a formal quote to schedule an on-site contractor review.
+                </p>
+              </div>
+
+              {/* Prominent High-to-Low Range Box */}
+              <div className="rounded-2xl bg-[#142038] text-white p-5 sm:p-6 space-y-2">
+                <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#94C1D9]">
+                  Estimated Price Range ({estimate.categoryLabel} · {estimate.subcategoryLabel})
+                </div>
+                <div className="font-mono text-2xl sm:text-3xl font-black tracking-tight tabular-nums">
+                  {estimate.hasValidMeasurements
+                    ? `${EstimatorEngine.formatMoney(estimate.lowEstimate, currencySymbol)} – ${EstimatorEngine.formatMoney(estimate.highEstimate, currencySymbol)}`
+                    : 'Enter measurements to calculate'}
+                </div>
+                <p className="text-[11px] text-white/70 leading-relaxed">
+                  Preliminary planning range only — not a formal binding quote. Material choices and
+                  final site conditions are confirmed with your contractor.
+                </p>
+              </div>
+
+              {/* Summary Table */}
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2.5 text-xs">
+                <div className="flex justify-between gap-2">
+                  <span className="font-bold text-slate-600">Measurements</span>
+                  <span className="text-right font-semibold text-[#0F172A]">
+                    {estimate.measurementsSummary}
+                  </span>
+                </div>
+                {estimate.unitLines.map((u) => (
+                  <div
+                    key={u.label}
+                    className="flex justify-between gap-2 pt-2 border-t border-slate-200"
+                  >
+                    <span className="text-slate-600">{u.label}</span>
+                    <span className="font-mono font-extrabold text-[#1D4E89] tabular-nums">
+                      {u.formatted}
+                    </span>
+                  </div>
+                ))}
+                {estimate.isFullRenovation && input.projectCondition && (
+                  <div className="flex justify-between gap-2 pt-2 border-t border-slate-200">
+                    <span className="text-slate-600">Reported Conditions</span>
+                    <span className="text-right text-[#0F172A]">{input.projectCondition}</span>
+                  </div>
+                )}
+                {input.projectDescription.trim() && (
+                  <div className="pt-2 border-t border-slate-200">
+                    <span className="font-bold text-slate-600">Description: </span>
+                    <span className="text-[#0F172A]">{input.projectDescription.trim()}</span>
+                  </div>
+                )}
+                {input.additionalNotes.trim() && (
+                  <div className="pt-2 border-t border-slate-200">
+                    <span className="font-bold text-slate-600">Notes: </span>
+                    <span className="text-[#0F172A]">{input.additionalNotes.trim()}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* ALL 4 REQUIRED FINAL CUSTOMER ACTIONS */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={handleRequestFormalQuote}
+                  disabled={!estimate.hasValidMeasurements}
+                  className="sm:col-span-2 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-[#4A7C96] hover:bg-[#142038] disabled:opacity-50 text-white text-xs sm:text-sm font-extrabold uppercase tracking-wider transition-colors cursor-pointer"
+                >
+                  <Send className="h-4 w-4" />
+                  Request Formal Quote
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleOpenCustomerPdf}
+                  disabled={!estimate.hasValidMeasurements}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-[#1D4E89] bg-[#EFF6FC] hover:bg-[#DCEBF8] disabled:opacity-50 text-[#1D4E89] text-xs font-extrabold uppercase tracking-wider transition-colors cursor-pointer"
+                >
+                  <FileText className="h-4 w-4" />
+                  Save / Print PDF
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleEditMeasurements}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-slate-300 bg-white hover:border-[#4A7C96] text-[#0F172A] text-xs font-extrabold uppercase tracking-wider transition-colors cursor-pointer"
+                >
+                  <Edit3 className="h-4 w-4" />
+                  Edit Measurements
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleRefreshEstimate}
+                  className="sm:col-span-2 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Refresh Estimate
+                  {lastRefreshedLabel && (
+                    <span className="font-normal normal-case text-slate-500">
+                      (Updated {lastRefreshedLabel})
+                    </span>
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* RIGHT COLUMN: CONTINUOUS LIVE ESTIMATE PREVIEW */}
+        <aside className="lg:col-span-5 bg-[#F8FAFC]/90 p-5 sm:p-6 flex flex-col justify-between gap-5">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200">
+              <div>
+                <div className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#1D4E89]">
+                  Live Estimate Preview
+                </div>
+                <div className="text-xs text-slate-500">Updates in real time as you enter details</div>
+              </div>
+              <button
+                type="button"
+                onClick={handleRefreshEstimate}
+                title="Refresh Estimate"
+                className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-[#1D4E89] hover:border-[#94C1D9] cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {/* Live High-to-Low Range */}
+            <div className="rounded-2xl border border-[#94C1D9] bg-white p-4 space-y-1 shadow-xs">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Estimated Price Range
+              </div>
+              <div className="font-mono text-2xl font-black text-[#0F172A] tabular-nums">
+                {estimate.hasValidMeasurements
+                  ? `${EstimatorEngine.formatMoney(estimate.lowEstimate, currencySymbol)} – ${EstimatorEngine.formatMoney(estimate.highEstimate, currencySymbol)}`
+                  : '—'}
+              </div>
+              <div className="text-[11px] text-slate-500">
+                Preliminary range · No automatic waste or hidden add-ons
+              </div>
+            </div>
+
+            {/* Selected Category & Scope */}
+            <div className="space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500 font-semibold">Location</span>
+                <span className="font-bold text-[#0F172A] capitalize">{input.side}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500 font-semibold">Category</span>
+                <span className="font-bold text-[#0F172A]">{estimate.categoryLabel}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500 font-semibold">
+                  {estimate.isFullRenovation ? 'Project Type' : 'Scope'}
+                </span>
+                <span className="font-bold text-[#1D4E89] text-right">
+                  {estimate.subcategoryLabel}
+                </span>
+              </div>
+            </div>
+
+            {/* Calculated Areas / Quantities by Distinct Unit */}
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                Calculated Areas &amp; Quantities
+              </div>
+              {estimate.unitLines.length === 0 ? (
+                <div className="text-xs text-slate-400">
+                  Enter dimensions in Step 3 to see exact measured quantities.
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {estimate.unitLines.map((u) => (
+                    <div
+                      key={u.label}
+                      className="flex items-center justify-between gap-2 text-xs"
+                    >
+                      <span className="text-slate-600">{u.label}</span>
+                      <span className="font-mono font-extrabold text-[#0F172A] tabular-nums">
+                        {u.formatted}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Entered Measurements & Description */}
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-1.5 text-xs">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                Entered Measurements
+              </div>
+              <p className="text-slate-700 leading-relaxed">{estimate.measurementsSummary}</p>
+              {input.projectDescription.trim() && (
+                <p className="text-slate-600 pt-1.5 border-t border-slate-100">
+                  <strong className="text-slate-800">Description:</strong>{' '}
+                  {input.projectDescription.trim()}
+                </p>
+              )}
+              {input.additionalNotes.trim() && (
+                <p className="text-slate-500 italic">
+                  Notes: {input.additionalNotes.trim()}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Quick Preview Actions */}
+          <div className="space-y-2 pt-3 border-t border-slate-200">
+            {step !== 4 && (
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handleEditMeasurements}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:border-[#4A7C96] text-xs font-bold text-[#0F172A] cursor-pointer"
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                  Edit Sizes
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenCustomerPdf}
+                  disabled={!estimate.hasValidMeasurements}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:border-[#1D4E89] disabled:opacity-50 text-xs font-bold text-[#1D4E89] cursor-pointer"
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  Save / Print PDF
+                </button>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={handleRequestFormalQuote}
+              disabled={!estimate.hasValidMeasurements}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#4A7C96] hover:bg-[#142038] disabled:opacity-50 text-white text-xs font-extrabold uppercase tracking-wider transition-colors cursor-pointer"
+            >
+              <Send className="h-3.5 w-3.5" />
+              Request Formal Quote
+            </button>
+          </div>
+        </aside>
+      </div>
+
+      {/* Customer Preliminary Estimate PDF Preview & Print / Download Modal */}
+      {pdfPreviewHtml && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-3 sm:p-6"
+          onClick={() => setPdfPreviewHtml(null)}
+        >
+          <div
+            className="blueprint-glass-canvas rounded-2xl border border-sky-200/35 shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-[#142038] text-white">
+              <div className="flex items-center gap-2">
+                <FileText className="h-4 w-4 text-[#94C1D9]" />
+                <span className="text-sm font-extrabold">
+                  Preliminary Estimate Summary — Ready to Save or Print
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => printHtmlViaHiddenIframe(pdfPreviewHtml)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#4A7C96] hover:bg-[#94C1D9] hover:text-[#142038] text-white text-xs font-extrabold cursor-pointer"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  Print / Save as PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadHtmlAsFile(
+                      `preliminary-estimate-${input.categoryId}.html`,
+                      pdfPreviewHtml
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Download Copy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPdfPreviewHtml(null)}
+                  aria-label="Close PDF preview"
+                  className="p-1.5 rounded-lg text-white/75 hover:text-white cursor-pointer"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 bg-slate-100 p-3 sm:p-5 overflow-auto">
+              <iframe
+                title="Customer Preliminary Estimate Preview"
+                srcDoc={pdfPreviewHtml}
+                className="w-full h-[68vh] bg-white rounded-xl border border-slate-300 shadow-xs"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

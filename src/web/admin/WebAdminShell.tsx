@@ -1,0 +1,369 @@
+import React, { useState } from 'react';
+import {
+  BarChart3,
+  BookOpen,
+  Clock,
+  Cloud,
+  FileCheck2,
+  FileSpreadsheet,
+  Globe,
+  Inbox,
+  LayoutDashboard,
+  LogIn,
+  LogOut,
+  Menu,
+  Ruler,
+  Settings,
+  Smartphone,
+  Users,
+  Wrench,
+  X,
+} from 'lucide-react';
+import { useCloudPlatform } from '../../context/CloudPlatformContext';
+import { useEstimator } from '../../context/EstimatorContext';
+import { DEFAULT_BRAND_BACKGROUND, DEFAULT_BRAND_EMBLEM } from '../../domain/brandDefaults';
+import { PdfPreviewModal, SnackbarToast } from '../../components/CommonComponents';
+import { PWAInstallButton } from '../../components/PWAInstallButton';
+import { WebAdminSection } from '../../types/cloudModels';
+import { DocumentType } from '../../types/models';
+import { AdminDashboardSection } from './AdminDashboardSection';
+import {
+  AdminDocumentsTableSection,
+  AdminEstimateBuilderSection,
+  AdminEstimatingHubSection,
+  AdminLeadsSection,
+} from './AdminEstimatingViews';
+import {
+  AdminCustomersSection,
+  AdminPriceBookSection,
+  AdminSettingsSection,
+} from './AdminPriceBookCustomersSettings';
+import { AdminReportsSection } from './AdminReportsSection';
+import { AdminTimeManagementSection } from './AdminTimeManagementSection';
+
+interface NavGroup {
+  groupLabel: string;
+  items: {
+    id: WebAdminSection;
+    label: string;
+    icon: React.FC<{ className?: string }>;
+  }[];
+}
+
+const ADMIN_NAV_GROUPS: NavGroup[] = [
+  {
+    groupLabel: 'Overview',
+    items: [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }],
+  },
+  {
+    groupLabel: 'Estimating & Sales',
+    items: [
+      { id: 'estimating', label: 'Estimating', icon: Wrench },
+      { id: 'estimate_builder', label: 'Estimate Builder', icon: Ruler },
+      { id: 'saved_estimates', label: 'Saved Estimates', icon: FileSpreadsheet },
+      { id: 'proposals', label: 'Proposals', icon: FileCheck2 },
+      { id: 'leads', label: 'Website Leads', icon: Inbox },
+    ],
+  },
+  {
+    groupLabel: 'Operations & Finance',
+    items: [
+      { id: 'price_book', label: 'Price Book', icon: BookOpen },
+      { id: 'customers', label: 'Customers', icon: Users },
+      { id: 'time_management', label: 'Time Management', icon: Clock },
+      { id: 'reports', label: 'Reports', icon: BarChart3 },
+    ],
+  },
+  {
+    groupLabel: 'Configuration',
+    items: [{ id: 'settings', label: 'Settings', icon: Settings }],
+  },
+];
+
+const SECTION_TITLES: Record<WebAdminSection, string> = {
+  dashboard: 'Dashboard',
+  estimating: 'Estimating Hub',
+  estimate_builder: 'Estimate Builder',
+  saved_estimates: 'Saved Estimates',
+  proposals: 'Proposals',
+  leads: 'Website Leads',
+  price_book: 'Price Book',
+  customers: 'Customers',
+  time_management: 'Time Management',
+  reports: 'Financial Reports & Expenses',
+  settings: 'Settings & Storefront',
+};
+
+export const WebAdminShell: React.FC = () => {
+  const {
+    adminSection,
+    setAdminSection,
+    setMode,
+    user,
+    signIn,
+    signOut,
+    authBusy,
+    quoteRequests,
+    publicProfile,
+  } = useCloudPlatform();
+  const { cloudSyncState, settings } = useEstimator();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const sidebarEmblemSrc =
+    publicProfile.squareEmblemUrl ||
+    settings.customHeaderEmblemPath ||
+    DEFAULT_BRAND_EMBLEM;
+  const adminBackdropSrc = publicProfile.heroPhotoUrl || DEFAULT_BRAND_BACKGROUND;
+
+  const unreadLeads = quoteRequests.filter((q) => q.status === 'new').length;
+
+  const renderSection = () => {
+    switch (adminSection) {
+      case 'dashboard':
+        return <AdminDashboardSection />;
+      case 'estimating':
+        return <AdminEstimatingHubSection />;
+      case 'estimate_builder':
+        return <AdminEstimateBuilderSection />;
+      case 'saved_estimates':
+        return <AdminDocumentsTableSection docType={DocumentType.ESTIMATE} />;
+      case 'proposals':
+        return <AdminDocumentsTableSection docType={DocumentType.PROPOSAL} />;
+      case 'leads':
+        return <AdminLeadsSection />;
+      case 'price_book':
+        return <AdminPriceBookSection />;
+      case 'customers':
+        return <AdminCustomersSection />;
+      case 'time_management':
+        return <AdminTimeManagementSection />;
+      case 'reports':
+        return <AdminReportsSection />;
+      case 'settings':
+        return <AdminSettingsSection />;
+      default:
+        return <AdminDashboardSection />;
+    }
+  };
+
+  const renderSidebarContent = () => (
+    <div className="flex flex-col h-full">
+      <div className="h-16 px-5 flex items-center justify-between border-b border-slate-800 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <img
+            src={sidebarEmblemSrc}
+            alt={publicProfile.companyName}
+            className="h-8 w-8 object-contain bg-transparent shrink-0"
+          />
+          <div className="min-w-0">
+            <div className="text-sm font-extrabold text-white truncate">The Mindless Estimator</div>
+            <div className="text-[10px] font-semibold text-slate-400 truncate">
+              {publicProfile.companyName}
+            </div>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(false)}
+          className="lg:hidden p-1 text-slate-400 hover:text-white cursor-pointer"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
+      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+        {ADMIN_NAV_GROUPS.map((group) => (
+          <div key={group.groupLabel}>
+            <div className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+              {group.groupLabel}
+            </div>
+            <div className="space-y-0.5">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const active = adminSection === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setAdminSection(item.id);
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-orange-500 text-white'
+                        : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 truncate">
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.id === 'leads' && unreadLeads > 0 && (
+                      <span
+                        className={`font-mono text-[10px] px-1.5 py-0.5 rounded font-extrabold ${
+                          active ? 'bg-white text-orange-600' : 'bg-orange-500 text-white'
+                        }`}
+                      >
+                        {unreadLeads}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      {/* Bottom Surface Switcher + Auth */}
+      <div className="p-3 border-t border-slate-800 space-y-2 shrink-0">
+        <button
+          type="button"
+          onClick={() => setMode('field_app')}
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold cursor-pointer"
+        >
+          <Smartphone className="h-4 w-4 text-orange-400 shrink-0" />
+          Streamlined Field App
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode('public_site')}
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-700 hover:bg-slate-800 text-slate-300 text-xs font-semibold cursor-pointer"
+        >
+          <Globe className="h-4 w-4 text-slate-400 shrink-0" />
+          View Public Website
+        </button>
+
+        {user ? (
+          <div className="pt-2 border-t border-slate-800 flex items-center justify-between gap-2 px-1">
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold text-white truncate">
+                {user.displayName || 'Contractor'}
+              </div>
+              <div className="text-[10px] text-slate-400 truncate">{user.email}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+              title="Sign Out"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={authBusy}
+            onClick={() => void signIn()}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-orange-500/15 border border-orange-500/40 hover:bg-orange-500/25 text-orange-300 text-xs font-bold cursor-pointer"
+          >
+            <LogIn className="h-3.5 w-3.5" />
+            {authBusy ? 'Signing In...' : 'Google Cloud Sign-In'}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="relative min-h-screen bg-[#0B1630] text-white flex">
+      {/* Fixed Preferred Background visible behind scrolling Admin workspace */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+        <img
+          src={adminBackdropSrc}
+          alt=""
+          className="w-full h-full object-cover object-center"
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(11,22,48,0.16) 0%, rgba(11,22,48,0.10) 50%, rgba(11,22,48,0.28) 100%)',
+          }}
+        />
+      </div>
+
+      {/* Desktop Fixed Sidebar (256px) */}
+      <aside className="relative z-20 hidden lg:flex w-64 shrink-0 bg-[#0E1F38]/76 backdrop-blur-md text-white sticky top-0 h-screen flex-col border-r border-sky-200/20">
+        {renderSidebarContent()}
+      </aside>
+
+      {/* Mobile Drawer Overlay */}
+      {mobileMenuOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 flex">
+          <div
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside className="relative z-10 w-64 max-w-[85vw] bg-[#0E1F38]/90 backdrop-blur-md text-white h-full flex flex-col border-r border-sky-200/20">
+            {renderSidebarContent()}
+          </aside>
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      <div className="relative z-10 flex-1 min-w-0 flex flex-col">
+        {/* Contextual Breadcrumb Header */}
+        <header className="sticky top-0 z-30 h-16 bg-[#142C4A]/68 backdrop-blur-md border-b border-sky-200/20 px-4 sm:px-6 flex items-center justify-between gap-4 shadow-sm">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden p-2 -ml-2 rounded-lg text-sky-100 hover:bg-white/10 cursor-pointer"
+              aria-label="Open Navigation"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <div className="flex items-center gap-2 text-xs sm:text-sm min-w-0">
+              <span className="text-sky-200/80 font-semibold hidden sm:inline">The Mindless Estimator</span>
+              <span className="text-sky-200/50 hidden sm:inline">/</span>
+              <h1 className="font-extrabold text-white truncate">
+                {SECTION_TITLES[adminSection]}
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            {user ? (
+              <div className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-200 px-2.5 py-1.5 rounded-lg bg-emerald-950/50 border border-emerald-400/35 whitespace-nowrap">
+                <Cloud className="h-3.5 w-3.5" />
+                <span>{cloudSyncState === 'syncing' ? 'Syncing Cloud' : 'Cloud Connected'}</span>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={() => void signIn()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-orange-400/40 bg-orange-500/20 hover:bg-orange-500/30 text-orange-200 text-xs font-bold whitespace-nowrap cursor-pointer"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                {authBusy ? 'Signing In...' : 'Sign In to Sync'}
+              </button>
+            )}
+
+            <PWAInstallButton variant="admin" />
+
+            <button
+              type="button"
+              onClick={() => setMode('field_app')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B1E36]/70 border border-sky-200/25 hover:bg-[#1C395B]/80 text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Smartphone className="h-3.5 w-3.5 text-orange-400" />
+              Field App
+            </button>
+          </div>
+        </header>
+
+        {/* Active Admin Workspace View */}
+        <main className="admin-translucent-canvas flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+          {renderSection()}
+        </main>
+      </div>
+
+      <PdfPreviewModal />
+      <SnackbarToast />
+    </div>
+  );
+};
