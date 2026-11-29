@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Globe, Plus, Save, Search, Trash2, UserPlus } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Copy, Globe, Plus, Save, Search, Trash2, UserPlus } from 'lucide-react';
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
 import { useEstimator } from '../../context/EstimatorContext';
 import { EstimatorEngine } from '../../domain/estimatorEngine';
@@ -7,6 +7,7 @@ import { PriceBookScreen } from '../../screens/PriceBookScreen';
 import { SettingsScreen } from '../../screens/SettingsScreen';
 import { PublicProfileData } from '../../types/cloudModels';
 import { BrandArtworkStudio } from './BrandArtworkStudio';
+import { TeamAccessPanel } from './TeamAccessPanel';
 
 export const AdminPriceBookSection: React.FC = () => {
   return (
@@ -236,10 +237,27 @@ export const AdminCustomersSection: React.FC = () => {
 };
 
 export const AdminSettingsSection: React.FC = () => {
-  const { publicProfile, savePublicProfile, isAdmin } = useCloudPlatform();
+  const { publicProfile, savePublicProfile, isAdmin, activeTenant } = useCloudPlatform();
   const { showSnackbar } = useEstimator();
   const [form, setForm] = useState<PublicProfileData>(publicProfile);
   const [savingPublic, setSavingPublic] = useState(false);
+
+  useEffect(() => {
+    setForm(publicProfile);
+  }, [publicProfile]);
+
+  const storefrontDomainLabel =
+    activeTenant.primaryDomain || `${activeTenant.slug} (shareable link)`;
+
+  const handleCopyShareLink = async () => {
+    try {
+      const shareUrl = `${window.location.origin}/?tenant=${encodeURIComponent(activeTenant.slug)}`;
+      await navigator.clipboard.writeText(shareUrl);
+      showSnackbar('Copied contractor storefront shareable link');
+    } catch {
+      showSnackbar('Could not copy storefront link');
+    }
+  };
 
   const handleSavePublic = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -271,6 +289,9 @@ export const AdminSettingsSection: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {/* Contractor Team Access & Field User Permissions */}
+      <TeamAccessPanel variant="glass" />
+
       {/* Unified Brand & Artwork Studio (Website, Admin, Field App, Proposals & PDFs) */}
       <BrandArtworkStudio />
 
@@ -279,21 +300,31 @@ export const AdminSettingsSection: React.FC = () => {
         onSubmit={(e) => void handleSavePublic(e)}
         className="bg-white border border-slate-200 rounded-xl p-6 space-y-4"
       >
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Globe className="h-4 w-4 text-orange-500" />
             <h3 className="text-sm font-extrabold text-slate-900">
-              Public Website Storefront Settings (thehousedrsny.com)
+              Public Website Storefront Settings ({storefrontDomainLabel})
             </h3>
           </div>
-          <button
-            type="submit"
-            disabled={savingPublic}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
-          >
-            <Save className="h-3.5 w-3.5" />
-            {savingPublic ? 'Saving...' : 'Save Website Settings'}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleCopyShareLink()}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+            >
+              <Copy className="h-3.5 w-3.5" />
+              Copy ?tenant={activeTenant.slug}
+            </button>
+            <button
+              type="submit"
+              disabled={savingPublic}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+            >
+              <Save className="h-3.5 w-3.5" />
+              {savingPublic ? 'Saving...' : 'Save Website Settings'}
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

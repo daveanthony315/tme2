@@ -67,6 +67,7 @@ export const PublicWebsiteView: React.FC = () => {
     user,
     signIn,
     authBusy,
+    isPlatformOwner,
     submitPublicQuoteRequest,
   } = useCloudPlatform();
   const { priceBook, settings } = useEstimator();
@@ -875,6 +876,13 @@ export const PublicWebsiteView: React.FC = () => {
               © {new Date().getFullYear()} {publicProfile.companyName}. All rights reserved.
             </p>
             <div className="flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                onClick={() => setMode('privacy_policy')}
+                className="hover:text-white/80 transition-colors cursor-pointer"
+              >
+                Privacy Policy
+              </button>
               {!user && (
                 <button
                   type="button"
@@ -883,6 +891,15 @@ export const PublicWebsiteView: React.FC = () => {
                   className="hover:text-white/80 transition-colors cursor-pointer"
                 >
                   {authBusy ? 'Signing in...' : 'Contractor Sign-In'}
+                </button>
+              )}
+              {isPlatformOwner && (
+                <button
+                  type="button"
+                  onClick={() => setMode('platform_owner')}
+                  className="text-orange-300 hover:text-orange-200 font-semibold transition-colors cursor-pointer"
+                >
+                  Platform Owner
                 </button>
               )}
               <button

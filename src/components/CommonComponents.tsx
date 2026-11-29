@@ -8,6 +8,7 @@ import {
   Check,
   AlertTriangle,
 } from 'lucide-react';
+import { useCloudPlatform } from '../context/CloudPlatformContext';
 import { useEstimator } from '../context/EstimatorContext';
 import {
   AppSettings,
@@ -126,6 +127,7 @@ export const BlueprintBackdrop: React.FC<{ children: React.ReactNode }> = ({ chi
 
 export const ThdrHeaderBar: React.FC = () => {
   const { palette, settings, headerStatus, setRoute, route } = useEstimator();
+  const { isFieldUser } = useCloudPlatform();
   const emblemSrc = resolveHeaderEmblemSrc(settings);
   const companyName = settings.companyName.trim() || 'The Mindless Estimator';
   const companyTagline = settings.companyTagline.trim() || 'HOUSE DR · INTERIOR / EXTERIOR';
@@ -185,42 +187,40 @@ export const ThdrHeaderBar: React.FC = () => {
             onClick={() => setRoute('customers')}
             aria-label="Customers"
             title="Customers"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border transition-transform active:scale-95 cursor-pointer"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border backdrop-blur-[3px] transition-all active:scale-95 hover:brightness-110 cursor-pointer"
             style={{
               backgroundColor:
                 route === 'customers'
-                  ? palette.accent
-                  : ColorHexCodec.hexWithAlpha(palette.primaryDeep, 0.45),
+                  ? ColorHexCodec.hexWithAlpha(palette.accent, 0.48)
+                  : ColorHexCodec.hexWithAlpha(palette.accent, 0.2),
               borderColor:
-                route === 'customers'
-                  ? palette.accent
-                  : ColorHexCodec.hexWithAlpha('#FFFFFF', 0.25),
+                route === 'customers' ? palette.accent : palette.outline,
               color: '#FFFFFF',
             }}
           >
             <Users className="h-5 w-5" />
           </button>
 
-          <button
-            type="button"
-            onClick={() => setRoute('settings')}
-            aria-label="Settings"
-            title="Settings & Customizations"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border transition-transform active:scale-95 cursor-pointer"
-            style={{
-              backgroundColor:
-                route === 'settings'
-                  ? palette.accent
-                  : ColorHexCodec.hexWithAlpha(palette.primaryDeep, 0.45),
-              borderColor:
-                route === 'settings'
-                  ? palette.accent
-                  : ColorHexCodec.hexWithAlpha('#FFFFFF', 0.25),
-              color: '#FFFFFF',
-            }}
-          >
-            <Settings className="h-5 w-5" />
-          </button>
+          {!isFieldUser && (
+            <button
+              type="button"
+              onClick={() => setRoute('settings')}
+              aria-label="Settings"
+              title="Settings & Customizations"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border backdrop-blur-[3px] transition-all active:scale-95 hover:brightness-110 cursor-pointer"
+              style={{
+                backgroundColor:
+                  route === 'settings'
+                    ? ColorHexCodec.hexWithAlpha(palette.accent, 0.48)
+                    : ColorHexCodec.hexWithAlpha(palette.accent, 0.2),
+                borderColor:
+                  route === 'settings' ? palette.accent : palette.outline,
+                color: '#FFFFFF',
+              }}
+            >
+              <Settings className="h-5 w-5" />
+            </button>
+          )}
         </div>
       </div>
     </header>
@@ -238,9 +238,7 @@ export const ThdrCard: React.FC<{
       className={`rounded-2xl p-4 sm:p-5 shadow-md backdrop-blur-[4px] ${className}`}
       style={{
         background: palette.cardGradientCss,
-        border: `${accentBorder ? '1.5px' : '1px'} solid ${
-          accentBorder ? palette.accent : palette.outline
-        }`,
+        border: `1.5px solid ${accentBorder ? palette.accent : palette.outline}`,
       }}
     >
       {children}
@@ -285,16 +283,16 @@ export const ThdrPrimaryButton: React.FC<{
   className = '',
 }) => {
   const { palette } = useEstimator();
-  const bg = orangeAccent ? palette.accent : palette.primary;
+  const fillAlpha = orangeAccent ? 0.46 : 0.36;
   return (
     <button
       type={type}
       disabled={disabled}
       onClick={onClick}
-      className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-all active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer hover:brightness-105 ${className}`}
+      className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white shadow-sm backdrop-blur-[3px] transition-all active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer hover:brightness-115 ${className}`}
       style={{
-        backgroundColor: bg,
-        border: `1px solid ${ColorHexCodec.darkenHex(bg, 0.14)}`,
+        backgroundColor: ColorHexCodec.hexWithAlpha(palette.accent, fillAlpha),
+        border: `1.5px solid ${palette.accent}`,
       }}
     >
       {children}
@@ -315,11 +313,11 @@ export const ThdrSecondaryButton: React.FC<{
       type={type}
       disabled={disabled}
       onClick={onClick}
-      className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer hover:brightness-95 ${className}`}
+      className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold backdrop-blur-[3px] transition-all active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer hover:brightness-115 ${className}`}
       style={{
-        backgroundColor: ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.48),
-        border: `1px solid ${palette.outline}`,
-        color: palette.textPrimary,
+        backgroundColor: ColorHexCodec.hexWithAlpha(palette.accent, 0.22),
+        border: `1.5px solid ${palette.outline}`,
+        color: '#FFFFFF',
       }}
     >
       {children}
@@ -531,21 +529,20 @@ export const SelectablePill: React.FC<{
   onClick: () => void;
   accentWhenSelected?: boolean;
   className?: string;
-}> = ({ text, selected, onClick, accentWhenSelected = false, className = '' }) => {
+}> = ({ text, selected, onClick, className = '' }) => {
   const { palette } = useEstimator();
-  const activeColor = accentWhenSelected ? palette.accent : palette.primary;
 
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all active:scale-95 cursor-pointer backdrop-blur-[2px] ${className}`}
+      className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all active:scale-95 hover:brightness-115 cursor-pointer backdrop-blur-[3px] ${className}`}
       style={{
         backgroundColor: selected
-          ? activeColor
-          : ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.44),
-        border: `1px solid ${selected ? activeColor : palette.outline}`,
-        color: selected ? '#FFFFFF' : palette.textPrimary,
+          ? ColorHexCodec.hexWithAlpha(palette.accent, 0.48)
+          : ColorHexCodec.hexWithAlpha(palette.accent, 0.18),
+        border: `1.5px solid ${selected ? palette.accent : palette.outline}`,
+        color: '#FFFFFF',
       }}
     >
       {selected && <Check className="h-3.5 w-3.5 shrink-0" />}

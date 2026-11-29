@@ -1,5 +1,6 @@
 import React from 'react';
 import { Home, Plus, Printer, Save, Calculator, Trees } from 'lucide-react';
+import { useCloudPlatform } from '../context/CloudPlatformContext';
 import { useEstimator } from '../context/EstimatorContext';
 import {
   ThdrCard,
@@ -30,6 +31,7 @@ export const EstimatorScreen: React.FC = () => {
     openPdfPreview,
     setRoute,
   } = useEstimator();
+  const { isFieldUser } = useCloudPlatform();
 
   const isProposal = draft.docType === DocumentType.PROPOSAL;
 
@@ -297,7 +299,7 @@ export const EstimatorScreen: React.FC = () => {
                 {EstimatorEngine.formatMoney(taxAmt, settings.currencySymbol)}
               </span>
             </div>
-            {settings.showInternalCostProfit && (
+            {settings.showInternalCostProfit && !isFieldUser && (
               <>
                 <div className="my-1.5 border-t border-white/20" />
                 <div className="flex justify-between text-xs opacity-90">

@@ -2,6 +2,7 @@ import React from 'react';
 import {
   BookOpen,
   Calculator,
+  Clock,
   FileCheck2,
   FilePlus2,
   FolderOpen,
@@ -10,6 +11,7 @@ import {
   ArrowRight,
   Layers,
 } from 'lucide-react';
+import { useCloudPlatform } from '../context/CloudPlatformContext';
 import { useEstimator } from '../context/EstimatorContext';
 import {
   ThdrCard,
@@ -39,6 +41,7 @@ export const HomeScreen: React.FC = () => {
     startNewEstimate,
     startNewProposal,
   } = useEstimator();
+  const { isFieldUser, timeEntries } = useCloudPlatform();
 
   const savedEstimatesCount = savedProposals.filter(
     (p) => p.docType === DocumentType.ESTIMATE
@@ -46,6 +49,7 @@ export const HomeScreen: React.FC = () => {
   const savedProposalsCount = savedProposals.filter(
     (p) => p.docType === DocumentType.PROPOSAL
   ).length;
+  const loggedHoursTotal = timeEntries.reduce((sum, t) => sum + (t.hours || 0), 0);
 
   const brandLogoSrc = resolveBrandLogoSrc(settings);
   const mascotSrc = resolveMascotSrc(settings);
@@ -117,40 +121,68 @@ export const HomeScreen: React.FC = () => {
 
       {/* 4 Live Stat Tiles */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {[
-          {
-            label: 'Saved Estimates',
-            value: savedEstimatesCount,
-            route: 'saved_estimates' as const,
-            accent: palette.primary,
-          },
-          {
-            label: 'Proposals',
-            value: savedProposalsCount,
-            route: 'proposals' as const,
-            accent: palette.accent,
-          },
-          {
-            label: 'Customers',
-            value: customers.length,
-            route: 'customers' as const,
-            accent: palette.success,
-          },
-          {
-            label: 'Price Book Items',
-            value: priceBook.length,
-            route: 'price_book' as const,
-            accent: palette.brandHighlight,
-          },
-        ].map((stat) => (
+        {(isFieldUser
+          ? [
+              {
+                label: 'Saved Estimates',
+                value: savedEstimatesCount,
+                route: 'saved_estimates' as const,
+                accent: '#FFFFFF',
+              },
+              {
+                label: 'Logged Hours',
+                value: Number(loggedHoursTotal.toFixed(1)),
+                route: 'field_time_log' as const,
+                accent: palette.accent,
+              },
+              {
+                label: 'Customers',
+                value: customers.length,
+                route: 'customers' as const,
+                accent: palette.success,
+              },
+              {
+                label: 'Material Calcs',
+                value: 9,
+                route: 'materials' as const,
+                accent: palette.brandHighlight,
+              },
+            ]
+          : [
+              {
+                label: 'Saved Estimates',
+                value: savedEstimatesCount,
+                route: 'saved_estimates' as const,
+                accent: '#FFFFFF',
+              },
+              {
+                label: 'Proposals',
+                value: savedProposalsCount,
+                route: 'proposals' as const,
+                accent: palette.accent,
+              },
+              {
+                label: 'Customers',
+                value: customers.length,
+                route: 'customers' as const,
+                accent: palette.success,
+              },
+              {
+                label: 'Price Book Items',
+                value: priceBook.length,
+                route: 'price_book' as const,
+                accent: palette.brandHighlight,
+              },
+            ]
+        ).map((stat) => (
           <button
             key={stat.label}
             type="button"
             onClick={() => setRoute(stat.route)}
-            className="rounded-2xl p-3.5 text-left transition-transform active:scale-[0.98] cursor-pointer hover:brightness-98"
+            className="rounded-2xl p-3.5 text-left backdrop-blur-[4px] transition-all active:scale-[0.98] cursor-pointer hover:brightness-110"
             style={{
               background: palette.cardGradientCss,
-              border: `1px solid ${palette.outline}`,
+              border: `1.5px solid ${palette.outline}`,
             }}
           >
             <div
@@ -199,8 +231,11 @@ export const HomeScreen: React.FC = () => {
         <ThdrCard>
           <div className="flex items-start gap-3">
             <div
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white"
-              style={{ backgroundColor: palette.primary }}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white backdrop-blur-[3px]"
+              style={{
+                backgroundColor: ColorHexCodec.hexWithAlpha(palette.accent, 0.34),
+                border: `1.5px solid ${palette.outline}`,
+              }}
             >
               <FilePlus2 className="h-6 w-6" />
             </div>
@@ -213,7 +248,7 @@ export const HomeScreen: React.FC = () => {
             </div>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2.5">
-            <ThdrPrimaryButton onClick={() => startNewEstimate(null)}>
+            <ThdrPrimaryButton orangeAccent onClick={() => startNewEstimate(null)}>
               <FilePlus2 className="h-4 w-4" />
               <span>Create Estimate</span>
             </ThdrPrimaryButton>
@@ -224,98 +259,164 @@ export const HomeScreen: React.FC = () => {
           </div>
         </ThdrCard>
 
-        <ThdrCard>
-          <div className="flex items-start gap-3">
-            <div
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white"
-              style={{ backgroundColor: palette.accent }}
-            >
-              <FileCheck2 className="h-6 w-6" />
+        {isFieldUser ? (
+          <ThdrCard>
+            <div className="flex items-start gap-3">
+              <div
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white backdrop-blur-[3px]"
+                style={{
+                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.accent, 0.34),
+                  border: `1.5px solid ${palette.outline}`,
+                }}
+              >
+                <Clock className="h-6 w-6" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-lg font-extrabold">Field Time Log</h2>
+                <p className="mt-0.5 text-xs leading-relaxed" style={{ color: palette.textMuted }}>
+                  Log your daily job-site hours by project and review approval status synced to
+                  your contractor office.
+                </p>
+              </div>
             </div>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-lg font-extrabold">Proposals</h2>
-              <p className="mt-0.5 text-xs leading-relaxed" style={{ color: palette.textMuted }}>
-                Create formal client proposals with deposit percentages, valid-until dates,
-                terms, status tracking, and signature blocks.
-              </p>
+            <div className="mt-4">
+              <ThdrPrimaryButton
+                orangeAccent
+                className="w-full"
+                onClick={() => setRoute('field_time_log')}
+              >
+                <Clock className="h-4 w-4" />
+                <span>Log Shift Hours ({loggedHoursTotal.toFixed(1)} hrs)</span>
+              </ThdrPrimaryButton>
             </div>
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-2.5">
-            <ThdrPrimaryButton orangeAccent onClick={() => startNewProposal(null)}>
-              <FileCheck2 className="h-4 w-4" />
-              <span>Create Proposal</span>
-            </ThdrPrimaryButton>
-            <ThdrSecondaryButton onClick={() => setRoute('proposals')}>
-              <FolderOpen className="h-4 w-4" />
-              <span>Proposals ({savedProposalsCount})</span>
-            </ThdrSecondaryButton>
-          </div>
-        </ThdrCard>
+          </ThdrCard>
+        ) : (
+          <ThdrCard>
+            <div className="flex items-start gap-3">
+              <div
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white backdrop-blur-[3px]"
+                style={{
+                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.accent, 0.34),
+                  border: `1.5px solid ${palette.outline}`,
+                }}
+              >
+                <FileCheck2 className="h-6 w-6" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-lg font-extrabold">Proposals</h2>
+                <p className="mt-0.5 text-xs leading-relaxed" style={{ color: palette.textMuted }}>
+                  Create formal client proposals with deposit percentages, valid-until dates,
+                  terms, status tracking, and signature blocks.
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
+              <ThdrPrimaryButton orangeAccent onClick={() => startNewProposal(null)}>
+                <FileCheck2 className="h-4 w-4" />
+                <span>Create Proposal</span>
+              </ThdrPrimaryButton>
+              <ThdrSecondaryButton onClick={() => setRoute('proposals')}>
+                <FolderOpen className="h-4 w-4" />
+                <span>Proposals ({savedProposalsCount})</span>
+              </ThdrSecondaryButton>
+            </div>
+          </ThdrCard>
+        )}
       </div>
 
-      {/* Workspace & Tools 2x2 Grid */}
+      {/* Workspace & Tools Grid */}
       <ThdrCard>
         <div className="mb-3 flex items-center gap-2">
           <Layers className="h-5 w-5" style={{ color: palette.brandHighlight }} />
           <h2 className="text-base font-extrabold">Workspace &amp; Field Tools</h2>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {[
-            {
-              title: 'Price Book & Timeframes',
-              subtitle: `${priceBook.length} editable items, bulk category updates, JSON backup & project duration benchmarks.`,
-              icon: BookOpen,
-              route: 'price_book' as const,
-            },
-            {
-              title: 'Material Calculators',
-              subtitle:
-                'Consolidated project takeoff plus 7 standalone calculators (Flooring, Paint, Roofing, Drywall, Framing, Concrete, CMU).',
-              icon: Calculator,
-              route: 'materials' as const,
-            },
-            {
-              title: 'Customers Directory',
-              subtitle:
-                'Manage client contacts, job addresses, notes, and launch prefilled estimates or proposals.',
-              icon: Users,
-              route: 'customers' as const,
-            },
-            {
-              title: 'Settings & PDF Studio',
-              subtitle:
-                'Customize company info, logos, mascot placement, custom color schemes, waste defaults, and PDF layout.',
-              icon: Settings,
-              route: 'settings' as const,
-            },
-          ].map((tool) => {
+          {(isFieldUser
+            ? [
+                {
+                  title: 'Material Calculators',
+                  subtitle:
+                    'Consolidated project takeoff plus 9 standalone calculators (Flooring, Paint, Roofing, Drywall, Framing, Concrete, CMU, Siding, Excavation).',
+                  icon: Calculator,
+                  route: 'materials' as const,
+                },
+                {
+                  title: 'Field Time Log',
+                  subtitle:
+                    'Submit daily shift hours linked to job sites and track office approval status.',
+                  icon: Clock,
+                  route: 'field_time_log' as const,
+                },
+                {
+                  title: 'Customers Directory',
+                  subtitle:
+                    'Look up client contacts and job-site addresses when creating field estimates.',
+                  icon: Users,
+                  route: 'customers' as const,
+                },
+              ]
+            : [
+                {
+                  title: 'Price Book & Timeframes',
+                  subtitle: `${priceBook.length} editable items, bulk category updates, JSON backup & project duration benchmarks.`,
+                  icon: BookOpen,
+                  route: 'price_book' as const,
+                },
+                {
+                  title: 'Material Calculators',
+                  subtitle:
+                    'Consolidated project takeoff plus standalone trade calculators for job-site takeoffs.',
+                  icon: Calculator,
+                  route: 'materials' as const,
+                },
+                {
+                  title: 'Field Time Log',
+                  subtitle:
+                    'Log crew shift hours on site with instant cloud sync to Admin Time Management.',
+                  icon: Clock,
+                  route: 'field_time_log' as const,
+                },
+                {
+                  title: 'Customers Directory',
+                  subtitle:
+                    'Manage client contacts, job addresses, notes, and launch prefilled estimates or proposals.',
+                  icon: Users,
+                  route: 'customers' as const,
+                },
+                {
+                  title: 'Settings & PDF Studio',
+                  subtitle:
+                    'Customize company info, logos, mascot placement, custom color schemes, waste defaults, and PDF layout.',
+                  icon: Settings,
+                  route: 'settings' as const,
+                },
+              ]
+          ).map((tool) => {
             const Icon = tool.icon;
             return (
               <button
                 key={tool.title}
                 type="button"
                 onClick={() => setRoute(tool.route)}
-                className="flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all hover:brightness-98 active:scale-[0.99] cursor-pointer"
+                className="flex items-start gap-3 rounded-xl border p-3.5 text-left backdrop-blur-[3px] transition-all hover:brightness-115 active:scale-[0.99] cursor-pointer"
                 style={{
-                  backgroundColor: ColorHexCodec.hexWithAlpha(
-                    palette.surfaceVariant,
-                    palette.subCardAlpha
-                  ),
-                  borderColor: palette.outlineSubtle,
+                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.accent, 0.24),
+                  borderColor: palette.outline,
                 }}
               >
                 <div
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
                   style={{
-                    backgroundColor: ColorHexCodec.hexWithAlpha(palette.primary, 0.16),
-                    color: palette.brandHighlight,
+                    backgroundColor: ColorHexCodec.hexWithAlpha(palette.accent, 0.34),
+                    borderColor: palette.outline,
+                    color: '#FFFFFF',
                   }}
                 >
                   <Icon className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-extrabold">{tool.title}</div>
-                  <div className="mt-0.5 text-xs leading-relaxed" style={{ color: palette.textMuted }}>
+                  <div className="text-sm font-extrabold text-white">{tool.title}</div>
+                  <div className="mt-0.5 text-xs leading-relaxed text-white/85">
                     {tool.subtitle}
                   </div>
                 </div>

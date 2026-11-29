@@ -197,7 +197,7 @@ export const SettingsScreen: React.FC = () => {
             label="Email Address"
             value={draft.companyEmail}
             onChange={(v) => patch({ companyEmail: v })}
-            placeholder="estimates@thehousedrsny.com"
+            placeholder="estimates@thehousedrcny.com"
           />
           <ThdrTextField
             label="Business Address"

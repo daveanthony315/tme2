@@ -2,7 +2,28 @@ export type WorkspaceMode =
   | 'public_site'
   | 'web_admin'
   | 'field_app'
-  | 'client_proposal';
+  | 'client_proposal'
+  | 'platform_owner'
+  | 'privacy_policy';
+
+export type PlatformRole =
+  | 'platform_owner'
+  | 'contractor_admin'
+  | 'contractor_field'
+  | 'public';
+
+export type TenantMemberRole = 'contractor_admin' | 'contractor_field';
+
+export type LicensePlanTier = 'founder' | 'starter' | 'pro' | 'enterprise';
+
+export type LicenseStatus = 'active' | 'trial' | 'suspended';
+
+export type PlatformOwnerSection =
+  | 'contractors'
+  | 'domains'
+  | 'templates'
+  | 'users'
+  | 'infrastructure';
 
 export type WebAdminSection =
   | 'dashboard'
@@ -17,18 +38,138 @@ export type WebAdminSection =
   | 'reports'
   | 'settings';
 
-export type ExpenseCategory =
-  | 'materials'
-  | 'subcontractor'
-  | 'equipment'
-  | 'permits'
-  | 'fuel'
-  | 'overhead'
-  | 'other';
+export const PLATFORM_OWNER_EMAIL = 'daveanthony315@gmail.com';
+export const FOUNDING_TENANT_ID = 'the-house-dr-cny';
+export const FOUNDING_TENANT_DOMAIN = 'thehousedrcny.com';
 
-export type QuoteRequestStatus = 'new' | 'contacted' | 'converted' | 'archived';
+export interface TenantRecord {
+  id: string;
+  slug: string;
+  companyName: string;
+  primaryDomain: string;
+  customDomains: string[];
+  planTier: LicensePlanTier;
+  licenseStatus: LicenseStatus;
+  seatLimit: number;
+  customDomainEnabled: boolean;
+  whiteLabelEnabled: boolean;
+  templateId: string;
+  renewalDate: string;
+  ownerEmail: string;
+  notes: string;
+  createdAtLabel?: string;
+}
 
-export type ClientProposalStatus = 'pending' | 'approved' | 'revision_requested';
+export interface DomainBindingRecord {
+  hostname: string;
+  tenantId: string;
+  companyName: string;
+  active: boolean;
+}
+
+export interface TenantMemberRecord {
+  uid: string;
+  tenantId: string;
+  email: string;
+  displayName: string;
+  role: TenantMemberRole;
+  active: boolean;
+  addedBy: string;
+  createdAtLabel?: string;
+}
+
+export interface TenantInviteRecord {
+  id: string; // normalized safe email key
+  tenantId: string;
+  email: string;
+  displayName: string;
+  role: TenantMemberRole;
+  status: 'pending' | 'claimed';
+  invitedBy: string;
+  claimedByUid?: string;
+  createdAtLabel?: string;
+}
+
+export interface UserMembershipSummary {
+  uid: string;
+  email: string;
+  tenantIds: string[];
+  rolesByTenant: Record<string, TenantMemberRole>;
+  defaultTenantId: string;
+}
+
+export interface MasterBrandingTemplate {
+  id: string;
+  name: string;
+  description: string;
+  accentHex: string;
+  surfaceHex: string;
+  bgHex: string;
+  glassOpacity: number;
+  headerLogoMode: WebsiteLogoDisplayMode;
+  footerLogoMode: WebsiteLogoDisplayMode;
+  heroBackdropMode: HeroBackdropMode;
+  heroOverlayStrength: number;
+}
+
+export const DEFAULT_MASTER_TEMPLATES: MasterBrandingTemplate[] = [
+  {
+    id: 'blueprint_nightfall',
+    name: 'Blueprint Nightfall Glass',
+    description: 'Smoked translucent navy glass over architectural photography with warm amber CTAs.',
+    accentHex: '#F5832B',
+    surfaceHex: '#1C395B',
+    bgHex: '#0B1630',
+    glassOpacity: 64,
+    headerLogoMode: 'emblem_and_text',
+    footerLogoMode: 'wide_logo',
+    heroBackdropMode: 'photo',
+    heroOverlayStrength: 54,
+  },
+  {
+    id: 'slate_workshop',
+    name: 'Slate Workshop Steel',
+    description: 'Deep charcoal slate panels with cool steel accents for commercial and exterior trades.',
+    accentHex: '#38BDF8',
+    surfaceHex: '#1E293B',
+    bgHex: '#0F172A',
+    glassOpacity: 68,
+    headerLogoMode: 'wide_logo',
+    footerLogoMode: 'wide_logo',
+    heroBackdropMode: 'photo',
+    heroOverlayStrength: 60,
+  },
+  {
+    id: 'craftsman_pine',
+    name: 'Craftsman Timber & Pine',
+    description: 'Forest slate glass paired with warm copper actions for residential remodelers.',
+    accentHex: '#EA580C',
+    surfaceHex: '#17332A',
+    bgHex: '#0C1F1A',
+    glassOpacity: 66,
+    headerLogoMode: 'emblem_and_text',
+    footerLogoMode: 'emblem_and_text',
+    heroBackdropMode: 'photo',
+    heroOverlayStrength: 56,
+  },
+];
+
+export const DEFAULT_FOUNDING_TENANT: TenantRecord = {
+  id: FOUNDING_TENANT_ID,
+  slug: FOUNDING_TENANT_ID,
+  companyName: 'The House DR CNY',
+  primaryDomain: FOUNDING_TENANT_DOMAIN,
+  customDomains: [FOUNDING_TENANT_DOMAIN, `www.${FOUNDING_TENANT_DOMAIN}`],
+  planTier: 'founder',
+  licenseStatus: 'active',
+  seatLimit: 25,
+  customDomainEnabled: true,
+  whiteLabelEnabled: true,
+  templateId: 'blueprint_nightfall',
+  renewalDate: '',
+  ownerEmail: PLATFORM_OWNER_EMAIL,
+  notes: 'Founding contractor business on The Mindless Estimator platform.',
+};
 
 export interface EmployeeRecord {
   id: string;
@@ -47,7 +188,7 @@ export interface TimeEntryRecord {
   employeeName: string;
   estimateNumericId?: number | null;
   projectName: string;
-  workDate: string;
+  workDate: string; // YYYY-MM-DD
   hours: number;
   hourlyRate: number;
   laborCost: number;
@@ -55,6 +196,25 @@ export interface TimeEntryRecord {
   approved: boolean;
   notes: string;
 }
+
+export type ExpenseCategory =
+  | 'materials'
+  | 'subcontractor'
+  | 'equipment'
+  | 'permits'
+  | 'fuel'
+  | 'overhead'
+  | 'other';
+
+export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
+  materials: 'Materials & Supplies',
+  subcontractor: 'Subcontractor',
+  equipment: 'Equipment Rental',
+  permits: 'Permits & Fees',
+  fuel: 'Fuel & Vehicle',
+  overhead: 'Overhead & Insurance',
+  other: 'Other Expense',
+};
 
 export interface ExpenseRecord {
   id: string;
@@ -65,8 +225,10 @@ export interface ExpenseRecord {
   vendor: string;
   description: string;
   amount: number;
-  expenseDate: string;
+  expenseDate: string; // YYYY-MM-DD
 }
+
+export type QuoteRequestStatus = 'new' | 'contacted' | 'converted' | 'archived';
 
 export interface QuoteRequestLead {
   id: string;
@@ -88,20 +250,23 @@ export interface QuoteRequestLead {
   isPreliminaryEstimate?: boolean;
   status: QuoteRequestStatus;
   convertedEstimateId?: number | null;
-  createdAtLabel: string;
+  createdAtLabel?: string;
 }
 
 export interface SharedProposalRoomSummary {
   name: string;
-  side: string;
+  side: 'interior' | 'exterior';
   dimensions: string;
   services: string[];
   roomTotal: number;
 }
 
+export type ClientProposalStatus = 'pending' | 'approved' | 'revision_requested';
+
 export interface SharedProposalSnapshot {
   shareId: string;
   ownerId: string;
+  tenantId?: string;
   estimateNumericId: number;
   companyName: string;
   companyLogoUrl?: string;
@@ -126,9 +291,9 @@ export interface SharedProposalSnapshot {
   clientResponseNote: string;
 }
 
-export type WebsiteLogoDisplayMode = 'emblem_and_text' | 'wide_logo' | 'text_only';
 export type HeroFocusPosition = 'top' | 'center' | 'bottom';
 export type HeroBackdropMode = 'photo' | 'solid';
+export type WebsiteLogoDisplayMode = 'emblem_and_text' | 'wide_logo' | 'text_only';
 
 export interface PublicProfileData {
   companyName: string;
@@ -156,7 +321,7 @@ export const DEFAULT_PUBLIC_PROFILE: PublicProfileData = {
   tagline: 'Residential Remodeling & Precision Contracting',
   serviceArea: 'Syracuse & Central New York',
   phoneDisplay: '(315) 555-0194',
-  emailDisplay: 'estimates@thehousedrsny.com',
+  emailDisplay: 'estimates@thehousedrcny.com',
   heroHeadline: 'Transparent home remodeling backed by room-by-room estimates.',
   heroSubheadline:
     'Interior renovations, kitchens, baths, flooring, decks, and exterior upgrades across Central New York—scoped accurately on site and delivered as clear, itemized proposals.',
@@ -173,6 +338,19 @@ export const DEFAULT_PUBLIC_PROFILE: PublicProfileData = {
   renovationHighPerSqFt: 150,
 };
 
+export interface LegacyMigrationReport {
+  estimatesCopied: number;
+  customersCopied: number;
+  priceBookOverridesCopied: number;
+  workspaceSettingsCopied: number;
+  employeesCopied: number;
+  timeEntriesCopied: number;
+  expensesCopied: number;
+  quoteRequestsCopied: number;
+  storefrontCopied: number;
+  completedAt: string;
+}
+
 // Blueprint-synchronized string clamping & ID sanitization
 export function clampStr(val: string | undefined | null, maxLen: number): string {
   const s = (val ?? '').trim();
@@ -188,4 +366,36 @@ export function clampNum(val: number | undefined | null, min: number, max: numbe
 export function makeSafeDocId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 10);
   return `${prefix}_${Date.now()}_${rand}`.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120);
+}
+
+export function slugifyTenantId(raw: string): string {
+  const slug = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+  return slug || makeSafeDocId('tenant').toLowerCase();
+}
+
+export function normalizeHostname(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/\/.*$/, '')
+    .replace(/:\d+$/, '')
+    .replace(/\.+$/, '')
+    .slice(0, 128);
+}
+
+export function hostnameToDocId(raw: string): string {
+  const norm = normalizeHostname(raw);
+  return norm.replace(/[^a-z0-9.-]/g, '').replace(/\./g, '__').slice(0, 128);
+}
+
+export function emailToInviteKey(rawEmail: string): string {
+  const clean = rawEmail.trim().toLowerCase();
+  // Deterministic safe key matching ^[a-zA-Z0-9_-]+$
+  return `inv_${clean.replace(/[^a-z0-9]/g, '_')}`.slice(0, 120);
 }

@@ -11,7 +11,7 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
-    // Hardened Global Primitives
+    // Hardened Global Primitives (Eight Pillars)
     // -------------------------------------------------------------------------
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
@@ -33,19 +33,46 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
-    // Zero-DB-read bootstrap admin check safe for list rules (Pillar 8)
-    function isBootstrapAdmin() {
+    // Zero-DB-read Platform Owner gate safe for list rules (Pillar 8)
+    function isPlatformOwner() {
       return isVerifiedUser() && request.auth.token.email == 'daveanthony315@gmail.com';
     }
 
-    // Full admin check for single-doc get/write/delete operations
+    // Legacy single-tenant admin compatibility
+    function isBootstrapAdmin() {
+      return isPlatformOwner();
+    }
+
     function isAdmin() {
-      return isBootstrapAdmin() ||
+      return isPlatformOwner() ||
         (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
     function isOwner(ownerId) {
       return isVerifiedUser() && request.auth.uid == ownerId;
+    }
+
+    // Master Gate: Synchronous tenant membership & 3-tier RBAC checks (Pillar 1)
+    function hasTenantMemberDoc(tenantId) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/tenants/$(tenantId)/members/$(request.auth.uid));
+    }
+
+    function getTenantMember(tenantId) {
+      return get(/databases/$(database)/documents/tenants/$(tenantId)/members/$(request.auth.uid)).data;
+    }
+
+    function isTenantActiveMember(tenantId) {
+      return hasTenantMemberDoc(tenantId) && getTenantMember(tenantId).active == true;
+    }
+
+    function isTenantAdmin(tenantId) {
+      return isPlatformOwner() ||
+        (isTenantActiveMember(tenantId) && getTenantMember(tenantId).role == 'contractor_admin');
+    }
+
+    function isTenantStaff(tenantId) {
+      return isPlatformOwner() || isTenantActiveMember(tenantId);
     }
 
     function isValidString(val, minLen, maxLen) {
@@ -61,7 +88,116 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
-    // Entity Validation Blueprints (Anti-Update-Gap)
+    // Multi-Tenant Entity Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidTenantRecord(data) {
+      return data.keys().hasAll([
+          'slug', 'companyName', 'primaryDomain', 'customDomains', 'planTier',
+          'licenseStatus', 'seatLimit', 'customDomainEnabled', 'whiteLabelEnabled',
+          'templateId', 'ownerEmail', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'slug', 'companyName', 'primaryDomain', 'customDomains', 'planTier',
+          'licenseStatus', 'seatLimit', 'customDomainEnabled', 'whiteLabelEnabled',
+          'templateId', 'renewalDate', 'ownerEmail', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data.slug, 2, 64) &&
+        data.slug.matches('^[a-z0-9\\-]+$') &&
+        isValidString(data.companyName, 1, 140) &&
+        isValidString(data.primaryDomain, 0, 128) &&
+        data.customDomains is list && data.customDomains.size() <= 10 &&
+        (data.customDomains.size() == 0 || data.customDomains[0] is string) &&
+        data.planTier in ['founder', 'starter', 'pro', 'enterprise'] &&
+        data.licenseStatus in ['active', 'trial', 'suspended'] &&
+        data.seatLimit is number && data.seatLimit >= 1 && data.seatLimit <= 500 &&
+        data.customDomainEnabled is bool &&
+        data.whiteLabelEnabled is bool &&
+        isValidString(data.templateId, 1, 64) &&
+        isValidOptionalString(data, 'renewalDate', 32) &&
+        isValidString(data.ownerEmail, 0, 180) &&
+        isValidOptionalString(data, 'notes', 1000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDomainBinding(data) {
+      return data.keys().hasAll(['hostname', 'tenantId', 'companyName', 'active', 'updatedAt']) &&
+        data.keys().hasOnly(['hostname', 'tenantId', 'companyName', 'active', 'updatedAt']) &&
+        isValidString(data.hostname, 3, 128) &&
+        isValidId(data.tenantId) &&
+        isValidString(data.companyName, 1, 140) &&
+        data.active is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTenantMember(data) {
+      return data.keys().hasAll([
+          'uid', 'tenantId', 'email', 'displayName', 'role', 'active', 'addedBy',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'tenantId', 'email', 'displayName', 'role', 'active', 'addedBy',
+          'inviteKey', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        isValidId(data.tenantId) &&
+        isValidString(data.email, 3, 180) &&
+        isValidString(data.displayName, 0, 120) &&
+        data.role in ['contractor_admin', 'contractor_field'] &&
+        data.active is bool &&
+        isValidString(data.addedBy, 1, 180) &&
+        isValidOptionalString(data, 'inviteKey', 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTenantInvite(data) {
+      return data.keys().hasAll([
+          'tenantId', 'email', 'displayName', 'role', 'status', 'invitedBy',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'tenantId', 'email', 'displayName', 'role', 'status', 'invitedBy',
+          'claimedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.tenantId) &&
+        isValidString(data.email, 3, 180) &&
+        isValidString(data.displayName, 0, 120) &&
+        data.role in ['contractor_admin', 'contractor_field'] &&
+        data.status in ['pending', 'claimed'] &&
+        isValidString(data.invitedBy, 1, 180) &&
+        isValidOptionalString(data, 'claimedByUid', 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserMembership(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'tenantIds', 'rolesByTenant', 'defaultTenantId', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'tenantIds', 'rolesByTenant', 'defaultTenantId', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        isValidString(data.email, 0, 180) &&
+        data.tenantIds is list && data.tenantIds.size() <= 25 &&
+        (data.tenantIds.size() == 0 || data.tenantIds[0] is string) &&
+        data.rolesByTenant is map &&
+        isValidString(data.defaultTenantId, 0, 128) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPlatformConfig(data) {
+      return data.keys().hasAll(['templates', 'defaultTemplateId', 'updatedAt']) &&
+        data.keys().hasOnly(['templates', 'defaultTemplateId', 'updatedAt']) &&
+        data.templates is list && data.templates.size() <= 20 &&
+        (data.templates.size() == 0 || data.templates[0] is map) &&
+        isValidString(data.defaultTemplateId, 1, 64) &&
+        data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Shared Contractor Domain Entity Validation Blueprints
     // -------------------------------------------------------------------------
     function isValidEstimate(data) {
       return data.keys().hasAll([
@@ -272,13 +408,14 @@ service cloud.firestore {
           'roomSummaries', 'clientStatus', 'clientResponseNote', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'ownerId', 'estimateNumericId', 'companyName', 'companyLogoUrl', 'companyTagline', 'companyPhone',
+          'ownerId', 'tenantId', 'estimateNumericId', 'companyName', 'companyLogoUrl', 'companyTagline', 'companyPhone',
           'companyEmail', 'companyAddress', 'customerName', 'projectName', 'docType',
           'date', 'validUntil', 'depositPercent', 'termsText', 'subtotal', 'discount',
           'tax', 'grandTotal', 'currencySymbol', 'roomSummaries', 'clientStatus',
           'clientResponseNote', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.ownerId) &&
+        (!('tenantId' in data) || isValidId(data.tenantId)) &&
         data.estimateNumericId is number && data.estimateNumericId >= 1 &&
         isValidString(data.companyName, 1, 160) &&
         isValidOptionalString(data, 'companyLogoUrl', 300000) &&
@@ -341,9 +478,370 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
-    // -------------------------------------------------------------------------
-    // Collection Rules
-    // -------------------------------------------------------------------------
+    // =========================================================================
+    // TME-ARCH-001 MULTI-CONTRACTOR PLATFORM COLLECTIONS
+    // =========================================================================
+
+    // Platform Owner Master Templates & Global Config
+    match /platformConfig/{configId} {
+      allow get: if isValidId(configId) && isVerifiedUser();
+      allow list: if isPlatformOwner();
+      allow create, update: if isValidId(configId) &&
+        isPlatformOwner() &&
+        isValidPlatformConfig(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(configId) && isPlatformOwner();
+    }
+
+    // Public Custom Domain → Tenant Resolution Registry
+    match /domainBindings/{hostKey} {
+      allow get: if isValidId(hostKey);
+      allow list: if isPlatformOwner();
+      allow create, update: if isValidId(hostKey) &&
+        isPlatformOwner() &&
+        isValidDomainBinding(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(hostKey) && isPlatformOwner();
+    }
+
+    // User-to-Tenant Membership Index (PII isolated to owner or Platform Owner)
+    match /userMemberships/{uid} {
+      allow get: if isValidId(uid) && isVerifiedUser() &&
+        (request.auth.uid == uid || isPlatformOwner());
+      allow list: if isPlatformOwner();
+      allow create: if isValidId(uid) &&
+        isValidUserMembership(incoming()) &&
+        incoming().uid == uid &&
+        incoming().updatedAt == request.time &&
+        (isPlatformOwner() || (isVerifiedUser() && request.auth.uid == uid));
+      allow update: if isValidId(uid) &&
+        isValidUserMembership(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().updatedAt == request.time &&
+        (isPlatformOwner() || (
+          isVerifiedUser() &&
+          request.auth.uid == uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'email', 'tenantIds', 'rolesByTenant', 'defaultTenantId', 'updatedAt'
+          ])
+        ));
+      allow delete: if isValidId(uid) && isPlatformOwner();
+    }
+
+    // Isolated Contractor Tenants
+    match /tenants/{tenantId} {
+      allow get: if isValidId(tenantId) && isTenantStaff(tenantId);
+      allow list: if isPlatformOwner();
+      allow create: if isValidId(tenantId) &&
+        isPlatformOwner() &&
+        isValidTenantRecord(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(tenantId) &&
+        isPlatformOwner() &&
+        isValidTenantRecord(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(tenantId) && isPlatformOwner();
+
+      // Public White-Label Storefront Branding (Non-PII; public single-doc get, Tenant Admin write)
+      match /public/{docId} {
+        allow get: if isValidId(tenantId) && isValidId(docId);
+        allow list: if false;
+        allow create: if isValidId(tenantId) && isValidId(docId) &&
+          isTenantAdmin(tenantId) &&
+          isValidPublicProfile(incoming()) &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(tenantId) && isValidId(docId) &&
+          isTenantAdmin(tenantId) &&
+          isValidPublicProfile(incoming()) &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'companyName', 'tagline', 'serviceArea', 'phoneDisplay', 'emailDisplay',
+            'heroHeadline', 'heroSubheadline',
+            'squareEmblemUrl', 'wideLogoUrl', 'documentLogoUrl', 'heroPhotoUrl',
+            'heroFocusPosition', 'heroOverlayStrength', 'heroBackdropMode',
+            'headerLogoMode', 'footerLogoMode',
+            'renovationLowPerSqFt', 'renovationHighPerSqFt',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(tenantId) && isValidId(docId) && isPlatformOwner();
+      }
+
+      // Master Gate: Tenant Members (Admin & Field Users)
+      match /members/{memberUid} {
+        allow get: if isValidId(tenantId) && isValidId(memberUid) &&
+          (isTenantAdmin(tenantId) || (isVerifiedUser() && request.auth.uid == memberUid));
+        allow list: if isValidId(tenantId) && isTenantAdmin(tenantId);
+        allow create: if isValidId(tenantId) && isValidId(memberUid) &&
+          isValidTenantMember(incoming()) &&
+          incoming().tenantId == tenantId &&
+          incoming().uid == memberUid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time && (
+            isPlatformOwner() ||
+            (isTenantAdmin(tenantId) && incoming().role == 'contractor_field') ||
+            (
+              isVerifiedUser() &&
+              request.auth.uid == memberUid &&
+              'inviteKey' in incoming() &&
+              isValidId(incoming().inviteKey) &&
+              exists(/databases/$(database)/documents/tenants/$(tenantId)/invites/$(incoming().inviteKey)) &&
+              get(/databases/$(database)/documents/tenants/$(tenantId)/invites/$(incoming().inviteKey)).data.status == 'pending' &&
+              get(/databases/$(database)/documents/tenants/$(tenantId)/invites/$(incoming().inviteKey)).data.email == request.auth.token.email &&
+              incoming().role == get(/databases/$(database)/documents/tenants/$(tenantId)/invites/$(incoming().inviteKey)).data.role &&
+              incoming().email == request.auth.token.email &&
+              incoming().active == true
+            )
+          );
+        allow update: if isValidId(tenantId) && isValidId(memberUid) &&
+          isValidTenantMember(incoming()) &&
+          incoming().tenantId == existing().tenantId &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isPlatformOwner() ||
+            (
+              isTenantAdmin(tenantId) &&
+              existing().role == 'contractor_field' &&
+              incoming().role == 'contractor_field' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'active', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(tenantId) && isValidId(memberUid) && (
+          isPlatformOwner() ||
+          (isTenantAdmin(tenantId) && existing().role == 'contractor_field')
+        );
+      }
+
+      // Pending Verified-Email Team Invites
+      match /invites/{inviteKey} {
+        allow get: if isValidId(tenantId) && isValidId(inviteKey) && (
+          isTenantAdmin(tenantId) ||
+          (isVerifiedUser() && existing().email == request.auth.token.email)
+        );
+        allow list: if isValidId(tenantId) && isTenantAdmin(tenantId);
+        allow create: if isValidId(tenantId) && isValidId(inviteKey) &&
+          isValidTenantInvite(incoming()) &&
+          incoming().tenantId == tenantId &&
+          incoming().status == 'pending' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time && (
+            isPlatformOwner() ||
+            (isTenantAdmin(tenantId) && incoming().role == 'contractor_field')
+          );
+        allow update: if isValidId(tenantId) && isValidId(inviteKey) &&
+          isValidTenantInvite(incoming()) &&
+          incoming().tenantId == existing().tenantId &&
+          incoming().email == existing().email &&
+          incoming().role == existing().role &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isPlatformOwner() ||
+            (isTenantAdmin(tenantId) && existing().role == 'contractor_field') ||
+            (
+              isVerifiedUser() &&
+              existing().email == request.auth.token.email &&
+              existing().status == 'pending' &&
+              incoming().status == 'claimed' &&
+              incoming().claimedByUid == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'claimedByUid', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(tenantId) && isValidId(inviteKey) && (
+          isPlatformOwner() ||
+          (isTenantAdmin(tenantId) && existing().role == 'contractor_field')
+        );
+      }
+
+      // Tenant-Isolated Estimates & Proposals (Field Users + Admins can create/edit; Admins delete)
+      match /estimates/{estimateId} {
+        allow get: if isValidId(tenantId) && isValidId(estimateId) && isTenantStaff(tenantId);
+        allow list: if isValidId(tenantId) && isTenantStaff(tenantId);
+        allow create: if isValidId(tenantId) && isValidId(estimateId) &&
+          isTenantStaff(tenantId) &&
+          isValidEstimate(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(tenantId) && isValidId(estimateId) &&
+          isTenantStaff(tenantId) &&
+          isValidEstimate(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isTenantAdmin(tenantId) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'docType', 'status', 'customerId', 'customer', 'project', 'date', 'validUntil',
+              'depositPercentText', 'termsText', 'estimateSide', 'discountText', 'taxText',
+              'total', 'laborTotal', 'materialsTotal', 'estimatedHours', 'rooms',
+              'manualMaterials', 'revisionNotes', 'shareToken', 'savedAt', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(tenantId) && isValidId(estimateId) && isTenantAdmin(tenantId);
+      }
+
+      // Tenant-Isolated CRM Customers (PII strictly within tenant)
+      match /customers/{customerId} {
+        allow get: if isValidId(tenantId) && isValidId(customerId) && isTenantStaff(tenantId);
+        allow list: if isValidId(tenantId) && isTenantStaff(tenantId);
+        allow create: if isValidId(tenantId) && isValidId(customerId) &&
+          isTenantStaff(tenantId) &&
+          isValidCustomer(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(tenantId) && isValidId(customerId) &&
+          isTenantStaff(tenantId) &&
+          isValidCustomer(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isTenantAdmin(tenantId) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'company', 'phone', 'email', 'address', 'notes', 'source', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(tenantId) && isValidId(customerId) && isTenantAdmin(tenantId);
+      }
+
+      // Tenant-Isolated Price Book Overrides (Field Users READ-ONLY; Admin/Owner write)
+      match /priceBookOverrides/{overrideId} {
+        allow get: if isValidId(tenantId) && isValidId(overrideId) && isTenantStaff(tenantId);
+        allow list: if isValidId(tenantId) && isTenantStaff(tenantId);
+        allow create: if isValidId(tenantId) && isValidId(overrideId) &&
+          isTenantAdmin(tenantId) &&
+          isValidPriceBookOverride(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(tenantId) && isValidId(overrideId) &&
+          isTenantAdmin(tenantId) &&
+          isValidPriceBookOverride(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time;
+        allow delete: if isValidId(tenantId) && isValidId(overrideId) && isTenantAdmin(tenantId);
+      }
+
+      // Tenant-Isolated Workspace Settings (Field Users READ-ONLY; Admin/Owner write)
+      match /workspaceSettings/{docId} {
+        allow get: if isValidId(tenantId) && isValidId(docId) && isTenantStaff(tenantId);
+        allow list: if false;
+        allow create: if isValidId(tenantId) && isValidId(docId) &&
+          isTenantAdmin(tenantId) &&
+          isValidWorkspaceSettings(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(tenantId) && isValidId(docId) &&
+          isTenantAdmin(tenantId) &&
+          isValidWorkspaceSettings(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time;
+        allow delete: if isValidId(tenantId) && isValidId(docId) && isTenantAdmin(tenantId);
+      }
+
+      // Tenant-Isolated Crew Employees (Field Users READ-ONLY for time logging; Admin/Owner write)
+      match /employees/{employeeId} {
+        allow get: if isValidId(tenantId) && isValidId(employeeId) && isTenantStaff(tenantId);
+        allow list: if isValidId(tenantId) && isTenantStaff(tenantId);
+        allow create: if isValidId(tenantId) && isValidId(employeeId) &&
+          isTenantAdmin(tenantId) &&
+          isValidEmployee(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(tenantId) && isValidId(employeeId) &&
+          isTenantAdmin(tenantId) &&
+          isValidEmployee(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time;
+        allow delete: if isValidId(tenantId) && isValidId(employeeId) && isTenantAdmin(tenantId);
+      }
+
+      // Tenant-Isolated Time Entries (Field Users create/read own; Admin approves & views all)
+      match /timeEntries/{entryId} {
+        allow get: if isValidId(tenantId) && isValidId(entryId) && (
+          isTenantAdmin(tenantId) ||
+          (isTenantStaff(tenantId) && existing().ownerId == request.auth.uid)
+        );
+        allow list: if isValidId(tenantId) && (
+          isTenantAdmin(tenantId) ||
+          (isTenantStaff(tenantId) && existing().ownerId == request.auth.uid)
+        );
+        allow create: if isValidId(tenantId) && isValidId(entryId) &&
+          isTenantStaff(tenantId) &&
+          isValidTimeEntry(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          (isTenantAdmin(tenantId) || incoming().approved == false) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/tenants/$(tenantId)/employees/$(incoming().employeeId));
+        allow update: if isValidId(tenantId) && isValidId(entryId) &&
+          isValidTimeEntry(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().employeeId == existing().employeeId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isTenantAdmin(tenantId) ||
+            (
+              isTenantStaff(tenantId) &&
+              existing().ownerId == request.auth.uid &&
+              existing().approved == false &&
+              incoming().approved == false &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'projectName', 'workDate', 'hours', 'laborCost', 'notes', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(tenantId) && isValidId(entryId) && isTenantAdmin(tenantId);
+      }
+
+      // Tenant-Isolated Job & Overhead Expenses (STRICTLY Admin & Platform Owner; zero Field access)
+      match /expenses/{expenseId} {
+        allow get: if isValidId(tenantId) && isValidId(expenseId) && isTenantAdmin(tenantId);
+        allow list: if isValidId(tenantId) && isTenantAdmin(tenantId);
+        allow create: if isValidId(tenantId) && isValidId(expenseId) &&
+          isTenantAdmin(tenantId) &&
+          isValidExpense(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(tenantId) && isValidId(expenseId) &&
+          isTenantAdmin(tenantId) &&
+          isValidExpense(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time;
+        allow delete: if isValidId(tenantId) && isValidId(expenseId) && isTenantAdmin(tenantId);
+      }
+
+      // Tenant-Isolated Public Quote Requests (Write-only public create; Tenant Admin read/manage)
+      match /quoteRequests/{requestId} {
+        allow get: if isValidId(tenantId) && isValidId(requestId) && isTenantAdmin(tenantId);
+        allow list: if isValidId(tenantId) && isTenantAdmin(tenantId);
+        allow create: if isValidId(tenantId) && isValidId(requestId) &&
+          isValidQuoteRequest(incoming()) &&
+          incoming().status == 'new' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(tenantId) && isValidId(requestId) &&
+          isTenantAdmin(tenantId) &&
+          isValidQuoteRequest(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'convertedEstimateId', 'updatedAt'
+          ]);
+        allow delete: if isValidId(tenantId) && isValidId(requestId) && isTenantAdmin(tenantId);
+      }
+    }
+
+    // =========================================================================
+    // SHARED CLIENT PROPOSALS & LEGACY ROOT COLLECTIONS (Migration Compatible)
+    // =========================================================================
 
     // Admins registry (read own record only; never client-writable)
     match /admins/{uid} {
@@ -351,7 +849,47 @@ service cloud.firestore {
       allow list, create, update, delete: if false;
     }
 
-    // Private Contractor Estimates & Proposals
+    // Published Client Proposal Snapshots (Read by exact shareId token; terminal lock after approval)
+    match /sharedProposals/{shareId} {
+      allow get: if isValidId(shareId);
+      allow list: if isVerifiedUser() && (
+        existing().ownerId == request.auth.uid ||
+        isPlatformOwner()
+      );
+      allow create: if isVerifiedUser() && isValidId(shareId) &&
+        isValidSharedProposal(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().clientStatus == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(shareId) &&
+        isValidSharedProposal(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().estimateNumericId == existing().estimateNumericId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isPlatformOwner() ||
+          ('tenantId' in existing() && isTenantAdmin(existing().tenantId)) ||
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'companyName', 'companyLogoUrl', 'companyTagline', 'companyPhone', 'companyEmail', 'companyAddress',
+            'customerName', 'projectName', 'docType', 'date', 'validUntil', 'depositPercent',
+            'termsText', 'subtotal', 'discount', 'tax', 'grandTotal', 'currencySymbol',
+            'roomSummaries', 'clientStatus', 'clientResponseNote', 'updatedAt'
+          ])) ||
+          (existing().clientStatus == 'pending' &&
+            incoming().clientStatus in ['approved', 'revision_requested'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'clientStatus', 'clientResponseNote', 'updatedAt'
+            ]))
+        );
+      allow delete: if isVerifiedUser() && isValidId(shareId) && (
+        existing().ownerId == request.auth.uid ||
+        isPlatformOwner() ||
+        ('tenantId' in existing() && isTenantAdmin(existing().tenantId))
+      );
+    }
+
+    // Legacy single-tenant root collections (retained for zero-data-loss migration)
     match /estimates/{estimateId} {
       allow get: if isVerifiedUser() && isValidId(estimateId) &&
         (existing().ownerId == request.auth.uid || isAdmin());
@@ -373,16 +911,12 @@ service cloud.firestore {
             'depositPercentText', 'termsText', 'estimateSide', 'discountText', 'taxText',
             'total', 'laborTotal', 'materialsTotal', 'estimatedHours', 'rooms',
             'manualMaterials', 'revisionNotes', 'shareToken', 'savedAt', 'updatedAt'
-          ])) ||
-          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
-            'status', 'updatedAt'
           ]))
         );
       allow delete: if isVerifiedUser() && isValidId(estimateId) &&
         (existing().ownerId == request.auth.uid || isAdmin());
     }
 
-    // Private Contractor CRM Customers (PII isolated to owner/admin)
     match /customers/{customerId} {
       allow get: if isVerifiedUser() && isValidId(customerId) &&
         (existing().ownerId == request.auth.uid || isAdmin());
@@ -407,7 +941,6 @@ service cloud.firestore {
         (existing().ownerId == request.auth.uid || isAdmin());
     }
 
-    // Master Price Book Overrides
     match /priceBookOverrides/{overrideId} {
       allow get: if isVerifiedUser() && isValidId(overrideId) &&
         (existing().ownerId == request.auth.uid || isAdmin());
@@ -434,7 +967,6 @@ service cloud.firestore {
         (existing().ownerId == request.auth.uid || isAdmin());
     }
 
-    // Contractor Workspace Settings, Categories & Timeframes
     match /workspaceSettings/{ownerId} {
       allow get: if isVerifiedUser() && isValidId(ownerId) &&
         (ownerId == request.auth.uid || isAdmin());
@@ -459,7 +991,6 @@ service cloud.firestore {
         (ownerId == request.auth.uid || isAdmin());
     }
 
-    // Crew Employees (Time Management)
     match /employees/{employeeId} {
       allow get: if isVerifiedUser() && isValidId(employeeId) &&
         (existing().ownerId == request.auth.uid || isAdmin());
@@ -484,7 +1015,6 @@ service cloud.firestore {
         (existing().ownerId == request.auth.uid || isAdmin());
     }
 
-    // Employee Time Entries (Relational existence check on employeeId)
     match /timeEntries/{entryId} {
       allow get: if isVerifiedUser() && isValidId(entryId) &&
         (existing().ownerId == request.auth.uid || isAdmin());
@@ -507,16 +1037,12 @@ service cloud.firestore {
           (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
             'employeeName', 'estimateNumericId', 'projectName', 'workDate',
             'hours', 'hourlyRate', 'laborCost', 'billable', 'approved', 'notes', 'updatedAt'
-          ])) ||
-          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
-            'approved', 'updatedAt'
           ]))
         );
       allow delete: if isVerifiedUser() && isValidId(entryId) &&
         (existing().ownerId == request.auth.uid || isAdmin());
     }
 
-    // Job & Overhead Expenses (Reports)
     match /expenses/{expenseId} {
       allow get: if isVerifiedUser() && isValidId(expenseId) &&
         (existing().ownerId == request.auth.uid || isAdmin());
@@ -542,7 +1068,6 @@ service cloud.firestore {
         (existing().ownerId == request.auth.uid || isAdmin());
     }
 
-    // Public Website Homeowner Quote Requests (Write-only public create; Admin-only read/manage)
     match /quoteRequests/{requestId} {
       allow get: if isValidId(requestId) && isAdmin();
       allow list: if isBootstrapAdmin();
@@ -562,41 +1087,6 @@ service cloud.firestore {
       allow delete: if isValidId(requestId) && isAdmin();
     }
 
-    // Published Client Proposal Snapshots (Read by exact shareId token; terminal lock after approval)
-    match /sharedProposals/{shareId} {
-      allow get: if isValidId(shareId);
-      allow list: if isVerifiedUser() &&
-        (existing().ownerId == request.auth.uid || isBootstrapAdmin());
-      allow create: if isVerifiedUser() && isValidId(shareId) &&
-        isValidSharedProposal(incoming()) &&
-        incoming().ownerId == request.auth.uid &&
-        incoming().clientStatus == 'pending' &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isValidId(shareId) &&
-        isValidSharedProposal(incoming()) &&
-        incoming().ownerId == existing().ownerId &&
-        incoming().estimateNumericId == existing().estimateNumericId &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time && (
-          isAdmin() ||
-          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly([
-            'companyName', 'companyLogoUrl', 'companyTagline', 'companyPhone', 'companyEmail', 'companyAddress',
-            'customerName', 'projectName', 'docType', 'date', 'validUntil', 'depositPercent',
-            'termsText', 'subtotal', 'discount', 'tax', 'grandTotal', 'currencySymbol',
-            'roomSummaries', 'clientStatus', 'clientResponseNote', 'updatedAt'
-          ])) ||
-          (existing().clientStatus == 'pending' &&
-            incoming().clientStatus in ['approved', 'revision_requested'] &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'clientStatus', 'clientResponseNote', 'updatedAt'
-            ]))
-        );
-      allow delete: if isVerifiedUser() && isValidId(shareId) &&
-        (existing().ownerId == request.auth.uid || isAdmin());
-    }
-
-    // Public Storefront Branding (Non-PII business copy; public single-doc get, admin write)
     match /publicProfile/{profileId} {
       allow get: if isValidId(profileId);
       allow list: if false;

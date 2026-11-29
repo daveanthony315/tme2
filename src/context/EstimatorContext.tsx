@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { useCloudPlatform } from './CloudPlatformContext';
 import {
@@ -307,17 +307,39 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [pdfPreviewHtml, setPdfPreviewHtml] = useState<string | null>(null);
   const [pdfPreviewTitle, setPdfPreviewTitle] = useState('');
 
-  const { user, authReady, isVerifiedContractor } = useCloudPlatform();
+  const {
+    user,
+    authReady,
+    isVerifiedContractor,
+    activeTenantId,
+    canEditPriceBook,
+    isContractorAdmin,
+  } = useCloudPlatform();
   const [cloudSyncState, setCloudSyncState] = useState<'local' | 'syncing' | 'synced'>('local');
   const seedItemsRef = useRef<PriceBookItem[]>(loadSeedPriceBook().items);
+  const tenantPrefix = `tme_t_${activeTenantId}_`;
 
-  // Persist slices to localStorage
-  useEffect(() => writeStorage(STORAGE_KEYS.settings, settings), [settings]);
-  useEffect(() => writeStorage(STORAGE_KEYS.priceBook, priceBook), [priceBook]);
-  useEffect(() => writeStorage(STORAGE_KEYS.categories, categories), [categories]);
-  useEffect(() => writeStorage(STORAGE_KEYS.timeframes, timeframes), [timeframes]);
-  useEffect(() => writeStorage(STORAGE_KEYS.savedDocs, savedProposals), [savedProposals]);
-  useEffect(() => writeStorage(STORAGE_KEYS.customers, customers), [customers]);
+  // Hydrate tenant-scoped local slices whenever activeTenantId switches
+  useEffect(() => {
+    const savedSettings = readStorage<Partial<AppSettings>>(`${tenantPrefix}settings`);
+    setSettings(savedSettings ? mergeLoadedSettings(savedSettings) : DEFAULT_APP_SETTINGS);
+    const savedPb = readStorage<PriceBookItem[]>(`${tenantPrefix}priceBook`);
+    setPriceBook(savedPb && savedPb.length > 0 ? savedPb : loadSeedPriceBook().items);
+    const savedCats = readStorage<CategoryMeta[]>(`${tenantPrefix}categories`);
+    setCategories(savedCats && savedCats.length > 0 ? savedCats : loadSeedPriceBook().categories);
+    const savedTf = readStorage<TimeframeBenchmark[]>(`${tenantPrefix}timeframes`);
+    setTimeframes(savedTf && savedTf.length > 0 ? savedTf : loadSeedTimeframes());
+    setSavedProposals(readStorage<SavedProposal[]>(`${tenantPrefix}savedDocs`) ?? []);
+    setCustomers(readStorage<Customer[]>(`${tenantPrefix}customers`) ?? []);
+  }, [tenantPrefix]);
+
+  // Persist slices to tenant-scoped localStorage
+  useEffect(() => writeStorage(`${tenantPrefix}settings`, settings), [tenantPrefix, settings]);
+  useEffect(() => writeStorage(`${tenantPrefix}priceBook`, priceBook), [tenantPrefix, priceBook]);
+  useEffect(() => writeStorage(`${tenantPrefix}categories`, categories), [tenantPrefix, categories]);
+  useEffect(() => writeStorage(`${tenantPrefix}timeframes`, timeframes), [tenantPrefix, timeframes]);
+  useEffect(() => writeStorage(`${tenantPrefix}savedDocs`, savedProposals), [tenantPrefix, savedProposals]);
+  useEffect(() => writeStorage(`${tenantPrefix}customers`, customers), [tenantPrefix, customers]);
   useEffect(() => writeStorage(STORAGE_KEYS.draft, draft), [draft]);
 
   const showSnackbar = useCallback((msg: string) => {
@@ -332,7 +354,7 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return () => clearTimeout(t);
   }, [snackbar]);
 
-  // Real-time Firestore subscriptions when authenticated as verified contractor
+  // Real-time Tenant-Scoped Firestore subscriptions when authenticated as verified tenant staff
   useEffect(() => {
     if (!authReady || !isVerifiedContractor || !user) {
       setCloudSyncState('local');
@@ -340,14 +362,12 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
 
     setCloudSyncState('syncing');
-    const uid = user.uid;
     const unsubs: (() => void)[] = [];
 
-    // 1. Estimates & Proposals
-    const estQ = query(collection(db, 'estimates'), where('ownerId', '==', uid));
+    // 1. Tenant Estimates & Proposals
     unsubs.push(
       onSnapshot(
-        estQ,
+        collection(db, 'tenants', activeTenantId, 'estimates'),
         (snap) => {
           const rows = snap.docs.map((d) =>
             firestoreDocToSavedProposal(d.data() as Record<string, unknown>)
@@ -357,16 +377,15 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           setCloudSyncState('synced');
         },
         (error) => {
-          handleFirestoreError(error, OperationType.LIST, 'estimates');
+          handleFirestoreError(error, OperationType.LIST, `tenants/${activeTenantId}/estimates`);
         }
       )
     );
 
-    // 2. Customers (CRM)
-    const custQ = query(collection(db, 'customers'), where('ownerId', '==', uid));
+    // 2. Tenant Customers (CRM)
     unsubs.push(
       onSnapshot(
-        custQ,
+        collection(db, 'tenants', activeTenantId, 'customers'),
         (snap) => {
           const rows: Customer[] = snap.docs.map((d) => {
             const v = d.data();
@@ -385,16 +404,15 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           setCustomers(rows);
         },
         (error) => {
-          handleFirestoreError(error, OperationType.LIST, 'customers');
+          handleFirestoreError(error, OperationType.LIST, `tenants/${activeTenantId}/customers`);
         }
       )
     );
 
-    // 3. Price Book Overrides layered onto bundled 300-item seed
-    const pbQ = query(collection(db, 'priceBookOverrides'), where('ownerId', '==', uid));
+    // 3. Tenant Price Book Overrides layered onto bundled 300-item master seed
     unsubs.push(
       onSnapshot(
-        pbQ,
+        collection(db, 'tenants', activeTenantId, 'priceBookOverrides'),
         (snap) => {
           const map = new Map<number, PriceBookItem>();
           for (const baseItem of seedItemsRef.current) {
@@ -413,15 +431,19 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           setPriceBook(Array.from(map.values()).sort((a, b) => a.id - b.id));
         },
         (error) => {
-          handleFirestoreError(error, OperationType.LIST, 'priceBookOverrides');
+          handleFirestoreError(
+            error,
+            OperationType.LIST,
+            `tenants/${activeTenantId}/priceBookOverrides`
+          );
         }
       )
     );
 
-    // 4. Workspace Settings, Categories & Timeframes
+    // 4. Tenant Workspace Settings, Categories & Timeframes
     unsubs.push(
       onSnapshot(
-        doc(db, 'workspaceSettings', uid),
+        doc(db, 'tenants', activeTenantId, 'workspaceSettings', 'main'),
         (snap) => {
           if (!snap.exists()) return;
           const v = snap.data();
@@ -436,7 +458,11 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           }
         },
         (error) => {
-          handleFirestoreError(error, OperationType.GET, `workspaceSettings/${uid}`);
+          handleFirestoreError(
+            error,
+            OperationType.GET,
+            `tenants/${activeTenantId}/workspaceSettings/main`
+          );
         }
       )
     );
@@ -444,7 +470,7 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return () => {
       unsubs.forEach((u) => u());
     };
-  }, [authReady, isVerifiedContractor, user]);
+  }, [authReady, isVerifiedContractor, user, activeTenantId]);
 
   const setRoute = useCallback((next: AppRoute) => {
     setRouteHistory((prev) => {
@@ -729,7 +755,7 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         return [record, ...prev];
       });
       if (isVerifiedContractor && user) {
-        void upsertEstimateToCloud(user.uid, updatedDraft, record, targetTakeoff);
+        void upsertEstimateToCloud(activeTenantId, user.uid, updatedDraft, record, targetTakeoff);
       }
       showSnackbar(
         isVerifiedContractor
@@ -738,7 +764,17 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       );
       return record;
     },
-    [draft, savedProposals, takeoff, priceBook, settings, isVerifiedContractor, user, showSnackbar]
+    [
+      draft,
+      savedProposals,
+      takeoff,
+      priceBook,
+      settings,
+      isVerifiedContractor,
+      user,
+      activeTenantId,
+      showSnackbar,
+    ]
   );
 
   const loadSavedProposal = useCallback(
@@ -770,14 +806,18 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const deleteSavedProposal = useCallback(
     (id: number) => {
+      if (isVerifiedContractor && !isContractorAdmin) {
+        showSnackbar('Only a Contractor Administrator can delete saved documents.');
+        return;
+      }
       setSavedProposals((prev) => prev.filter((p) => p.id !== id));
       setDraft((prev) => (prev.id === id ? { ...prev, id: null } : prev));
-      if (isVerifiedContractor && user) {
-        void deleteEstimateFromCloud(user.uid, id);
+      if (isContractorAdmin && user) {
+        void deleteEstimateFromCloud(activeTenantId, id);
       }
       showSnackbar('Deleted saved document');
     },
-    [isVerifiedContractor, user, showSnackbar]
+    [isVerifiedContractor, isContractorAdmin, user, activeTenantId, showSnackbar]
   );
 
   const updateSavedProposalStatus = useCallback(
@@ -797,11 +837,11 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       );
       setDraft((prev) => (prev.id === id ? { ...prev, proposalStatus: status } : prev));
       if (isVerifiedContractor && user) {
-        void updateEstimateStatusInCloud(user.uid, id, status);
+        void updateEstimateStatusInCloud(activeTenantId, id, status);
       }
       showSnackbar(`Updated status to ${status.toUpperCase()}`);
     },
-    [isVerifiedContractor, user, showSnackbar]
+    [isVerifiedContractor, user, activeTenantId, showSnackbar]
   );
 
   const attachShareToken = useCallback(
@@ -821,10 +861,10 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       );
       setDraft((prev) => (prev.id === id ? { ...prev, shareToken } : prev));
       if (isVerifiedContractor && user) {
-        void updateEstimateShareTokenInCloud(user.uid, id, shareToken);
+        void updateEstimateShareTokenInCloud(activeTenantId, id, shareToken);
       }
     },
-    [isVerifiedContractor, user]
+    [isVerifiedContractor, user, activeTenantId]
   );
 
   const convertEstimateToProposal = useCallback(
@@ -874,7 +914,7 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setSavedProposals((prev) => [record, ...prev]);
         setDraft(converted);
         if (isVerifiedContractor && user) {
-          void upsertEstimateToCloud(user.uid, converted, record, targetTakeoff);
+          void upsertEstimateToCloud(activeTenantId, user.uid, converted, record, targetTakeoff);
         }
         if (navigateToFieldEstimator) {
           setRoute('estimator');
@@ -884,7 +924,16 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         showSnackbar('Could not convert estimate to proposal.');
       }
     },
-    [savedProposals, settings, priceBook, isVerifiedContractor, user, setRoute, showSnackbar]
+    [
+      savedProposals,
+      settings,
+      priceBook,
+      isVerifiedContractor,
+      user,
+      activeTenantId,
+      setRoute,
+      showSnackbar,
+    ]
   );
 
   // Print & PDF Preview
@@ -987,24 +1036,28 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           : [record, ...prev]
       );
       if (isVerifiedContractor && user) {
-        void upsertCustomerToCloud(user.uid, record);
+        void upsertCustomerToCloud(activeTenantId, user.uid, record);
       }
       showSnackbar(existing ? `Updated customer ${record.name}` : `Added customer ${record.name}`);
       return record;
     },
-    [customers, isVerifiedContractor, user, showSnackbar]
+    [customers, isVerifiedContractor, user, activeTenantId, showSnackbar]
   );
 
   const deleteCustomer = useCallback(
     (id: number) => {
+      if (isVerifiedContractor && !isContractorAdmin) {
+        showSnackbar('Only a Contractor Administrator can delete customers.');
+        return;
+      }
       setCustomers((prev) => prev.filter((c) => c.id !== id));
       setDraft((prev) => (prev.customerId === id ? { ...prev, customerId: null } : prev));
-      if (isVerifiedContractor && user) {
-        void deleteCustomerFromCloud(user.uid, id);
+      if (isContractorAdmin && user) {
+        void deleteCustomerFromCloud(activeTenantId, id);
       }
       showSnackbar('Deleted customer');
     },
-    [isVerifiedContractor, user, showSnackbar]
+    [isVerifiedContractor, isContractorAdmin, user, activeTenantId, showSnackbar]
   );
 
   const startEstimateFromLead = useCallback(
@@ -1196,40 +1249,61 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const addPriceBookItem = useCallback(
     (item: Omit<PriceBookItem, 'id'>) => {
+      if (isVerifiedContractor && !canEditPriceBook) {
+        showSnackbar('Price Book editing requires Contractor Administrator permission.');
+        return;
+      }
       const nextId = priceBook.reduce((m, it) => Math.max(m, it.id), 0) + 1;
       const newItem: PriceBookItem = { ...item, id: nextId };
       setPriceBook((prev) => [...prev, newItem]);
       if (!categories.some((c) => c.name === item.category)) {
         addCategory(item.category, '');
       }
-      if (isVerifiedContractor && user) {
-        void upsertPriceBookOverrideToCloud(user.uid, newItem, false);
+      if (canEditPriceBook && user) {
+        void upsertPriceBookOverrideToCloud(activeTenantId, user.uid, newItem, false);
       }
       showSnackbar(`Added "${item.item}" to ${item.category}`);
     },
-    [priceBook, categories, addCategory, isVerifiedContractor, user, showSnackbar]
+    [
+      priceBook,
+      categories,
+      addCategory,
+      isVerifiedContractor,
+      canEditPriceBook,
+      user,
+      activeTenantId,
+      showSnackbar,
+    ]
   );
 
   const updatePriceBookItem = useCallback(
     (updated: PriceBookItem) => {
+      if (isVerifiedContractor && !canEditPriceBook) {
+        showSnackbar('Price Book editing requires Contractor Administrator permission.');
+        return;
+      }
       setPriceBook((prev) => prev.map((it) => (it.id === updated.id ? updated : it)));
-      if (isVerifiedContractor && user) {
-        void upsertPriceBookOverrideToCloud(user.uid, updated, false);
+      if (canEditPriceBook && user) {
+        void upsertPriceBookOverrideToCloud(activeTenantId, user.uid, updated, false);
       }
     },
-    [isVerifiedContractor, user]
+    [isVerifiedContractor, canEditPriceBook, user, activeTenantId, showSnackbar]
   );
 
   const deletePriceBookItem = useCallback(
     (id: number) => {
+      if (isVerifiedContractor && !canEditPriceBook) {
+        showSnackbar('Price Book editing requires Contractor Administrator permission.');
+        return;
+      }
       const target = priceBook.find((it) => it.id === id);
       setPriceBook((prev) => prev.filter((it) => it.id !== id));
-      if (isVerifiedContractor && user && target) {
-        void upsertPriceBookOverrideToCloud(user.uid, target, true);
+      if (canEditPriceBook && user && target) {
+        void upsertPriceBookOverrideToCloud(activeTenantId, user.uid, target, true);
       }
       showSnackbar('Removed Price Book item');
     },
-    [priceBook, isVerifiedContractor, user, showSnackbar]
+    [priceBook, isVerifiedContractor, canEditPriceBook, user, activeTenantId, showSnackbar]
   );
 
   const exportPriceBookJson = useCallback(
@@ -1323,26 +1397,40 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // Settings & Customizations
   const saveSettings = useCallback(
     (next: AppSettings) => {
+      if (isVerifiedContractor && !isContractorAdmin) {
+        showSnackbar('Workspace settings require Contractor Administrator permission.');
+        return;
+      }
       setSettings(next);
-      if (isVerifiedContractor && user) {
-        void upsertWorkspaceSettingsToCloud(user.uid, next, categories, timeframes);
+      if (isContractorAdmin && user) {
+        void upsertWorkspaceSettingsToCloud(activeTenantId, user.uid, next, categories, timeframes);
       }
       showSnackbar(
-        isVerifiedContractor
+        isContractorAdmin
           ? 'Settings & customizations synced to Cloud'
           : 'Settings & customizations saved'
       );
     },
-    [isVerifiedContractor, user, categories, timeframes, showSnackbar]
+    [isVerifiedContractor, isContractorAdmin, user, activeTenantId, categories, timeframes, showSnackbar]
   );
 
   const resetSettingsToDefaults = useCallback(() => {
-    setSettings(DEFAULT_APP_SETTINGS);
-    if (isVerifiedContractor && user) {
-      void upsertWorkspaceSettingsToCloud(user.uid, DEFAULT_APP_SETTINGS, categories, timeframes);
+    if (isVerifiedContractor && !isContractorAdmin) {
+      showSnackbar('Workspace settings require Contractor Administrator permission.');
+      return;
     }
-    showSnackbar('Restored default House DR settings');
-  }, [isVerifiedContractor, user, categories, timeframes, showSnackbar]);
+    setSettings(DEFAULT_APP_SETTINGS);
+    if (isContractorAdmin && user) {
+      void upsertWorkspaceSettingsToCloud(
+        activeTenantId,
+        user.uid,
+        DEFAULT_APP_SETTINGS,
+        categories,
+        timeframes
+      );
+    }
+    showSnackbar('Restored default workspace settings');
+  }, [isVerifiedContractor, isContractorAdmin, user, activeTenantId, categories, timeframes, showSnackbar]);
 
   const syncLocalDataToCloud = useCallback(async () => {
     if (!isVerifiedContractor || !user) {
@@ -1350,9 +1438,11 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return;
     }
     setCloudSyncState('syncing');
-    await upsertWorkspaceSettingsToCloud(user.uid, settings, categories, timeframes);
+    if (isContractorAdmin) {
+      await upsertWorkspaceSettingsToCloud(activeTenantId, user.uid, settings, categories, timeframes);
+    }
     for (const c of customers) {
-      await upsertCustomerToCloud(user.uid, c);
+      await upsertCustomerToCloud(activeTenantId, user.uid, c);
     }
     for (const p of savedProposals) {
       try {
@@ -1365,7 +1455,7 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           Math.max(0, parseFloat(decoded.taxText) || 0),
           settings
         );
-        await upsertEstimateToCloud(user.uid, decoded, p, t);
+        await upsertEstimateToCloud(activeTenantId, user.uid, decoded, p, t);
       } catch {
         // skip malformed legacy payload
       }
@@ -1374,7 +1464,9 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     showSnackbar('Synced local estimates, customers, and settings to Firebase Cloud');
   }, [
     isVerifiedContractor,
+    isContractorAdmin,
     user,
+    activeTenantId,
     settings,
     categories,
     timeframes,

@@ -7,7 +7,7 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
-import { clampNum, clampStr } from '../types/cloudModels';
+import { clampNum, clampStr, FOUNDING_TENANT_ID } from '../types/cloudModels';
 import {
   AppSettings,
   CategoryMeta,
@@ -41,16 +41,16 @@ function stripUndefined<T>(input: T): T {
   return input;
 }
 
-export function estimateDocId(uid: string, numericId: number): string {
-  return `${uid}_est_${numericId}`.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+export function estimateDocId(numericId: number): string {
+  return `est_${numericId}`.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
 }
 
-export function customerDocId(uid: string, numericId: number): string {
-  return `${uid}_cust_${numericId}`.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+export function customerDocId(numericId: number): string {
+  return `cust_${numericId}`.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
 }
 
-export function priceBookOverrideDocId(uid: string, numericId: number): string {
-  return `${uid}_pb_${numericId}`.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+export function priceBookOverrideDocId(numericId: number): string {
+  return `pb_${numericId}`.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
 }
 
 export function firestoreDocToSavedProposal(data: Record<string, unknown>): SavedProposal {
@@ -111,14 +111,16 @@ export function firestoreDocToSavedProposal(data: Record<string, unknown>): Save
 }
 
 export async function upsertEstimateToCloud(
+  tenantId: string,
   uid: string,
   draft: EstimateDraft,
   record: SavedProposal,
   takeoff: TakeoffResult
 ): Promise<void> {
-  const docId = estimateDocId(uid, record.id);
-  const path = `estimates/${docId}`;
-  const ref = doc(db, 'estimates', docId);
+  const safeTenant = tenantId || FOUNDING_TENANT_ID;
+  const docId = estimateDocId(record.id);
+  const path = `tenants/${safeTenant}/estimates/${docId}`;
+  const ref = doc(db, 'tenants', safeTenant, 'estimates', docId);
   const mutableFields = {
     docType: draft.docType === DocumentType.PROPOSAL ? 'proposal' : 'estimate',
     status: record.status,
@@ -166,14 +168,15 @@ export async function upsertEstimateToCloud(
 }
 
 export async function updateEstimateStatusInCloud(
-  uid: string,
+  tenantId: string,
   numericId: number,
   status: ProposalStatus
 ): Promise<void> {
-  const docId = estimateDocId(uid, numericId);
-  const path = `estimates/${docId}`;
+  const safeTenant = tenantId || FOUNDING_TENANT_ID;
+  const docId = estimateDocId(numericId);
+  const path = `tenants/${safeTenant}/estimates/${docId}`;
   try {
-    const ref = doc(db, 'estimates', docId);
+    const ref = doc(db, 'tenants', safeTenant, 'estimates', docId);
     const snap = await getDoc(ref);
     if (snap.exists()) {
       await updateDoc(ref, {
@@ -187,14 +190,15 @@ export async function updateEstimateStatusInCloud(
 }
 
 export async function updateEstimateShareTokenInCloud(
-  uid: string,
+  tenantId: string,
   numericId: number,
   shareToken: string
 ): Promise<void> {
-  const docId = estimateDocId(uid, numericId);
-  const path = `estimates/${docId}`;
+  const safeTenant = tenantId || FOUNDING_TENANT_ID;
+  const docId = estimateDocId(numericId);
+  const path = `tenants/${safeTenant}/estimates/${docId}`;
   try {
-    const ref = doc(db, 'estimates', docId);
+    const ref = doc(db, 'tenants', safeTenant, 'estimates', docId);
     const snap = await getDoc(ref);
     if (snap.exists()) {
       await updateDoc(ref, {
@@ -207,24 +211,27 @@ export async function updateEstimateShareTokenInCloud(
   }
 }
 
-export async function deleteEstimateFromCloud(uid: string, numericId: number): Promise<void> {
-  const docId = estimateDocId(uid, numericId);
-  const path = `estimates/${docId}`;
+export async function deleteEstimateFromCloud(tenantId: string, numericId: number): Promise<void> {
+  const safeTenant = tenantId || FOUNDING_TENANT_ID;
+  const docId = estimateDocId(numericId);
+  const path = `tenants/${safeTenant}/estimates/${docId}`;
   try {
-    await deleteDoc(doc(db, 'estimates', docId));
+    await deleteDoc(doc(db, 'tenants', safeTenant, 'estimates', docId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 
 export async function upsertCustomerToCloud(
+  tenantId: string,
   uid: string,
   customer: Customer,
   source = 'contractor'
 ): Promise<void> {
-  const docId = customerDocId(uid, customer.id);
-  const path = `customers/${docId}`;
-  const ref = doc(db, 'customers', docId);
+  const safeTenant = tenantId || FOUNDING_TENANT_ID;
+  const docId = customerDocId(customer.id);
+  const path = `tenants/${safeTenant}/customers/${docId}`;
+  const ref = doc(db, 'tenants', safeTenant, 'customers', docId);
   const mutableFields = {
     name: clampStr(customer.name, 160) || 'Unnamed Client',
     company: clampStr(customer.company, 160),
@@ -253,24 +260,27 @@ export async function upsertCustomerToCloud(
   }
 }
 
-export async function deleteCustomerFromCloud(uid: string, numericId: number): Promise<void> {
-  const docId = customerDocId(uid, numericId);
-  const path = `customers/${docId}`;
+export async function deleteCustomerFromCloud(tenantId: string, numericId: number): Promise<void> {
+  const safeTenant = tenantId || FOUNDING_TENANT_ID;
+  const docId = customerDocId(numericId);
+  const path = `tenants/${safeTenant}/customers/${docId}`;
   try {
-    await deleteDoc(doc(db, 'customers', docId));
+    await deleteDoc(doc(db, 'tenants', safeTenant, 'customers', docId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 
 export async function upsertPriceBookOverrideToCloud(
+  tenantId: string,
   uid: string,
   item: PriceBookItem,
   deleted = false
 ): Promise<void> {
-  const docId = priceBookOverrideDocId(uid, item.id);
-  const path = `priceBookOverrides/${docId}`;
-  const ref = doc(db, 'priceBookOverrides', docId);
+  const safeTenant = tenantId || FOUNDING_TENANT_ID;
+  const docId = priceBookOverrideDocId(item.id);
+  const path = `tenants/${safeTenant}/priceBookOverrides/${docId}`;
+  const ref = doc(db, 'tenants', safeTenant, 'priceBookOverrides', docId);
   const mutableFields = {
     deleted,
     category: clampStr(item.category, 120),
@@ -305,13 +315,15 @@ export async function upsertPriceBookOverrideToCloud(
 }
 
 export async function upsertWorkspaceSettingsToCloud(
+  tenantId: string,
   uid: string,
   settings: AppSettings,
   categories: CategoryMeta[],
   timeframes: TimeframeBenchmark[]
 ): Promise<void> {
-  const path = `workspaceSettings/${uid}`;
-  const ref = doc(db, 'workspaceSettings', uid);
+  const safeTenant = tenantId || FOUNDING_TENANT_ID;
+  const path = `tenants/${safeTenant}/workspaceSettings/main`;
+  const ref = doc(db, 'tenants', safeTenant, 'workspaceSettings', 'main');
   const mutableFields = {
     settings: stripUndefined(settings),
     categories: stripUndefined(categories.slice(0, 100)),

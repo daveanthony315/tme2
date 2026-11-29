@@ -9,11 +9,13 @@ import {
   Globe,
   Inbox,
   LayoutDashboard,
+  Lock,
   LogIn,
   LogOut,
   Menu,
   Ruler,
   Settings,
+  Shield,
   Smartphone,
   Users,
   Wrench,
@@ -105,6 +107,12 @@ export const WebAdminShell: React.FC = () => {
     authBusy,
     quoteRequests,
     publicProfile,
+    isPlatformOwner,
+    isFieldUser,
+    activeTenant,
+    activeTenantId,
+    tenants,
+    switchActiveTenant,
   } = useCloudPlatform();
   const { cloudSyncState, settings } = useEstimator();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -116,6 +124,58 @@ export const WebAdminShell: React.FC = () => {
   const adminBackdropSrc = publicProfile.heroPhotoUrl || DEFAULT_BRAND_BACKGROUND;
 
   const unreadLeads = quoteRequests.filter((q) => q.status === 'new').length;
+
+  // Enforce 3-tier RBAC: Contractor Field Users cannot enter the Web Admin Portal
+  if (isFieldUser) {
+    return (
+      <div className="relative min-h-screen bg-[#0B1630] text-white flex items-center justify-center p-5">
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+          <img
+            src={adminBackdropSrc}
+            alt=""
+            className="w-full h-full object-cover object-center"
+          />
+          <div className="absolute inset-0 bg-[#0B1630]/60" />
+        </div>
+        <div className="relative z-10 w-full max-w-md rounded-3xl bg-[#10243E]/78 backdrop-blur-md border border-sky-200/30 p-7 space-y-4 shadow-2xl">
+          <div className="flex items-center gap-3">
+            <div className="h-11 w-11 rounded-2xl bg-sky-500/20 border border-sky-300/40 flex items-center justify-center text-sky-300">
+              <Lock className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-[11px] font-bold uppercase tracking-widest text-sky-300">
+                Contractor Field User Access
+              </div>
+              <h1 className="text-lg font-extrabold text-white">Field App Workspace Only</h1>
+            </div>
+          </div>
+          <p className="text-xs text-sky-100/80 leading-relaxed">
+            Your account on <span className="font-bold text-white">{activeTenant.companyName}</span>{' '}
+            is scoped to field estimates, room measurements, material calculators, and daily time
+            logging. Admin pricing, financials, and storefront controls require Contractor Admin
+            access.
+          </p>
+          <div className="flex flex-wrap gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => setMode('field_app')}
+              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+            >
+              <Smartphone className="h-4 w-4" />
+              Open Field App
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('public_site')}
+              className="px-4 py-2.5 rounded-xl border border-sky-200/25 hover:bg-white/10 text-sky-100 text-xs font-bold cursor-pointer"
+            >
+              Website
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const renderSection = () => {
     switch (adminSection) {
@@ -216,8 +276,35 @@ export const WebAdminShell: React.FC = () => {
         ))}
       </nav>
 
-      {/* Bottom Surface Switcher + Auth */}
+      {/* Bottom Surface Switcher + Platform Owner Controls + Auth */}
       <div className="p-3 border-t border-slate-800 space-y-2 shrink-0">
+        {isPlatformOwner && (
+          <div className="space-y-1.5 pb-2 border-b border-slate-800">
+            <button
+              type="button"
+              onClick={() => setMode('platform_owner')}
+              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-orange-500/20 border border-orange-400/45 hover:bg-orange-500/30 text-orange-200 text-xs font-extrabold cursor-pointer"
+            >
+              <Shield className="h-4 w-4 text-orange-400 shrink-0" />
+              Platform Owner Console
+            </button>
+            {tenants.length > 1 && (
+              <select
+                value={activeTenantId}
+                onChange={(e) => switchActiveTenant(e.target.value)}
+                aria-label="Switch Contractor Workspace"
+                className="w-full rounded-lg border border-sky-200/25 bg-[#0B1C32]/75 px-2.5 py-1.5 text-[11px] font-bold text-white cursor-pointer"
+              >
+                {tenants.map((t) => (
+                  <option key={t.id} value={t.id} className="bg-[#0B1630]">
+                    Tenant: {t.companyName}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
+
         <button
           type="button"
           onClick={() => setMode('field_app')}
@@ -239,7 +326,10 @@ export const WebAdminShell: React.FC = () => {
           <div className="pt-2 border-t border-slate-800 flex items-center justify-between gap-2 px-1">
             <div className="min-w-0">
               <div className="text-[11px] font-bold text-white truncate">
-                {user.displayName || 'Contractor'}
+                {user.displayName || 'Contractor'}{' '}
+                <span className="text-orange-300 font-semibold">
+                  · {isPlatformOwner ? 'Owner' : 'Admin'}
+                </span>
               </div>
               <div className="text-[10px] text-slate-400 truncate">{user.email}</div>
             </div>

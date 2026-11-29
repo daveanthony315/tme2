@@ -1886,5 +1886,6 @@ export type AppRoute =
   | 'price_book'
   | 'materials'
   | 'customers'
+  | 'field_time_log'
   | 'settings'
   | 'privacy_policy';

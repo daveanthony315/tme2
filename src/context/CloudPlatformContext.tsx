@@ -5,49 +5,59 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
-import {
-  auth,
-  BOOTSTRAP_ADMIN_EMAIL,
-  db,
-  handleFirestoreError,
-  OperationType,
-  signInWithGoogle,
-  signOutUser,
-} from '../firebase';
+import { auth, db, handleFirestoreError, OperationType, signInWithGoogle, signOutUser } from '../firebase';
 import {
   clampNum,
   clampStr,
   ClientProposalStatus,
+  DEFAULT_FOUNDING_TENANT,
+  DEFAULT_MASTER_TEMPLATES,
   DEFAULT_PUBLIC_PROFILE,
+  DomainBindingRecord,
+  emailToInviteKey,
   EmployeeRecord,
   ExpenseCategory,
   ExpenseRecord,
+  FOUNDING_TENANT_DOMAIN,
+  FOUNDING_TENANT_ID,
+  hostnameToDocId,
+  LegacyMigrationReport,
+  LicensePlanTier,
+  LicenseStatus,
   makeSafeDocId,
+  MasterBrandingTemplate,
+  normalizeHostname,
+  PLATFORM_OWNER_EMAIL,
+  PlatformOwnerSection,
+  PlatformRole,
   PublicProfileData,
   QuoteRequestLead,
   QuoteRequestStatus,
   SharedProposalRoomSummary,
   SharedProposalSnapshot,
+  slugifyTenantId,
+  TenantInviteRecord,
+  TenantMemberRecord,
+  TenantMemberRole,
+  TenantRecord,
   TimeEntryRecord,
+  UserMembershipSummary,
   WebAdminSection,
   WorkspaceMode,
 } from '../types/cloudModels';
 
-const LOCAL_CLOUD_KEYS = {
-  employees: 'thdr_cloud_employees_v1',
-  timeEntries: 'thdr_cloud_time_v1',
-  expenses: 'thdr_cloud_expenses_v1',
-  leads: 'thdr_cloud_leads_v1',
-  sharedProposals: 'thdr_cloud_shared_v1',
-  publicProfile: 'thdr_cloud_public_profile_v1',
-};
+function localKey(tenantId: string, slice: string): string {
+  return `tme_v2_${tenantId}_${slice}`;
+}
 
 function readLocal<T>(key: string, fallback: T): T {
   try {
@@ -67,42 +77,188 @@ function writeLocal(key: string, value: unknown) {
   }
 }
 
-function parseInitialRouteFromUrl(): { mode: WorkspaceMode; shareId: string | null } {
+function parseInitialRouteFromUrl(): {
+  mode: WorkspaceMode;
+  shareId: string | null;
+  tenantSlug: string | null;
+} {
   try {
     const params = new URLSearchParams(window.location.search);
+    const tenantParam = params.get('tenant');
+    const tenantSlug =
+      tenantParam && /^[a-z0-9-]{2,64}$/i.test(tenantParam)
+        ? tenantParam.toLowerCase()
+        : null;
+
+    if (params.get('privacy') === '1') {
+      return { mode: 'privacy_policy', shareId: null, tenantSlug };
+    }
+
     const propParam = params.get('proposal');
     if (propParam && /^[a-zA-Z0-9_-]{3,128}$/.test(propParam)) {
-      return { mode: 'client_proposal', shareId: propParam };
+      return { mode: 'client_proposal', shareId: propParam, tenantSlug };
     }
     const modeParam = params.get('mode');
-    if (modeParam === 'admin') return { mode: 'web_admin', shareId: null };
-    if (modeParam === 'field') return { mode: 'field_app', shareId: null };
+    if (modeParam === 'owner') return { mode: 'platform_owner', shareId: null, tenantSlug };
+    if (modeParam === 'admin') return { mode: 'web_admin', shareId: null, tenantSlug };
+    if (modeParam === 'field') return { mode: 'field_app', shareId: null, tenantSlug };
   } catch {
     // ignore
   }
-  return { mode: 'public_site', shareId: null };
+  return { mode: 'public_site', shareId: null, tenantSlug: null };
+}
+
+function isPreviewOrLocalHost(host: string): boolean {
+  const h = host.toLowerCase();
+  return (
+    !h ||
+    h === 'localhost' ||
+    h === '127.0.0.1' ||
+    h.endsWith('.run.app') ||
+    h.endsWith('.web.app') ||
+    h.endsWith('.firebaseapp.com') ||
+    h.endsWith('.googleusercontent.com')
+  );
+}
+
+function mapPublicProfile(data: Record<string, unknown>): PublicProfileData {
+  return {
+    companyName: String(data.companyName || DEFAULT_PUBLIC_PROFILE.companyName),
+    tagline: String(data.tagline || DEFAULT_PUBLIC_PROFILE.tagline),
+    serviceArea: String(data.serviceArea || DEFAULT_PUBLIC_PROFILE.serviceArea),
+    phoneDisplay: String(data.phoneDisplay || DEFAULT_PUBLIC_PROFILE.phoneDisplay),
+    emailDisplay: String(data.emailDisplay || DEFAULT_PUBLIC_PROFILE.emailDisplay),
+    heroHeadline: String(data.heroHeadline || DEFAULT_PUBLIC_PROFILE.heroHeadline),
+    heroSubheadline: String(data.heroSubheadline || DEFAULT_PUBLIC_PROFILE.heroSubheadline),
+    squareEmblemUrl: typeof data.squareEmblemUrl === 'string' ? data.squareEmblemUrl : '',
+    wideLogoUrl: typeof data.wideLogoUrl === 'string' ? data.wideLogoUrl : '',
+    documentLogoUrl: typeof data.documentLogoUrl === 'string' ? data.documentLogoUrl : '',
+    heroPhotoUrl: typeof data.heroPhotoUrl === 'string' ? data.heroPhotoUrl : '',
+    heroFocusPosition:
+      data.heroFocusPosition === 'top' || data.heroFocusPosition === 'bottom'
+        ? data.heroFocusPosition
+        : 'center',
+    heroOverlayStrength:
+      typeof data.heroOverlayStrength === 'number'
+        ? clampNum(data.heroOverlayStrength, 40, 85)
+        : DEFAULT_PUBLIC_PROFILE.heroOverlayStrength,
+    heroBackdropMode: data.heroBackdropMode === 'solid' ? 'solid' : 'photo',
+    headerLogoMode:
+      data.headerLogoMode === 'wide_logo' || data.headerLogoMode === 'text_only'
+        ? data.headerLogoMode
+        : 'emblem_and_text',
+    footerLogoMode:
+      data.footerLogoMode === 'emblem_and_text' || data.footerLogoMode === 'text_only'
+        ? data.footerLogoMode
+        : 'wide_logo',
+    renovationLowPerSqFt:
+      typeof data.renovationLowPerSqFt === 'number'
+        ? clampNum(data.renovationLowPerSqFt, 0, 5000)
+        : DEFAULT_PUBLIC_PROFILE.renovationLowPerSqFt,
+    renovationHighPerSqFt:
+      typeof data.renovationHighPerSqFt === 'number'
+        ? clampNum(data.renovationHighPerSqFt, 0, 5000)
+        : DEFAULT_PUBLIC_PROFILE.renovationHighPerSqFt,
+  };
 }
 
 export interface CloudPlatformContextValue {
-  // Auth
+  // Auth & 3-Tier RBAC
   user: User | null;
   authReady: boolean;
   isVerifiedContractor: boolean;
-  isAdmin: boolean;
+  platformRole: PlatformRole;
+  isPlatformOwner: boolean;
+  isContractorAdmin: boolean;
+  isFieldUser: boolean;
+  isAdmin: boolean; // true for platform_owner or contractor_admin
+  canEditPriceBook: boolean;
+  canViewFinancials: boolean;
+  canManageBranding: boolean;
+  canManageTeam: boolean;
   authBusy: boolean;
   authError: string | null;
   signIn: () => Promise<void>;
   signOut: () => Promise<void>;
+
+  // Multi-Contractor Tenant Resolution & Management
+  activeTenantId: string;
+  activeTenant: TenantRecord;
+  resolvedViaDomain: string | null;
+  tenantResolving: boolean;
+  tenants: TenantRecord[];
+  domainBindings: DomainBindingRecord[];
+  masterTemplates: MasterBrandingTemplate[];
+  userMembership: UserMembershipSummary | null;
+  tenantMembers: TenantMemberRecord[];
+  tenantInvites: TenantInviteRecord[];
+  switchActiveTenant: (tenantId: string) => void;
+
+  // Platform Owner Actions
+  createTenant: (input: {
+    companyName: string;
+    slug?: string;
+    primaryDomain?: string;
+    planTier: LicensePlanTier;
+    licenseStatus: LicenseStatus;
+    seatLimit: number;
+    templateId: string;
+    ownerEmail?: string;
+    serviceArea?: string;
+    phoneDisplay?: string;
+    notes?: string;
+  }) => Promise<TenantRecord>;
+  updateTenant: (
+    tenantId: string,
+    patch: Partial<
+      Pick<
+        TenantRecord,
+        | 'companyName'
+        | 'primaryDomain'
+        | 'planTier'
+        | 'licenseStatus'
+        | 'seatLimit'
+        | 'customDomainEnabled'
+        | 'whiteLabelEnabled'
+        | 'templateId'
+        | 'renewalDate'
+        | 'ownerEmail'
+        | 'notes'
+      >
+    >
+  ) => Promise<void>;
+  bindDomainToTenant: (hostname: string, tenantId: string) => Promise<void>;
+  unbindDomain: (hostname: string) => Promise<void>;
+  saveMasterTemplate: (template: MasterBrandingTemplate) => Promise<void>;
+  deleteMasterTemplate: (templateId: string) => Promise<void>;
+  applyMasterTemplateToTenant: (templateId: string, tenantId: string) => Promise<void>;
+  migrateLegacyDataToFoundingTenant: () => Promise<LegacyMigrationReport>;
+
+  // Tenant Team & Invite Management (Platform Owner + Contractor Admin)
+  inviteTenantMember: (
+    tenantId: string,
+    input: { email: string; displayName: string; role: TenantMemberRole }
+  ) => Promise<void>;
+  toggleTenantMemberActive: (tenantId: string, memberUid: string) => Promise<void>;
+  updateTenantMemberRole: (
+    tenantId: string,
+    memberUid: string,
+    role: TenantMemberRole
+  ) => Promise<void>;
+  revokeTenantMember: (tenantId: string, memberUid: string) => Promise<void>;
+  cancelTenantInvite: (tenantId: string, inviteKey: string) => Promise<void>;
 
   // Navigation Mode
   mode: WorkspaceMode;
   setMode: (next: WorkspaceMode) => void;
   adminSection: WebAdminSection;
   setAdminSection: (section: WebAdminSection) => void;
+  ownerSection: PlatformOwnerSection;
+  setOwnerSection: (section: PlatformOwnerSection) => void;
   activeShareId: string | null;
   openClientProposal: (shareId: string) => void;
 
-  // Cloud-Backed Collections
+  // Tenant-Scoped Cloud Collections
   employees: EmployeeRecord[];
   timeEntries: TimeEntryRecord[];
   expenses: ExpenseRecord[];
@@ -213,7 +369,14 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
   const initial = useMemo(() => parseInitialRouteFromUrl(), []);
   const [mode, setModeState] = useState<WorkspaceMode>(initial.mode);
   const [adminSection, setAdminSection] = useState<WebAdminSection>('dashboard');
+  const [ownerSection, setOwnerSection] = useState<PlatformOwnerSection>('contractors');
   const [activeShareId, setActiveShareId] = useState<string | null>(initial.shareId);
+
+  const [activeTenantId, setActiveTenantId] = useState<string>(
+    initial.tenantSlug || FOUNDING_TENANT_ID
+  );
+  const [resolvedViaDomain, setResolvedViaDomain] = useState<string | null>(null);
+  const [tenantResolving, setTenantResolving] = useState<boolean>(!initial.tenantSlug);
 
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -221,108 +384,489 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
   const [authError, setAuthError] = useState<string | null>(null);
   const [loadingCloudData, setLoadingCloudData] = useState(false);
 
+  // Platform-wide state (Platform Owner)
+  const [tenants, setTenants] = useState<TenantRecord[]>([DEFAULT_FOUNDING_TENANT]);
+  const [domainBindings, setDomainBindings] = useState<DomainBindingRecord[]>([
+    {
+      hostname: FOUNDING_TENANT_DOMAIN,
+      tenantId: FOUNDING_TENANT_ID,
+      companyName: DEFAULT_FOUNDING_TENANT.companyName,
+      active: true,
+    },
+    {
+      hostname: `www.${FOUNDING_TENANT_DOMAIN}`,
+      tenantId: FOUNDING_TENANT_ID,
+      companyName: DEFAULT_FOUNDING_TENANT.companyName,
+      active: true,
+    },
+  ]);
+  const [masterTemplates, setMasterTemplates] = useState<MasterBrandingTemplate[]>(
+    DEFAULT_MASTER_TEMPLATES
+  );
+
+  // User membership & active tenant member role (Master Gate)
+  const [userMembership, setUserMembership] = useState<UserMembershipSummary | null>(null);
+  const [activeMemberRole, setActiveMemberRole] = useState<TenantMemberRole | null>(null);
+  const [tenantMembers, setTenantMembers] = useState<TenantMemberRecord[]>([]);
+  const [tenantInvites, setTenantInvites] = useState<TenantInviteRecord[]>([]);
+
+  // Tenant-scoped collections
   const [employees, setEmployees] = useState<EmployeeRecord[]>(() =>
-    readLocal<EmployeeRecord[]>(LOCAL_CLOUD_KEYS.employees, [])
+    readLocal<EmployeeRecord[]>(localKey(FOUNDING_TENANT_ID, 'employees'), [])
   );
   const [timeEntries, setTimeEntries] = useState<TimeEntryRecord[]>(() =>
-    readLocal<TimeEntryRecord[]>(LOCAL_CLOUD_KEYS.timeEntries, [])
+    readLocal<TimeEntryRecord[]>(localKey(FOUNDING_TENANT_ID, 'timeEntries'), [])
   );
   const [expenses, setExpenses] = useState<ExpenseRecord[]>(() =>
-    readLocal<ExpenseRecord[]>(LOCAL_CLOUD_KEYS.expenses, [])
+    readLocal<ExpenseRecord[]>(localKey(FOUNDING_TENANT_ID, 'expenses'), [])
   );
   const [quoteRequests, setQuoteRequests] = useState<QuoteRequestLead[]>(() =>
-    readLocal<QuoteRequestLead[]>(LOCAL_CLOUD_KEYS.leads, [])
+    readLocal<QuoteRequestLead[]>(localKey(FOUNDING_TENANT_ID, 'leads'), [])
   );
   const [sharedProposals, setSharedProposals] = useState<SharedProposalSnapshot[]>(() =>
-    readLocal<SharedProposalSnapshot[]>(LOCAL_CLOUD_KEYS.sharedProposals, [])
+    readLocal<SharedProposalSnapshot[]>(localKey(FOUNDING_TENANT_ID, 'sharedProposals'), [])
   );
   const [publicProfile, setPublicProfile] = useState<PublicProfileData>(() =>
-    readLocal<PublicProfileData>(LOCAL_CLOUD_KEYS.publicProfile, DEFAULT_PUBLIC_PROFILE)
+    readLocal<PublicProfileData>(
+      localKey(FOUNDING_TENANT_ID, 'publicProfile'),
+      DEFAULT_PUBLIC_PROFILE
+    )
   );
 
-  const isVerifiedContractor = Boolean(user && user.emailVerified);
-  const isAdmin = Boolean(
+  const isPlatformOwner = Boolean(
     user &&
       user.emailVerified &&
-      user.email?.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase()
+      user.email?.toLowerCase() === PLATFORM_OWNER_EMAIL.toLowerCase()
   );
 
-  // Persist local mirror for instant load & offline resilience
-  useEffect(() => writeLocal(LOCAL_CLOUD_KEYS.employees, employees), [employees]);
-  useEffect(() => writeLocal(LOCAL_CLOUD_KEYS.timeEntries, timeEntries), [timeEntries]);
-  useEffect(() => writeLocal(LOCAL_CLOUD_KEYS.expenses, expenses), [expenses]);
-  useEffect(() => writeLocal(LOCAL_CLOUD_KEYS.leads, quoteRequests), [quoteRequests]);
-  useEffect(() => writeLocal(LOCAL_CLOUD_KEYS.sharedProposals, sharedProposals), [sharedProposals]);
-  useEffect(() => writeLocal(LOCAL_CLOUD_KEYS.publicProfile, publicProfile), [publicProfile]);
+  const platformRole: PlatformRole = useMemo(() => {
+    if (isPlatformOwner) return 'platform_owner';
+    if (user && user.emailVerified && activeMemberRole === 'contractor_admin') {
+      return 'contractor_admin';
+    }
+    if (user && user.emailVerified && activeMemberRole === 'contractor_field') {
+      return 'contractor_field';
+    }
+    return 'public';
+  }, [isPlatformOwner, user, activeMemberRole]);
 
-  // Listen to Firebase Auth state
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (nextUser) => {
-      setUser(nextUser);
-      setAuthReady(true);
-    });
-    return () => unsub();
-  }, []);
+  const isVerifiedContractor = Boolean(
+    user && user.emailVerified && platformRole !== 'public'
+  );
+  const isContractorAdmin = platformRole === 'platform_owner' || platformRole === 'contractor_admin';
+  const isFieldUser = platformRole === 'contractor_field';
+  const isAdmin = isContractorAdmin;
+  const canEditPriceBook = isContractorAdmin;
+  const canViewFinancials = isContractorAdmin;
+  const canManageBranding = isContractorAdmin;
+  const canManageTeam = isContractorAdmin;
 
-  // Load public storefront branding on mount
+  const activeTenant: TenantRecord = useMemo(() => {
+    const found = tenants.find((t) => t.id === activeTenantId);
+    if (found) return found;
+    if (activeTenantId === FOUNDING_TENANT_ID) return DEFAULT_FOUNDING_TENANT;
+    return {
+      ...DEFAULT_FOUNDING_TENANT,
+      id: activeTenantId,
+      slug: activeTenantId,
+      companyName: publicProfile.companyName || activeTenantId,
+      primaryDomain: resolvedViaDomain || '',
+      customDomains: resolvedViaDomain ? [resolvedViaDomain] : [],
+      planTier: 'starter',
+    };
+  }, [tenants, activeTenantId, publicProfile.companyName, resolvedViaDomain]);
+
+  // Persist tenant-scoped local mirrors for offline PWA speed
+  useEffect(() => writeLocal(localKey(activeTenantId, 'employees'), employees), [activeTenantId, employees]);
+  useEffect(() => writeLocal(localKey(activeTenantId, 'timeEntries'), timeEntries), [activeTenantId, timeEntries]);
+  useEffect(() => writeLocal(localKey(activeTenantId, 'expenses'), expenses), [activeTenantId, expenses]);
+  useEffect(() => writeLocal(localKey(activeTenantId, 'leads'), quoteRequests), [activeTenantId, quoteRequests]);
+  useEffect(
+    () => writeLocal(localKey(activeTenantId, 'sharedProposals'), sharedProposals),
+    [activeTenantId, sharedProposals]
+  );
+  useEffect(
+    () => writeLocal(localKey(activeTenantId, 'publicProfile'), publicProfile),
+    [activeTenantId, publicProfile]
+  );
+
+  // 1. Resolve tenant from custom hostname on initial mount (if no ?tenant= override)
   useEffect(() => {
+    if (initial.tenantSlug) {
+      setTenantResolving(false);
+      return;
+    }
     let active = true;
     (async () => {
       try {
-        const snap = await getDoc(doc(db, 'publicProfile', 'house_dr_cny'));
-        if (active && snap.exists()) {
-          const data = snap.data();
-          setPublicProfile({
-            companyName: String(data.companyName || DEFAULT_PUBLIC_PROFILE.companyName),
-            tagline: String(data.tagline || DEFAULT_PUBLIC_PROFILE.tagline),
-            serviceArea: String(data.serviceArea || DEFAULT_PUBLIC_PROFILE.serviceArea),
-            phoneDisplay: String(data.phoneDisplay || DEFAULT_PUBLIC_PROFILE.phoneDisplay),
-            emailDisplay: String(data.emailDisplay || DEFAULT_PUBLIC_PROFILE.emailDisplay),
-            heroHeadline: String(data.heroHeadline || DEFAULT_PUBLIC_PROFILE.heroHeadline),
-            heroSubheadline: String(data.heroSubheadline || DEFAULT_PUBLIC_PROFILE.heroSubheadline),
-            squareEmblemUrl: typeof data.squareEmblemUrl === 'string' ? data.squareEmblemUrl : '',
-            wideLogoUrl: typeof data.wideLogoUrl === 'string' ? data.wideLogoUrl : '',
-            documentLogoUrl: typeof data.documentLogoUrl === 'string' ? data.documentLogoUrl : '',
-            heroPhotoUrl: typeof data.heroPhotoUrl === 'string' ? data.heroPhotoUrl : '',
-            heroFocusPosition:
-              data.heroFocusPosition === 'top' || data.heroFocusPosition === 'bottom'
-                ? data.heroFocusPosition
-                : 'center',
-            heroOverlayStrength:
-              typeof data.heroOverlayStrength === 'number'
-                ? clampNum(data.heroOverlayStrength, 40, 85)
-                : DEFAULT_PUBLIC_PROFILE.heroOverlayStrength,
-            heroBackdropMode: data.heroBackdropMode === 'solid' ? 'solid' : 'photo',
-            headerLogoMode:
-              data.headerLogoMode === 'wide_logo' || data.headerLogoMode === 'text_only'
-                ? data.headerLogoMode
-                : 'emblem_and_text',
-            footerLogoMode:
-              data.footerLogoMode === 'emblem_and_text' || data.footerLogoMode === 'text_only'
-                ? data.footerLogoMode
-                : 'wide_logo',
-            renovationLowPerSqFt:
-              typeof data.renovationLowPerSqFt === 'number'
-                ? clampNum(data.renovationLowPerSqFt, 0, 5000)
-                : DEFAULT_PUBLIC_PROFILE.renovationLowPerSqFt,
-            renovationHighPerSqFt:
-              typeof data.renovationHighPerSqFt === 'number'
-                ? clampNum(data.renovationHighPerSqFt, 0, 5000)
-                : DEFAULT_PUBLIC_PROFILE.renovationHighPerSqFt,
-          });
+        const rawHost = window.location.hostname;
+        if (isPreviewOrLocalHost(rawHost)) {
+          if (active) setTenantResolving(false);
+          return;
+        }
+        const candidates = [normalizeHostname(rawHost)];
+        if (candidates[0].startsWith('www.')) {
+          candidates.push(candidates[0].slice(4));
+        }
+        for (const host of candidates) {
+          const snap = await getDoc(doc(db, 'domainBindings', hostnameToDocId(host)));
+          if (active && snap.exists()) {
+            const d = snap.data();
+            if (d.active && typeof d.tenantId === 'string' && d.tenantId) {
+              setActiveTenantId(d.tenantId);
+              setResolvedViaDomain(host);
+              break;
+            }
+          }
         }
       } catch {
-        // Fallback to local / default public profile cleanly
+        // Gracefully fall back to founding tenant
+      } finally {
+        if (active) setTenantResolving(false);
       }
     })();
     return () => {
       active = false;
     };
+  }, [initial.tenantSlug]);
+
+  // 2. Listen to Firebase Auth state
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+      if (!nextUser) {
+        setUserMembership(null);
+        setActiveMemberRole(null);
+      }
+    });
+    return () => unsub();
   }, []);
 
-  // Attach Firestore real-time listeners ONLY when authReady && verified user
+  // 3. Load active tenant's public white-label storefront branding
   useEffect(() => {
-    if (!authReady || !user || !user.emailVerified) {
+    let active = true;
+    // Hydrate cached tenant profile immediately on switch
+    const cached = readLocal<PublicProfileData | null>(
+      localKey(activeTenantId, 'publicProfile'),
+      null
+    );
+    if (cached) {
+      setPublicProfile(cached);
+    } else if (activeTenantId === FOUNDING_TENANT_ID) {
+      setPublicProfile(DEFAULT_PUBLIC_PROFILE);
+    }
+
+    (async () => {
+      try {
+        const tenantSnap = await getDoc(
+          doc(db, 'tenants', activeTenantId, 'public', 'storefront')
+        );
+        if (active && tenantSnap.exists()) {
+          setPublicProfile(mapPublicProfile(tenantSnap.data() as Record<string, unknown>));
+          return;
+        }
+        // Backward-compatible fallback for Founding Tenant before migration runs
+        if (activeTenantId === FOUNDING_TENANT_ID) {
+          const legacySnap = await getDoc(doc(db, 'publicProfile', 'house_dr_cny'));
+          if (active && legacySnap.exists()) {
+            setPublicProfile(mapPublicProfile(legacySnap.data() as Record<string, unknown>));
+          }
+        }
+      } catch {
+        // Fallback to cached / default cleanly
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [activeTenantId]);
+
+  // Dynamic browser tab title for white-label storefront
+  useEffect(() => {
+    if (mode === 'public_site') {
+      document.title = `${publicProfile.companyName || 'The Mindless Estimator'} — Project Estimator`;
+    } else if (mode === 'platform_owner') {
+      document.title = 'Platform Owner Console — The Mindless Estimator';
+    } else {
+      document.title = 'The Mindless Estimator';
+    }
+  }, [mode, publicProfile.companyName]);
+
+  // 4. Platform Owner bootstrap (ensure Founding Tenant, domain bindings, and master templates exist) + live platform listeners
+  useEffect(() => {
+    if (!authReady || !isPlatformOwner || !user) return;
+    let active = true;
+
+    (async () => {
+      try {
+        // Seed Founding Tenant record if missing
+        const foundingRef = doc(db, 'tenants', FOUNDING_TENANT_ID);
+        const foundingSnap = await getDoc(foundingRef);
+        if (!foundingSnap.exists()) {
+          await setDoc(foundingRef, {
+            slug: FOUNDING_TENANT_ID,
+            companyName: DEFAULT_FOUNDING_TENANT.companyName,
+            primaryDomain: FOUNDING_TENANT_DOMAIN,
+            customDomains: [FOUNDING_TENANT_DOMAIN, `www.${FOUNDING_TENANT_DOMAIN}`],
+            planTier: 'founder',
+            licenseStatus: 'active',
+            seatLimit: 25,
+            customDomainEnabled: true,
+            whiteLabelEnabled: true,
+            templateId: 'blueprint_nightfall',
+            renewalDate: '',
+            ownerEmail: PLATFORM_OWNER_EMAIL,
+            notes: DEFAULT_FOUNDING_TENANT.notes,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+
+        // Seed domain bindings for thehousedrcny.com & www.thehousedrcny.com
+        for (const host of [FOUNDING_TENANT_DOMAIN, `www.${FOUNDING_TENANT_DOMAIN}`]) {
+          const dRef = doc(db, 'domainBindings', hostnameToDocId(host));
+          const dSnap = await getDoc(dRef);
+          if (!dSnap.exists()) {
+            await setDoc(dRef, {
+              hostname: host,
+              tenantId: FOUNDING_TENANT_ID,
+              companyName: DEFAULT_FOUNDING_TENANT.companyName,
+              active: true,
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+
+        // Seed master branding templates if missing
+        const cfgRef = doc(db, 'platformConfig', 'master');
+        const cfgSnap = await getDoc(cfgRef);
+        if (!cfgSnap.exists()) {
+          await setDoc(cfgRef, {
+            templates: DEFAULT_MASTER_TEMPLATES,
+            defaultTemplateId: 'blueprint_nightfall',
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (err) {
+        if (active) {
+          console.warn('Platform bootstrap check skipped:', err);
+        }
+      }
+    })();
+
+    const unsubs: (() => void)[] = [];
+
+    unsubs.push(
+      onSnapshot(
+        collection(db, 'tenants'),
+        (snap) => {
+          const rows: TenantRecord[] = snap.docs.map((d) => {
+            const v = d.data();
+            const createdTs = v.createdAt?.toDate ? v.createdAt.toDate() : null;
+            return {
+              id: d.id,
+              slug: String(v.slug ?? d.id),
+              companyName: String(v.companyName ?? d.id),
+              primaryDomain: String(v.primaryDomain ?? ''),
+              customDomains: Array.isArray(v.customDomains)
+                ? v.customDomains.map(String)
+                : [],
+              planTier: (v.planTier as LicensePlanTier) || 'starter',
+              licenseStatus: (v.licenseStatus as LicenseStatus) || 'active',
+              seatLimit: Number(v.seatLimit ?? 10),
+              customDomainEnabled: Boolean(v.customDomainEnabled ?? true),
+              whiteLabelEnabled: Boolean(v.whiteLabelEnabled ?? true),
+              templateId: String(v.templateId ?? 'blueprint_nightfall'),
+              renewalDate: String(v.renewalDate ?? ''),
+              ownerEmail: String(v.ownerEmail ?? ''),
+              notes: String(v.notes ?? ''),
+              createdAtLabel: createdTs ? createdTs.toLocaleDateString() : '',
+            };
+          });
+          if (rows.length > 0) {
+            rows.sort((a, b) =>
+              a.id === FOUNDING_TENANT_ID
+                ? -1
+                : b.id === FOUNDING_TENANT_ID
+                ? 1
+                : a.companyName.localeCompare(b.companyName)
+            );
+            setTenants(rows);
+          }
+        },
+        (error) => handleFirestoreError(error, OperationType.LIST, 'tenants')
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        collection(db, 'domainBindings'),
+        (snap) => {
+          const rows: DomainBindingRecord[] = snap.docs.map((d) => {
+            const v = d.data();
+            return {
+              hostname: String(v.hostname ?? d.id.replace(/__/g, '.')),
+              tenantId: String(v.tenantId ?? ''),
+              companyName: String(v.companyName ?? ''),
+              active: Boolean(v.active ?? true),
+            };
+          });
+          setDomainBindings(rows.sort((a, b) => a.hostname.localeCompare(b.hostname)));
+        },
+        (error) => handleFirestoreError(error, OperationType.LIST, 'domainBindings')
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        doc(db, 'platformConfig', 'master'),
+        (snap) => {
+          if (snap.exists()) {
+            const v = snap.data();
+            if (Array.isArray(v.templates) && v.templates.length > 0) {
+              setMasterTemplates(v.templates as MasterBrandingTemplate[]);
+            }
+          }
+        },
+        (error) => handleFirestoreError(error, OperationType.GET, 'platformConfig/master')
+      )
+    );
+
+    return () => {
+      active = false;
+      unsubs.forEach((u) => u());
+    };
+  }, [authReady, isPlatformOwner, user]);
+
+  // 5. Non-Owner Verified User: Resolve membership, auto-claim pending invite for active tenant, and verify Master Gate role
+  useEffect(() => {
+    if (!authReady || !user || !user.emailVerified || isPlatformOwner) {
+      if (isPlatformOwner) setActiveMemberRole('contractor_admin');
+      return;
+    }
+    let active = true;
+    const uid = user.uid;
+    const userEmail = (user.email || '').trim().toLowerCase();
+
+    (async () => {
+      try {
+        // First read existing membership summary
+        const memSummaryRef = doc(db, 'userMemberships', uid);
+        const memSummarySnap = await getDoc(memSummaryRef);
+        let summary: UserMembershipSummary | null = null;
+        if (memSummarySnap.exists()) {
+          const v = memSummarySnap.data();
+          summary = {
+            uid,
+            email: String(v.email ?? userEmail),
+            tenantIds: Array.isArray(v.tenantIds) ? v.tenantIds.map(String) : [],
+            rolesByTenant:
+              v.rolesByTenant && typeof v.rolesByTenant === 'object'
+                ? (v.rolesByTenant as Record<string, TenantMemberRole>)
+                : {},
+            defaultTenantId: String(v.defaultTenantId ?? ''),
+          };
+          if (active) setUserMembership(summary);
+        }
+
+        // Check Master Gate member doc for activeTenantId
+        const memberRef = doc(db, 'tenants', activeTenantId, 'members', uid);
+        const memberSnap = await getDoc(memberRef);
+        if (memberSnap.exists()) {
+          const mv = memberSnap.data();
+          if (mv.active && (mv.role === 'contractor_admin' || mv.role === 'contractor_field')) {
+            if (active) setActiveMemberRole(mv.role);
+            return;
+          }
+        }
+
+        // Not yet a member of activeTenantId -> check for a pending verified-email invite!
+        if (userEmail) {
+          const invKey = emailToInviteKey(userEmail);
+          const invRef = doc(db, 'tenants', activeTenantId, 'invites', invKey);
+          const invSnap = await getDoc(invRef);
+          if (invSnap.exists()) {
+            const iv = invSnap.data();
+            if (
+              iv.status === 'pending' &&
+              String(iv.email || '').toLowerCase() === userEmail &&
+              (iv.role === 'contractor_admin' || iv.role === 'contractor_field')
+            ) {
+              const role = iv.role as TenantMemberRole;
+              const batch = writeBatch(db);
+              batch.set(memberRef, {
+                uid,
+                tenantId: activeTenantId,
+                email: userEmail,
+                displayName: clampStr(user.displayName || String(iv.displayName || userEmail), 120),
+                role,
+                active: true,
+                addedBy: String(iv.invitedBy || 'invite'),
+                inviteKey: invKey,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              });
+              batch.update(invRef, {
+                status: 'claimed',
+                claimedByUid: uid,
+                updatedAt: serverTimestamp(),
+              });
+              const nextTenantIds = Array.from(
+                new Set([...(summary?.tenantIds ?? []), activeTenantId])
+              ).slice(0, 25);
+              const nextRoles = { ...(summary?.rolesByTenant ?? {}), [activeTenantId]: role };
+              batch.set(memSummaryRef, {
+                uid,
+                email: userEmail,
+                tenantIds: nextTenantIds,
+                rolesByTenant: nextRoles,
+                defaultTenantId: summary?.defaultTenantId || activeTenantId,
+                updatedAt: serverTimestamp(),
+              });
+              await batch.commit();
+              if (active) {
+                setActiveMemberRole(role);
+                setUserMembership({
+                  uid,
+                  email: userEmail,
+                  tenantIds: nextTenantIds,
+                  rolesByTenant: nextRoles,
+                  defaultTenantId: summary?.defaultTenantId || activeTenantId,
+                });
+              }
+              return;
+            }
+          }
+        }
+
+        // If user has a default tenant assigned elsewhere and no membership on current tenant, switch cleanly
+        if (
+          summary &&
+          summary.defaultTenantId &&
+          summary.defaultTenantId !== activeTenantId &&
+          !initial.tenantSlug &&
+          !resolvedViaDomain
+        ) {
+          if (active) setActiveTenantId(summary.defaultTenantId);
+          return;
+        }
+
+        if (active) setActiveMemberRole(null);
+      } catch {
+        if (active) setActiveMemberRole(null);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [authReady, user, isPlatformOwner, activeTenantId, initial.tenantSlug, resolvedViaDomain]);
+
+  // 6. Attach Tenant-Scoped Firestore real-time listeners when authenticated & authorized on activeTenantId
+  useEffect(() => {
+    if (!authReady || !user || !user.emailVerified || !isVerifiedContractor) {
       setLoadingCloudData(false);
       return;
     }
@@ -331,11 +875,10 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     const uid = user.uid;
     const unsubs: (() => void)[] = [];
 
-    // 1. Employees
-    const empQ = query(collection(db, 'employees'), where('ownerId', '==', uid));
+    // 1. Employees (Tenant Staff read-only; Admin read/write)
     unsubs.push(
       onSnapshot(
-        empQ,
+        collection(db, 'tenants', activeTenantId, 'employees'),
         (snap) => {
           const rows: EmployeeRecord[] = snap.docs.map((d) => {
             const v = d.data();
@@ -354,16 +897,21 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         },
         (error) => {
           setLoadingCloudData(false);
-          handleFirestoreError(error, OperationType.LIST, 'employees');
+          handleFirestoreError(error, OperationType.LIST, `tenants/${activeTenantId}/employees`);
         }
       )
     );
 
-    // 2. Time Entries
-    const timeQ = query(collection(db, 'timeEntries'), where('ownerId', '==', uid));
+    // 2. Time Entries (Admin sees all tenant logs; Field User queries strictly own logs)
+    const timeQuery = isContractorAdmin
+      ? collection(db, 'tenants', activeTenantId, 'timeEntries')
+      : query(
+          collection(db, 'tenants', activeTenantId, 'timeEntries'),
+          where('ownerId', '==', uid)
+        );
     unsubs.push(
       onSnapshot(
-        timeQ,
+        timeQuery,
         (snap) => {
           const rows: TimeEntryRecord[] = snap.docs.map((d) => {
             const v = d.data();
@@ -386,73 +934,51 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
           setTimeEntries(rows.sort((a, b) => b.workDate.localeCompare(a.workDate)));
         },
         (error) => {
-          handleFirestoreError(error, OperationType.LIST, 'timeEntries');
+          handleFirestoreError(error, OperationType.LIST, `tenants/${activeTenantId}/timeEntries`);
         }
       )
     );
 
-    // 3. Expenses
-    const expQ = query(collection(db, 'expenses'), where('ownerId', '==', uid));
-    unsubs.push(
-      onSnapshot(
-        expQ,
-        (snap) => {
-          const rows: ExpenseRecord[] = snap.docs.map((d) => {
-            const v = d.data();
-            return {
-              id: d.id,
-              ownerId: String(v.ownerId ?? uid),
-              estimateNumericId: v.estimateNumericId != null ? Number(v.estimateNumericId) : null,
-              projectName: String(v.projectName ?? ''),
-              category: (v.category as ExpenseCategory) ?? 'materials',
-              vendor: String(v.vendor ?? ''),
-              description: String(v.description ?? ''),
-              amount: Number(v.amount ?? 0),
-              expenseDate: String(v.expenseDate ?? ''),
-            };
-          });
-          setExpenses(rows.sort((a, b) => b.expenseDate.localeCompare(a.expenseDate)));
-        },
-        (error) => {
-          handleFirestoreError(error, OperationType.LIST, 'expenses');
-        }
-      )
-    );
-
-    // 4. Shared Proposals owned by contractor
-    const shareQ = query(collection(db, 'sharedProposals'), where('ownerId', '==', uid));
+    // 3. Shared Proposals
+    const shareQ = isPlatformOwner
+      ? collection(db, 'sharedProposals')
+      : query(collection(db, 'sharedProposals'), where('ownerId', '==', uid));
     unsubs.push(
       onSnapshot(
         shareQ,
         (snap) => {
-          const rows: SharedProposalSnapshot[] = snap.docs.map((d) => {
-            const v = d.data();
-            return {
-              shareId: d.id,
-              ownerId: String(v.ownerId ?? uid),
-              estimateNumericId: Number(v.estimateNumericId ?? 0),
-              companyName: String(v.companyName ?? ''),
-              companyTagline: v.companyTagline ? String(v.companyTagline) : '',
-              companyPhone: v.companyPhone ? String(v.companyPhone) : '',
-              companyEmail: v.companyEmail ? String(v.companyEmail) : '',
-              companyAddress: v.companyAddress ? String(v.companyAddress) : '',
-              customerName: String(v.customerName ?? ''),
-              projectName: String(v.projectName ?? ''),
-              docType: v.docType === 'proposal' ? 'proposal' : 'estimate',
-              date: String(v.date ?? ''),
-              validUntil: String(v.validUntil ?? ''),
-              depositPercent: Number(v.depositPercent ?? 0),
-              termsText: String(v.termsText ?? ''),
-              subtotal: Number(v.subtotal ?? 0),
-              discount: Number(v.discount ?? 0),
-              tax: Number(v.tax ?? 0),
-              grandTotal: Number(v.grandTotal ?? 0),
-              currencySymbol: String(v.currencySymbol ?? '$'),
-              roomSummaries: Array.isArray(v.roomSummaries) ? v.roomSummaries : [],
-              clientStatus: (v.clientStatus as ClientProposalStatus) ?? 'pending',
-              clientResponseNote: String(v.clientResponseNote ?? ''),
-            };
-          });
+          const rows: SharedProposalSnapshot[] = snap.docs
+            .map((d) => {
+              const v = d.data();
+              return {
+                shareId: d.id,
+                ownerId: String(v.ownerId ?? uid),
+                tenantId: v.tenantId ? String(v.tenantId) : FOUNDING_TENANT_ID,
+                estimateNumericId: Number(v.estimateNumericId ?? 0),
+                companyName: String(v.companyName ?? ''),
+                companyLogoUrl: v.companyLogoUrl ? String(v.companyLogoUrl) : '',
+                companyTagline: v.companyTagline ? String(v.companyTagline) : '',
+                companyPhone: v.companyPhone ? String(v.companyPhone) : '',
+                companyEmail: v.companyEmail ? String(v.companyEmail) : '',
+                companyAddress: v.companyAddress ? String(v.companyAddress) : '',
+                customerName: String(v.customerName ?? ''),
+                projectName: String(v.projectName ?? ''),
+                docType: (v.docType === 'proposal' ? 'proposal' : 'estimate') as 'estimate' | 'proposal',
+                date: String(v.date ?? ''),
+                validUntil: String(v.validUntil ?? ''),
+                depositPercent: Number(v.depositPercent ?? 0),
+                termsText: String(v.termsText ?? ''),
+                subtotal: Number(v.subtotal ?? 0),
+                discount: Number(v.discount ?? 0),
+                tax: Number(v.tax ?? 0),
+                grandTotal: Number(v.grandTotal ?? 0),
+                currencySymbol: String(v.currencySymbol ?? '$'),
+                roomSummaries: Array.isArray(v.roomSummaries) ? v.roomSummaries : [],
+                clientStatus: (v.clientStatus as ClientProposalStatus) ?? 'pending',
+                clientResponseNote: String(v.clientResponseNote ?? ''),
+              };
+            })
+            .filter((r) => !r.tenantId || r.tenantId === activeTenantId);
           setSharedProposals(rows);
         },
         (error) => {
@@ -461,11 +987,37 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       )
     );
 
-    // 5. Public Website Quote Requests (Admin-only list per PII Isolation rules)
-    if (isAdmin) {
+    // 4. Admin-Only Collections (Expenses, Quote Requests, Team Members & Invites)
+    if (isContractorAdmin) {
       unsubs.push(
         onSnapshot(
-          collection(db, 'quoteRequests'),
+          collection(db, 'tenants', activeTenantId, 'expenses'),
+          (snap) => {
+            const rows: ExpenseRecord[] = snap.docs.map((d) => {
+              const v = d.data();
+              return {
+                id: d.id,
+                ownerId: String(v.ownerId ?? uid),
+                estimateNumericId: v.estimateNumericId != null ? Number(v.estimateNumericId) : null,
+                projectName: String(v.projectName ?? ''),
+                category: (v.category as ExpenseCategory) ?? 'materials',
+                vendor: String(v.vendor ?? ''),
+                description: String(v.description ?? ''),
+                amount: Number(v.amount ?? 0),
+                expenseDate: String(v.expenseDate ?? ''),
+              };
+            });
+            setExpenses(rows.sort((a, b) => b.expenseDate.localeCompare(a.expenseDate)));
+          },
+          (error) => {
+            handleFirestoreError(error, OperationType.LIST, `tenants/${activeTenantId}/expenses`);
+          }
+        )
+      );
+
+      unsubs.push(
+        onSnapshot(
+          collection(db, 'tenants', activeTenantId, 'quoteRequests'),
           (snap) => {
             const rows: QuoteRequestLead[] = snap.docs.map((d) => {
               const v = d.data();
@@ -500,28 +1052,111 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
             setQuoteRequests(rows);
           },
           (error) => {
-            handleFirestoreError(error, OperationType.LIST, 'quoteRequests');
+            handleFirestoreError(error, OperationType.LIST, `tenants/${activeTenantId}/quoteRequests`);
           }
         )
       );
+
+      unsubs.push(
+        onSnapshot(
+          collection(db, 'tenants', activeTenantId, 'members'),
+          (snap) => {
+            const rows: TenantMemberRecord[] = snap.docs.map((d) => {
+              const v = d.data();
+              const createdTs = v.createdAt?.toDate ? v.createdAt.toDate() : null;
+              return {
+                uid: d.id,
+                tenantId: activeTenantId,
+                email: String(v.email ?? ''),
+                displayName: String(v.displayName ?? ''),
+                role: (v.role as TenantMemberRole) || 'contractor_field',
+                active: Boolean(v.active ?? true),
+                addedBy: String(v.addedBy ?? ''),
+                createdAtLabel: createdTs ? createdTs.toLocaleDateString() : '',
+              };
+            });
+            setTenantMembers(rows.sort((a, b) => a.email.localeCompare(b.email)));
+          },
+          (error) => {
+            handleFirestoreError(error, OperationType.LIST, `tenants/${activeTenantId}/members`);
+          }
+        )
+      );
+
+      unsubs.push(
+        onSnapshot(
+          collection(db, 'tenants', activeTenantId, 'invites'),
+          (snap) => {
+            const rows: TenantInviteRecord[] = snap.docs.map((d) => {
+              const v = d.data();
+              const createdTs = v.createdAt?.toDate ? v.createdAt.toDate() : null;
+              return {
+                id: d.id,
+                tenantId: activeTenantId,
+                email: String(v.email ?? ''),
+                displayName: String(v.displayName ?? ''),
+                role: (v.role as TenantMemberRole) || 'contractor_field',
+                status: v.status === 'claimed' ? 'claimed' : 'pending',
+                invitedBy: String(v.invitedBy ?? ''),
+                claimedByUid: v.claimedByUid ? String(v.claimedByUid) : undefined,
+                createdAtLabel: createdTs ? createdTs.toLocaleDateString() : '',
+              };
+            });
+            setTenantInvites(rows.sort((a, b) => a.email.localeCompare(b.email)));
+          },
+          (error) => {
+            handleFirestoreError(error, OperationType.LIST, `tenants/${activeTenantId}/invites`);
+          }
+        )
+      );
+    } else {
+      setExpenses([]);
+      setQuoteRequests([]);
+      setTenantMembers([]);
+      setTenantInvites([]);
     }
 
     return () => {
       unsubs.forEach((u) => u());
     };
-  }, [authReady, user, isAdmin]);
+  }, [authReady, user, isVerifiedContractor, isContractorAdmin, isPlatformOwner, activeTenantId]);
 
   const setMode = useCallback((next: WorkspaceMode) => {
     setModeState(next);
     try {
       const url = new URL(window.location.href);
       url.searchParams.delete('proposal');
-      if (next === 'web_admin') url.searchParams.set('mode', 'admin');
+      url.searchParams.delete('privacy');
+      if (next === 'platform_owner') url.searchParams.set('mode', 'owner');
+      else if (next === 'web_admin') url.searchParams.set('mode', 'admin');
       else if (next === 'field_app') url.searchParams.set('mode', 'field');
-      else url.searchParams.delete('mode');
+      else if (next === 'privacy_policy') {
+        url.searchParams.delete('mode');
+        url.searchParams.set('privacy', '1');
+      } else {
+        url.searchParams.delete('mode');
+      }
       window.history.replaceState({}, '', url.toString());
     } catch {
-      // ignore history errors in sandboxed iframes
+      // ignore sandboxed iframe errors
+    }
+  }, []);
+
+  const switchActiveTenant = useCallback((tenantId: string) => {
+    const cleanId = slugifyTenantId(tenantId);
+    setActiveTenantId(cleanId);
+    setEmployees(readLocal<EmployeeRecord[]>(localKey(cleanId, 'employees'), []));
+    setTimeEntries(readLocal<TimeEntryRecord[]>(localKey(cleanId, 'timeEntries'), []));
+    setExpenses(readLocal<ExpenseRecord[]>(localKey(cleanId, 'expenses'), []));
+    setQuoteRequests(readLocal<QuoteRequestLead[]>(localKey(cleanId, 'leads'), []));
+    setSharedProposals(readLocal<SharedProposalSnapshot[]>(localKey(cleanId, 'sharedProposals'), []));
+    try {
+      const url = new URL(window.location.href);
+      if (cleanId === FOUNDING_TENANT_ID) url.searchParams.delete('tenant');
+      else url.searchParams.set('tenant', cleanId);
+      window.history.replaceState({}, '', url.toString());
+    } catch {
+      // ignore
     }
   }, []);
 
@@ -531,6 +1166,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     try {
       const url = new URL(window.location.href);
       url.searchParams.delete('mode');
+      url.searchParams.delete('privacy');
       url.searchParams.set('proposal', shareId);
       window.history.replaceState({}, '', url.toString());
     } catch {
@@ -560,7 +1196,534 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
-  // Employee CRUD
+  // ===========================================================================
+  // PLATFORM OWNER ACTIONS
+  // ===========================================================================
+  const createTenant = useCallback(
+    async (input: {
+      companyName: string;
+      slug?: string;
+      primaryDomain?: string;
+      planTier: LicensePlanTier;
+      licenseStatus: LicenseStatus;
+      seatLimit: number;
+      templateId: string;
+      ownerEmail?: string;
+      serviceArea?: string;
+      phoneDisplay?: string;
+      notes?: string;
+    }): Promise<TenantRecord> => {
+      if (!isPlatformOwner || !user) {
+        throw new Error('Platform Owner authorization required.');
+      }
+      const companyName = clampStr(input.companyName, 140) || 'New Contractor';
+      const id = slugifyTenantId(input.slug || companyName);
+      const primaryDomain = normalizeHostname(input.primaryDomain || '');
+      const customDomains = primaryDomain
+        ? Array.from(
+            new Set([
+              primaryDomain,
+              primaryDomain.startsWith('www.') ? primaryDomain.slice(4) : `www.${primaryDomain}`,
+            ])
+          )
+        : [];
+      const ownerEmail = clampStr(input.ownerEmail || '', 180).toLowerCase();
+      const tpl =
+        masterTemplates.find((t) => t.id === input.templateId) || DEFAULT_MASTER_TEMPLATES[0];
+
+      const record: TenantRecord = {
+        id,
+        slug: id,
+        companyName,
+        primaryDomain,
+        customDomains,
+        planTier: input.planTier,
+        licenseStatus: input.licenseStatus,
+        seatLimit: clampNum(input.seatLimit, 1, 500),
+        customDomainEnabled: true,
+        whiteLabelEnabled: true,
+        templateId: tpl.id,
+        renewalDate: '',
+        ownerEmail,
+        notes: clampStr(input.notes || '', 1000),
+        createdAtLabel: new Date().toLocaleDateString(),
+      };
+
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'tenants', id), {
+        slug: record.slug,
+        companyName: record.companyName,
+        primaryDomain: record.primaryDomain,
+        customDomains: record.customDomains,
+        planTier: record.planTier,
+        licenseStatus: record.licenseStatus,
+        seatLimit: record.seatLimit,
+        customDomainEnabled: record.customDomainEnabled,
+        whiteLabelEnabled: record.whiteLabelEnabled,
+        templateId: record.templateId,
+        renewalDate: record.renewalDate,
+        ownerEmail: record.ownerEmail,
+        notes: record.notes,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      // Seed isolated white-label storefront profile from selected master template
+      batch.set(doc(db, 'tenants', id, 'public', 'storefront'), {
+        companyName: record.companyName,
+        tagline: 'Residential Remodeling & Precision Contracting',
+        serviceArea: clampStr(input.serviceArea || 'Local Service Area', 160),
+        phoneDisplay: clampStr(input.phoneDisplay || '', 40),
+        emailDisplay: ownerEmail || (primaryDomain ? `estimates@${primaryDomain}` : ''),
+        heroHeadline: `${record.companyName} — Transparent Home Project Estimates.`,
+        heroSubheadline:
+          'Select your interior or exterior project, enter your dimensions, and get an instant estimated price range.',
+        squareEmblemUrl: '',
+        wideLogoUrl: '',
+        documentLogoUrl: '',
+        heroPhotoUrl: '',
+        heroFocusPosition: 'center',
+        heroOverlayStrength: tpl.heroOverlayStrength,
+        heroBackdropMode: tpl.heroBackdropMode,
+        headerLogoMode: tpl.headerLogoMode,
+        footerLogoMode: tpl.footerLogoMode,
+        renovationLowPerSqFt: 85,
+        renovationHighPerSqFt: 150,
+        updatedAt: serverTimestamp(),
+      });
+
+      // Bind primary & www custom domains immediately if provided
+      for (const host of customDomains) {
+        batch.set(doc(db, 'domainBindings', hostnameToDocId(host)), {
+          hostname: host,
+          tenantId: id,
+          companyName: record.companyName,
+          active: record.licenseStatus !== 'suspended',
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      // Send Contractor Administrator invite if an owner email was entered
+      if (ownerEmail && ownerEmail !== PLATFORM_OWNER_EMAIL) {
+        const invKey = emailToInviteKey(ownerEmail);
+        batch.set(doc(db, 'tenants', id, 'invites', invKey), {
+          tenantId: id,
+          email: ownerEmail,
+          displayName: `${record.companyName} Admin`,
+          role: 'contractor_admin',
+          status: 'pending',
+          invitedBy: user.email || PLATFORM_OWNER_EMAIL,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `tenants/${id}`);
+      }
+      return record;
+    },
+    [isPlatformOwner, user, masterTemplates]
+  );
+
+  const updateTenant = useCallback(
+    async (
+      tenantId: string,
+      patch: Partial<
+        Pick<
+          TenantRecord,
+          | 'companyName'
+          | 'primaryDomain'
+          | 'planTier'
+          | 'licenseStatus'
+          | 'seatLimit'
+          | 'customDomainEnabled'
+          | 'whiteLabelEnabled'
+          | 'templateId'
+          | 'renewalDate'
+          | 'ownerEmail'
+          | 'notes'
+        >
+      >
+    ) => {
+      if (!isPlatformOwner) throw new Error('Platform Owner authorization required.');
+      const path = `tenants/${tenantId}`;
+      try {
+        const cleanPatch: Record<string, unknown> = { updatedAt: serverTimestamp() };
+        if (patch.companyName !== undefined) cleanPatch.companyName = clampStr(patch.companyName, 140);
+        if (patch.primaryDomain !== undefined)
+          cleanPatch.primaryDomain = normalizeHostname(patch.primaryDomain);
+        if (patch.planTier !== undefined) cleanPatch.planTier = patch.planTier;
+        if (patch.licenseStatus !== undefined) cleanPatch.licenseStatus = patch.licenseStatus;
+        if (patch.seatLimit !== undefined) cleanPatch.seatLimit = clampNum(patch.seatLimit, 1, 500);
+        if (patch.customDomainEnabled !== undefined)
+          cleanPatch.customDomainEnabled = patch.customDomainEnabled;
+        if (patch.whiteLabelEnabled !== undefined)
+          cleanPatch.whiteLabelEnabled = patch.whiteLabelEnabled;
+        if (patch.templateId !== undefined) cleanPatch.templateId = clampStr(patch.templateId, 64);
+        if (patch.renewalDate !== undefined) cleanPatch.renewalDate = clampStr(patch.renewalDate, 32);
+        if (patch.ownerEmail !== undefined)
+          cleanPatch.ownerEmail = clampStr(patch.ownerEmail, 180).toLowerCase();
+        if (patch.notes !== undefined) cleanPatch.notes = clampStr(patch.notes, 1000);
+        await updateDoc(doc(db, 'tenants', tenantId), cleanPatch);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+      }
+    },
+    [isPlatformOwner]
+  );
+
+  const bindDomainToTenant = useCallback(
+    async (hostname: string, tenantId: string) => {
+      if (!isPlatformOwner) throw new Error('Platform Owner authorization required.');
+      const cleanHost = normalizeHostname(hostname);
+      if (!cleanHost || !cleanHost.includes('.')) {
+        throw new Error('Enter a valid domain name such as contractorname.com');
+      }
+      const targetTenant = tenants.find((t) => t.id === tenantId);
+      if (!targetTenant) throw new Error('Selected contractor tenant not found.');
+
+      const hostKey = hostnameToDocId(cleanHost);
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'domainBindings', hostKey), {
+        hostname: cleanHost,
+        tenantId,
+        companyName: targetTenant.companyName,
+        active: true,
+        updatedAt: serverTimestamp(),
+      });
+      const nextDomains = Array.from(new Set([...targetTenant.customDomains, cleanHost])).slice(0, 10);
+      batch.update(doc(db, 'tenants', tenantId), {
+        primaryDomain: targetTenant.primaryDomain || cleanHost,
+        customDomains: nextDomains,
+        updatedAt: serverTimestamp(),
+      });
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `domainBindings/${hostKey}`);
+      }
+    },
+    [isPlatformOwner, tenants]
+  );
+
+  const unbindDomain = useCallback(
+    async (hostname: string) => {
+      if (!isPlatformOwner) throw new Error('Platform Owner authorization required.');
+      const cleanHost = normalizeHostname(hostname);
+      const hostKey = hostnameToDocId(cleanHost);
+      const binding = domainBindings.find((b) => b.hostname === cleanHost);
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'domainBindings', hostKey));
+      if (binding) {
+        const tenant = tenants.find((t) => t.id === binding.tenantId);
+        if (tenant) {
+          const remaining = tenant.customDomains.filter((d) => d !== cleanHost);
+          batch.update(doc(db, 'tenants', tenant.id), {
+            customDomains: remaining,
+            primaryDomain: tenant.primaryDomain === cleanHost ? remaining[0] || '' : tenant.primaryDomain,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `domainBindings/${hostKey}`);
+      }
+    },
+    [isPlatformOwner, domainBindings, tenants]
+  );
+
+  const saveMasterTemplate = useCallback(
+    async (template: MasterBrandingTemplate) => {
+      if (!isPlatformOwner) throw new Error('Platform Owner authorization required.');
+      const clean: MasterBrandingTemplate = {
+        ...template,
+        id: slugifyTenantId(template.id || template.name),
+        name: clampStr(template.name, 80) || 'Master Template',
+        description: clampStr(template.description, 200),
+        heroOverlayStrength: clampNum(template.heroOverlayStrength, 40, 85),
+        glassOpacity: clampNum(template.glassOpacity, 35, 85),
+      };
+      const exists = masterTemplates.some((t) => t.id === clean.id);
+      const next = (
+        exists
+          ? masterTemplates.map((t) => (t.id === clean.id ? clean : t))
+          : [...masterTemplates, clean]
+      ).slice(0, 20);
+      setMasterTemplates(next);
+      try {
+        await setDoc(doc(db, 'platformConfig', 'master'), {
+          templates: next,
+          defaultTemplateId: next[0]?.id || 'blueprint_nightfall',
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, 'platformConfig/master');
+      }
+    },
+    [isPlatformOwner, masterTemplates]
+  );
+
+  const deleteMasterTemplate = useCallback(
+    async (templateId: string) => {
+      if (!isPlatformOwner) throw new Error('Platform Owner authorization required.');
+      const next = masterTemplates.filter((t) => t.id !== templateId);
+      if (next.length === 0) return;
+      setMasterTemplates(next);
+      try {
+        await setDoc(doc(db, 'platformConfig', 'master'), {
+          templates: next,
+          defaultTemplateId: next[0].id,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, 'platformConfig/master');
+      }
+    },
+    [isPlatformOwner, masterTemplates]
+  );
+
+  const applyMasterTemplateToTenant = useCallback(
+    async (templateId: string, tenantId: string) => {
+      if (!isPlatformOwner) throw new Error('Platform Owner authorization required.');
+      const tpl = masterTemplates.find((t) => t.id === templateId);
+      if (!tpl) throw new Error('Template not found.');
+      const storefrontRef = doc(db, 'tenants', tenantId, 'public', 'storefront');
+      const existingSnap = await getDoc(storefrontRef);
+      const base = existingSnap.exists()
+        ? mapPublicProfile(existingSnap.data() as Record<string, unknown>)
+        : {
+            ...DEFAULT_PUBLIC_PROFILE,
+            companyName: tenants.find((t) => t.id === tenantId)?.companyName || 'Contractor',
+          };
+      const batch = writeBatch(db);
+      batch.set(storefrontRef, {
+        ...base,
+        headerLogoMode: tpl.headerLogoMode,
+        footerLogoMode: tpl.footerLogoMode,
+        heroBackdropMode: tpl.heroBackdropMode,
+        heroOverlayStrength: tpl.heroOverlayStrength,
+        updatedAt: serverTimestamp(),
+      });
+      batch.update(doc(db, 'tenants', tenantId), {
+        templateId: tpl.id,
+        updatedAt: serverTimestamp(),
+      });
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `tenants/${tenantId}/public/storefront`);
+      }
+    },
+    [isPlatformOwner, masterTemplates, tenants]
+  );
+
+  // Zero-data-loss migration from legacy single-tenant collections into /tenants/the-house-dr-cny/...
+  const migrateLegacyDataToFoundingTenant = useCallback(async (): Promise<LegacyMigrationReport> => {
+    if (!isPlatformOwner || !user) {
+      throw new Error('Platform Owner sign-in required to migrate legacy data.');
+    }
+    const report: LegacyMigrationReport = {
+      estimatesCopied: 0,
+      customersCopied: 0,
+      priceBookOverridesCopied: 0,
+      workspaceSettingsCopied: 0,
+      employeesCopied: 0,
+      timeEntriesCopied: 0,
+      expensesCopied: 0,
+      quoteRequestsCopied: 0,
+      storefrontCopied: 0,
+      completedAt: new Date().toLocaleString(),
+    };
+
+    const copyCollection = async (
+      legacyCol: string,
+      targetCol: string,
+      idMapper?: (dId: string, data: Record<string, unknown>) => string
+    ): Promise<number> => {
+      const snap = await getDocs(collection(db, legacyCol));
+      let count = 0;
+      for (const d of snap.docs) {
+        const raw = d.data();
+        const targetId = idMapper ? idMapper(d.id, raw) : d.id;
+        const targetRef = doc(db, 'tenants', FOUNDING_TENANT_ID, targetCol, targetId);
+        const existingTarget = await getDoc(targetRef);
+        if (!existingTarget.exists()) {
+          await setDoc(targetRef, {
+            ...raw,
+            ownerId: String(raw.ownerId || user.uid),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          count++;
+        }
+      }
+      return count;
+    };
+
+    report.estimatesCopied = await copyCollection('estimates', 'estimates', (_id, data) =>
+      `est_${Number(data.numericId ?? 1)}`.replace(/[^a-zA-Z0-9_-]/g, '')
+    );
+    report.customersCopied = await copyCollection('customers', 'customers', (_id, data) =>
+      `cust_${Number(data.numericId ?? 1)}`.replace(/[^a-zA-Z0-9_-]/g, '')
+    );
+    report.priceBookOverridesCopied = await copyCollection(
+      'priceBookOverrides',
+      'priceBookOverrides',
+      (_id, data) => `pb_${Number(data.numericId ?? 1)}`.replace(/[^a-zA-Z0-9_-]/g, '')
+    );
+    report.employeesCopied = await copyCollection('employees', 'employees');
+    report.timeEntriesCopied = await copyCollection('timeEntries', 'timeEntries');
+    report.expensesCopied = await copyCollection('expenses', 'expenses');
+
+    // Legacy quoteRequests (no ownerId field)
+    const leadSnap = await getDocs(collection(db, 'quoteRequests'));
+    for (const d of leadSnap.docs) {
+      const targetRef = doc(db, 'tenants', FOUNDING_TENANT_ID, 'quoteRequests', d.id);
+      const exists = await getDoc(targetRef);
+      if (!exists.exists()) {
+        await setDoc(targetRef, {
+          ...d.data(),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        report.quoteRequestsCopied++;
+      }
+    }
+
+    // Legacy workspaceSettings/{uid}
+    const wsSnap = await getDoc(doc(db, 'workspaceSettings', user.uid));
+    if (wsSnap.exists()) {
+      const targetWs = doc(db, 'tenants', FOUNDING_TENANT_ID, 'workspaceSettings', 'main');
+      const exists = await getDoc(targetWs);
+      if (!exists.exists()) {
+        await setDoc(targetWs, {
+          ...wsSnap.data(),
+          ownerId: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        report.workspaceSettingsCopied = 1;
+      }
+    }
+
+    // Legacy publicProfile/house_dr_cny
+    const pubSnap = await getDoc(doc(db, 'publicProfile', 'house_dr_cny'));
+    if (pubSnap.exists()) {
+      const targetPub = doc(db, 'tenants', FOUNDING_TENANT_ID, 'public', 'storefront');
+      await setDoc(targetPub, {
+        ...mapPublicProfile(pubSnap.data() as Record<string, unknown>),
+        updatedAt: serverTimestamp(),
+      });
+      report.storefrontCopied = 1;
+    }
+
+    return report;
+  }, [isPlatformOwner, user]);
+
+  // ===========================================================================
+  // TEAM MEMBERSHIP & INVITE MANAGEMENT
+  // ===========================================================================
+  const inviteTenantMember = useCallback(
+    async (
+      tenantId: string,
+      input: { email: string; displayName: string; role: TenantMemberRole }
+    ) => {
+      if (!isContractorAdmin || !user) throw new Error('Administrator authorization required.');
+      if (!isPlatformOwner && input.role === 'contractor_admin') {
+        throw new Error('Only the Platform Owner can assign Contractor Administrators.');
+      }
+      const cleanEmail = input.email.trim().toLowerCase();
+      if (!cleanEmail || !cleanEmail.includes('@')) {
+        throw new Error('Enter a valid email address.');
+      }
+      const invKey = emailToInviteKey(cleanEmail);
+      const path = `tenants/${tenantId}/invites/${invKey}`;
+      try {
+        await setDoc(doc(db, 'tenants', tenantId, 'invites', invKey), {
+          tenantId,
+          email: cleanEmail,
+          displayName: clampStr(input.displayName || cleanEmail.split('@')[0], 120),
+          role: input.role,
+          status: 'pending',
+          invitedBy: user.email || user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, path);
+      }
+    },
+    [isContractorAdmin, isPlatformOwner, user]
+  );
+
+  const toggleTenantMemberActive = useCallback(
+    async (tenantId: string, memberUid: string) => {
+      if (!isContractorAdmin) throw new Error('Administrator authorization required.');
+      const target = tenantMembers.find((m) => m.uid === memberUid && m.tenantId === tenantId);
+      if (!target) return;
+      const path = `tenants/${tenantId}/members/${memberUid}`;
+      try {
+        await updateDoc(doc(db, 'tenants', tenantId, 'members', memberUid), {
+          active: !target.active,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+      }
+    },
+    [isContractorAdmin, tenantMembers]
+  );
+
+  const updateTenantMemberRole = useCallback(
+    async (tenantId: string, memberUid: string, role: TenantMemberRole) => {
+      if (!isPlatformOwner) throw new Error('Only the Platform Owner can change admin/field roles.');
+      const path = `tenants/${tenantId}/members/${memberUid}`;
+      try {
+        await updateDoc(doc(db, 'tenants', tenantId, 'members', memberUid), {
+          role,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+      }
+    },
+    [isPlatformOwner]
+  );
+
+  const revokeTenantMember = useCallback(
+    async (tenantId: string, memberUid: string) => {
+      if (!isContractorAdmin) throw new Error('Administrator authorization required.');
+      const path = `tenants/${tenantId}/members/${memberUid}`;
+      try {
+        await deleteDoc(doc(db, 'tenants', tenantId, 'members', memberUid));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [isContractorAdmin]
+  );
+
+  const cancelTenantInvite = useCallback(
+    async (tenantId: string, inviteKey: string) => {
+      if (!isContractorAdmin) throw new Error('Administrator authorization required.');
+      const path = `tenants/${tenantId}/invites/${inviteKey}`;
+      try {
+        await deleteDoc(doc(db, 'tenants', tenantId, 'invites', inviteKey));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [isContractorAdmin]
+  );
+
+  // ===========================================================================
+  // TENANT-SCOPED OPERATIONAL CRUD
+  // ===========================================================================
   const addEmployee = useCallback(
     async (input: { name: string; role: string; hourlyRate: number; phone: string }) => {
       const id = makeSafeDocId('emp');
@@ -574,10 +1737,10 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         phone: clampStr(input.phone, 40),
         active: true,
       };
-      if (isVerifiedContractor && user) {
-        const path = `employees/${id}`;
+      if (isContractorAdmin && user) {
+        const path = `tenants/${activeTenantId}/employees/${id}`;
         try {
-          await setDoc(doc(db, 'employees', id), {
+          await setDoc(doc(db, 'tenants', activeTenantId, 'employees', id), {
             ownerId: user.uid,
             name: record.name,
             role: record.role,
@@ -595,7 +1758,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       }
       return record;
     },
-    [isVerifiedContractor, user]
+    [isContractorAdmin, user, activeTenantId]
   );
 
   const toggleEmployeeActive = useCallback(
@@ -603,10 +1766,10 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       const target = employees.find((e) => e.id === id);
       if (!target) return;
       const nextActive = !target.active;
-      if (isVerifiedContractor && user) {
-        const path = `employees/${id}`;
+      if (isContractorAdmin && user) {
+        const path = `tenants/${activeTenantId}/employees/${id}`;
         try {
-          await updateDoc(doc(db, 'employees', id), {
+          await updateDoc(doc(db, 'tenants', activeTenantId, 'employees', id), {
             active: nextActive,
             updatedAt: serverTimestamp(),
           });
@@ -619,15 +1782,15 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         );
       }
     },
-    [employees, isVerifiedContractor, user]
+    [employees, isContractorAdmin, user, activeTenantId]
   );
 
   const deleteEmployee = useCallback(
     async (id: string) => {
-      if (isVerifiedContractor && user) {
-        const path = `employees/${id}`;
+      if (isContractorAdmin && user) {
+        const path = `tenants/${activeTenantId}/employees/${id}`;
         try {
-          await deleteDoc(doc(db, 'employees', id));
+          await deleteDoc(doc(db, 'tenants', activeTenantId, 'employees', id));
         } catch (error) {
           handleFirestoreError(error, OperationType.DELETE, path);
         }
@@ -635,10 +1798,9 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         setEmployees((prev) => prev.filter((e) => e.id !== id));
       }
     },
-    [isVerifiedContractor, user]
+    [isContractorAdmin, user, activeTenantId]
   );
 
-  // Time Entries CRUD
   const addTimeEntry = useCallback(
     async (input: {
       employeeId: string;
@@ -650,16 +1812,19 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       notes: string;
     }) => {
       const emp = employees.find((e) => e.id === input.employeeId);
-      if (!emp) throw new Error('Select a valid employee first.');
+      const isSelfFallback = !emp && input.employeeId === '__self__';
+      if (!emp && !isSelfFallback) throw new Error('Select a valid crew member first.');
       const id = makeSafeDocId('time');
       const hours = clampNum(input.hours, 0.25, 24);
-      const hourlyRate = clampNum(emp.hourlyRate, 0, 2000);
+      const hourlyRate = emp ? clampNum(emp.hourlyRate, 0, 2000) : 0;
       const laborCost = Math.round(hours * hourlyRate * 100) / 100;
       const record: TimeEntryRecord = {
         id,
         ownerId: user?.uid ?? 'local_contractor',
-        employeeId: emp.id,
-        employeeName: emp.name,
+        employeeId: emp ? emp.id : makeSafeDocId('self'),
+        employeeName: emp
+          ? emp.name
+          : clampStr(user?.displayName || user?.email || 'Field Crew Member', 120),
         estimateNumericId: input.estimateNumericId ?? null,
         projectName: clampStr(input.projectName, 200) || 'General Job Site',
         workDate: clampStr(input.workDate, 32) || new Date().toISOString().slice(0, 10),
@@ -671,9 +1836,9 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         notes: clampStr(input.notes, 500),
       };
       if (isVerifiedContractor && user) {
-        const path = `timeEntries/${id}`;
+        const path = `tenants/${activeTenantId}/timeEntries/${id}`;
         try {
-          await setDoc(doc(db, 'timeEntries', id), {
+          await setDoc(doc(db, 'tenants', activeTenantId, 'timeEntries', id), {
             ownerId: user.uid,
             employeeId: record.employeeId,
             employeeName: record.employeeName,
@@ -696,18 +1861,19 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         setTimeEntries((prev) => [record, ...prev]);
       }
     },
-    [employees, isVerifiedContractor, user]
+    [employees, isVerifiedContractor, user, activeTenantId]
   );
 
   const toggleTimeEntryApproved = useCallback(
     async (id: string) => {
+      if (!isContractorAdmin) return;
       const target = timeEntries.find((t) => t.id === id);
       if (!target) return;
       const nextApproved = !target.approved;
-      if (isVerifiedContractor && user) {
-        const path = `timeEntries/${id}`;
+      if (user) {
+        const path = `tenants/${activeTenantId}/timeEntries/${id}`;
         try {
-          await updateDoc(doc(db, 'timeEntries', id), {
+          await updateDoc(doc(db, 'tenants', activeTenantId, 'timeEntries', id), {
             approved: nextApproved,
             updatedAt: serverTimestamp(),
           });
@@ -720,15 +1886,16 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         );
       }
     },
-    [timeEntries, isVerifiedContractor, user]
+    [timeEntries, isContractorAdmin, user, activeTenantId]
   );
 
   const deleteTimeEntry = useCallback(
     async (id: string) => {
-      if (isVerifiedContractor && user) {
-        const path = `timeEntries/${id}`;
+      if (!isContractorAdmin) return;
+      if (user) {
+        const path = `tenants/${activeTenantId}/timeEntries/${id}`;
         try {
-          await deleteDoc(doc(db, 'timeEntries', id));
+          await deleteDoc(doc(db, 'tenants', activeTenantId, 'timeEntries', id));
         } catch (error) {
           handleFirestoreError(error, OperationType.DELETE, path);
         }
@@ -736,10 +1903,9 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         setTimeEntries((prev) => prev.filter((t) => t.id !== id));
       }
     },
-    [isVerifiedContractor, user]
+    [isContractorAdmin, user, activeTenantId]
   );
 
-  // Expenses CRUD
   const addExpense = useCallback(
     async (input: {
       estimateNumericId?: number | null;
@@ -762,10 +1928,10 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         amount: clampNum(input.amount, 0, 10000000),
         expenseDate: clampStr(input.expenseDate, 32) || new Date().toISOString().slice(0, 10),
       };
-      if (isVerifiedContractor && user) {
-        const path = `expenses/${id}`;
+      if (isContractorAdmin && user) {
+        const path = `tenants/${activeTenantId}/expenses/${id}`;
         try {
-          await setDoc(doc(db, 'expenses', id), {
+          await setDoc(doc(db, 'tenants', activeTenantId, 'expenses', id), {
             ownerId: user.uid,
             estimateNumericId: record.estimateNumericId ?? null,
             projectName: record.projectName,
@@ -784,15 +1950,15 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         setExpenses((prev) => [record, ...prev]);
       }
     },
-    [isVerifiedContractor, user]
+    [isContractorAdmin, user, activeTenantId]
   );
 
   const deleteExpense = useCallback(
     async (id: string) => {
-      if (isVerifiedContractor && user) {
-        const path = `expenses/${id}`;
+      if (isContractorAdmin && user) {
+        const path = `tenants/${activeTenantId}/expenses/${id}`;
         try {
-          await deleteDoc(doc(db, 'expenses', id));
+          await deleteDoc(doc(db, 'tenants', activeTenantId, 'expenses', id));
         } catch (error) {
           handleFirestoreError(error, OperationType.DELETE, path);
         }
@@ -800,10 +1966,10 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         setExpenses((prev) => prev.filter((e) => e.id !== id));
       }
     },
-    [isVerifiedContractor, user]
+    [isContractorAdmin, user, activeTenantId]
   );
 
-  // Public Quote Request submission (Always writes to Firestore so homeowner leads hit the cloud!)
+  // Public Quote Request routed directly into activeTenantId's isolated lead inbox
   const submitPublicQuoteRequest = useCallback(
     async (input: {
       name: string;
@@ -864,15 +2030,14 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         payload.isPreliminaryEstimate = input.isPreliminaryEstimate;
       }
 
-      const path = `quoteRequests/${id}`;
+      const path = `tenants/${activeTenantId}/quoteRequests/${id}`;
       try {
-        await setDoc(doc(db, 'quoteRequests', id), payload);
+        await setDoc(doc(db, 'tenants', activeTenantId, 'quoteRequests', id), payload);
       } catch (error) {
         handleFirestoreError(error, OperationType.CREATE, path);
       }
 
-      // Also mirror locally if user isn't admin-synced yet
-      if (!isAdmin) {
+      if (!isContractorAdmin) {
         const localLead: QuoteRequestLead = {
           id,
           name: String(payload.name),
@@ -900,13 +2065,13 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
 
       return id;
     },
-    [isAdmin]
+    [activeTenantId, isContractorAdmin]
   );
 
   const updateLeadStatus = useCallback(
     async (leadId: string, status: QuoteRequestStatus, convertedEstimateId?: number | null) => {
-      if (isAdmin) {
-        const path = `quoteRequests/${leadId}`;
+      if (isContractorAdmin) {
+        const path = `tenants/${activeTenantId}/quoteRequests/${leadId}`;
         try {
           const patch: Record<string, unknown> = {
             status,
@@ -915,7 +2080,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
           if (convertedEstimateId !== undefined) {
             patch.convertedEstimateId = convertedEstimateId;
           }
-          await updateDoc(doc(db, 'quoteRequests', leadId), patch);
+          await updateDoc(doc(db, 'tenants', activeTenantId, 'quoteRequests', leadId), patch);
         } catch (error) {
           handleFirestoreError(error, OperationType.UPDATE, path);
         }
@@ -934,15 +2099,15 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         );
       }
     },
-    [isAdmin]
+    [isContractorAdmin, activeTenantId]
   );
 
   const deleteLead = useCallback(
     async (leadId: string) => {
-      if (isAdmin) {
-        const path = `quoteRequests/${leadId}`;
+      if (isContractorAdmin) {
+        const path = `tenants/${activeTenantId}/quoteRequests/${leadId}`;
         try {
-          await deleteDoc(doc(db, 'quoteRequests', leadId));
+          await deleteDoc(doc(db, 'tenants', activeTenantId, 'quoteRequests', leadId));
         } catch (error) {
           handleFirestoreError(error, OperationType.DELETE, path);
         }
@@ -950,10 +2115,10 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         setQuoteRequests((prev) => prev.filter((l) => l.id !== leadId));
       }
     },
-    [isAdmin]
+    [isContractorAdmin, activeTenantId]
   );
 
-  // Shared Client Proposals
+  // Shared Client Proposals (tagged with tenantId)
   const publishSharedProposal = useCallback(
     async (input: {
       estimateNumericId: number;
@@ -987,8 +2152,9 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       const snapshot: SharedProposalSnapshot = {
         shareId,
         ownerId,
+        tenantId: activeTenantId,
         estimateNumericId: clampNum(input.estimateNumericId, 1, 999999999),
-        companyName: clampStr(input.companyName, 160) || 'The House DR CNY',
+        companyName: clampStr(input.companyName, 160) || publicProfile.companyName,
         companyLogoUrl: clampStr(input.companyLogoUrl, 300000),
         companyTagline: clampStr(input.companyTagline, 180),
         companyPhone: clampStr(input.companyPhone, 40),
@@ -1047,6 +2213,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
           } else {
             await setDoc(ref, {
               ownerId: user.uid,
+              tenantId: activeTenantId,
               estimateNumericId: snapshot.estimateNumericId,
               ...baseFields,
               clientStatus: 'pending',
@@ -1066,7 +2233,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
 
       return shareId;
     },
-    [isVerifiedContractor, user]
+    [isVerifiedContractor, user, activeTenantId, publicProfile.companyName]
   );
 
   const fetchSharedProposal = useCallback(
@@ -1080,6 +2247,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         return {
           shareId: snap.id,
           ownerId: String(v.ownerId ?? ''),
+          tenantId: v.tenantId ? String(v.tenantId) : undefined,
           estimateNumericId: Number(v.estimateNumericId ?? 0),
           companyName: String(v.companyName ?? ''),
           companyLogoUrl: v.companyLogoUrl ? String(v.companyLogoUrl) : '',
@@ -1130,8 +2298,9 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
           });
         }
       } catch (error) {
-        // If local-only preview, update local state; otherwise report Firestore error
-        const isLocal = sharedProposals.some((p) => p.shareId === shareId && p.ownerId === 'local_contractor');
+        const isLocal = sharedProposals.some(
+          (p) => p.shareId === shareId && p.ownerId === 'local_contractor'
+        );
         if (!isLocal) {
           handleFirestoreError(error, OperationType.UPDATE, path);
         }
@@ -1195,10 +2364,10 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         clean.renovationHighPerSqFt = clean.renovationLowPerSqFt;
       }
       setPublicProfile(clean);
-      if (isAdmin) {
-        const path = 'publicProfile/house_dr_cny';
+      if (isContractorAdmin) {
+        const path = `tenants/${activeTenantId}/public/storefront`;
         try {
-          await setDoc(doc(db, 'publicProfile', 'house_dr_cny'), {
+          await setDoc(doc(db, 'tenants', activeTenantId, 'public', 'storefront'), {
             ...clean,
             updatedAt: serverTimestamp(),
           });
@@ -1207,22 +2376,56 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         }
       }
     },
-    [isAdmin]
+    [isContractorAdmin, activeTenantId]
   );
 
   const value: CloudPlatformContextValue = {
     user,
     authReady,
     isVerifiedContractor,
+    platformRole,
+    isPlatformOwner,
+    isContractorAdmin,
+    isFieldUser,
     isAdmin,
+    canEditPriceBook,
+    canViewFinancials,
+    canManageBranding,
+    canManageTeam,
     authBusy,
     authError,
     signIn,
     signOut,
+    activeTenantId,
+    activeTenant,
+    resolvedViaDomain,
+    tenantResolving,
+    tenants,
+    domainBindings,
+    masterTemplates,
+    userMembership,
+    tenantMembers,
+    tenantInvites,
+    switchActiveTenant,
+    createTenant,
+    updateTenant,
+    bindDomainToTenant,
+    unbindDomain,
+    saveMasterTemplate,
+    deleteMasterTemplate,
+    applyMasterTemplateToTenant,
+    migrateLegacyDataToFoundingTenant,
+    inviteTenantMember,
+    toggleTenantMemberActive,
+    updateTenantMemberRole,
+    revokeTenantMember,
+    cancelTenantInvite,
     mode,
     setMode,
     adminSection,
     setAdminSection,
+    ownerSection,
+    setOwnerSection,
     activeShareId,
     openClientProposal,
     employees,

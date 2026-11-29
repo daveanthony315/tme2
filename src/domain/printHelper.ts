@@ -246,7 +246,7 @@ export function buildEstimateHtml(
     }
   }
 
-  const emailLine = settings.companyEmail.trim() || 'estimates@thehousedrsny.com';
+  const emailLine = settings.companyEmail.trim() || 'estimates@thehousedrcny.com';
   const phoneLine = settings.companyPhone.trim() || 'Call office for scheduling';
   const addressLine =
     settings.companyAddress.trim() ||
