@@ -21,15 +21,39 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'The Mindless Estimator',
+          name: 'The Mindless Estimator Field App',
           short_name: 'MindlessEst',
           description:
-            'Streamlined homeowner project estimator and full contractor estimating platform with editable Price Book, timeframe benchmarks, and material calculators.',
+            'Standalone contractor Field App for job-site estimating, room measurements, crew checklists, communications, and shift time logs.',
           theme_color: '#0B1E36',
           background_color: '#0B1E36',
           display: 'standalone',
-          start_url: '/',
+          orientation: 'portrait-primary',
+          start_url: '/?mode=field&standalone=1',
           scope: '/',
+          shortcuts: [
+            {
+              name: 'New Field Estimate',
+              short_name: 'Estimate',
+              description: 'Open room measurements and field estimate builder',
+              url: '/?mode=field&standalone=1&tab=estimator',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Crew Hub & Checklists',
+              short_name: 'Crew Hub',
+              description: 'Check off job-site tasks and read crew messages',
+              url: '/?mode=field&standalone=1&tab=crew_hub',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Field Time Log',
+              short_name: 'Time Log',
+              description: 'Log shift hours for active jobs',
+              url: '/?mode=field&standalone=1&tab=field_time_log',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+          ],
           icons: [
             {
               src: '/pwa-192x192.png',

@@ -7,11 +7,13 @@ type PWAInstallVariant = 'glass' | 'admin' | 'field';
 interface PWAInstallButtonProps {
   variant?: PWAInstallVariant;
   className?: string;
+  label?: string;
 }
 
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   variant = 'glass',
   className = '',
+  label,
 }) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
@@ -35,10 +37,18 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     admin:
       'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-300/35 bg-sky-500/20 hover:bg-sky-500/30 text-sky-100 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer',
     field:
-      'inline-flex items-center gap-1 px-2.5 py-1 rounded bg-sky-500/20 border border-sky-400/40 text-sky-200 hover:bg-sky-500/30 text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer',
+      'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-100 hover:bg-sky-500/30 text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer',
   };
 
-  const buttonLabel = isIOS ? 'Install on iOS' : 'Install App';
+  const defaultLabel =
+    variant === 'field'
+      ? isIOS
+        ? 'Add Field App'
+        : 'Install Field App'
+      : isIOS
+        ? 'Install on iOS'
+        : 'Install App';
+  const buttonLabel = label || defaultLabel;
 
   return (
     <>
@@ -46,7 +56,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         type="button"
         onClick={() => void handleClick()}
         className={`${variantClasses[variant]} ${className}`.trim()}
-        title="Install The Mindless Estimator on your device"
+        title="Install the standalone Field App on your phone or tablet"
       >
         <Download className="h-3.5 w-3.5 shrink-0" />
         <span>{buttonLabel}</span>
@@ -61,14 +71,14 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           onClick={() => setShowGuide(false)}
         >
           <div
-            className="w-full max-w-md rounded-2xl bg-[#152E4D]/88 backdrop-blur-md text-white p-6 shadow-2xl border border-sky-200/30"
+            className="w-full max-w-md rounded-2xl bg-[#152E4D]/92 backdrop-blur-md text-white p-6 shadow-2xl border border-sky-200/30"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <img
                   src="/pwa-192x192.png"
-                  alt="The Mindless Estimator"
+                  alt="The Mindless Estimator Field App"
                   className="h-12 w-12 rounded-xl border border-sky-200/30 shadow-xs shrink-0"
                 />
                 <div>
@@ -76,10 +86,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                     id="pwa-install-guide-title"
                     className="text-base font-extrabold text-white"
                   >
-                    Install The Mindless Estimator
+                    Install Standalone Field App
                   </h3>
                   <p className="text-xs text-sky-200/80">
-                    Works full-screen &amp; offline on phone, tablet, or desktop
+                    Launches straight into your Field App full-screen &amp; offline
                   </p>
                 </div>
               </div>
@@ -104,28 +114,29 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                     Scroll down and tap <strong>Add to Home Screen</strong>.
                   </li>
                   <li>
-                    Tap <strong>Add</strong> in the top-right corner to place the app icon on your home screen.
+                    Tap <strong>Add</strong> — opening the home-screen icon launches directly into
+                    the standalone Field App without browser bars.
                   </li>
                 </ol>
               </div>
             ) : (
               <div className="mt-4 space-y-3 text-sm text-sky-100">
-                <div className="flex items-center gap-2 text-xs font-semibold text-sky-100 bg-[#0B1E36]/50 border border-sky-300/30 rounded-xl px-3 py-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-sky-100 bg-[#0B1E36]/55 border border-sky-300/30 rounded-xl px-3 py-2">
                   <Smartphone className="h-4 w-4 shrink-0 text-[#94C1D9]" />
                   <span>
-                    If you are viewing inside an embedded preview, open the app directly in its own
-                    browser tab first.
+                    Open the standalone Field App link directly in Chrome or Edge (not inside an
+                    embedded preview) to trigger one-tap installation.
                   </span>
                 </div>
                 <ol className="space-y-2 list-decimal list-inside text-xs sm:text-sm leading-relaxed">
                   <li>
-                    <strong>Desktop (Chrome / Edge):</strong> Click the <strong>Install</strong> icon
-                    in the right side of the address bar, or open the browser menu and select{' '}
-                    <strong>Install The Mindless Estimator</strong>.
+                    <strong>Android (Chrome):</strong> Tap the <strong>⋮ Menu</strong> button and
+                    choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.
+                    Tapping the icon opens directly into the Field App.
                   </li>
                   <li>
-                    <strong>Android (Chrome):</strong> Tap the <strong>⋮ Menu</strong> button and
-                    choose <strong>Add to Home screen</strong> or <strong>Install app</strong>.
+                    <strong>Desktop (Chrome / Edge):</strong> Click the <strong>Install</strong>{' '}
+                    icon in the address bar to run the Field App in its own app window.
                   </li>
                 </ol>
               </div>

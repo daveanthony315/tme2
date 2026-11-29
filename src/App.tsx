@@ -15,10 +15,12 @@ import {
   LogOut,
   Ruler,
   Shield,
+  Smartphone,
 } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CloudPlatformProvider, useCloudPlatform } from './context/CloudPlatformContext';
 import { EstimatorProvider, useEstimator } from './context/EstimatorContext';
+import { DEFAULT_BRAND_EMBLEM } from './domain/brandDefaults';
 import {
   BlueprintBackdrop,
   PdfPreviewModal,
@@ -77,7 +79,7 @@ const FIELD_USER_NAV: {
 ];
 
 const ThdrFieldAppShell: React.FC = () => {
-  const { route, setRoute, palette, cloudSyncState } = useEstimator();
+  const { route, setRoute, palette, cloudSyncState, settings } = useEstimator();
   const {
     setMode,
     setAdminSection,
@@ -91,7 +93,16 @@ const ThdrFieldAppShell: React.FC = () => {
     isPlatformOwner,
     isFieldUser,
     activeTenant,
+    publicProfile,
+    isStandaloneFieldLaunch,
+    isLockedStandaloneFieldHost,
+    exitStandaloneFieldMode,
   } = useCloudPlatform();
+
+  const fieldBrandEmblem =
+    publicProfile.squareEmblemUrl ||
+    settings.customHeaderEmblemPath ||
+    DEFAULT_BRAND_EMBLEM;
 
   // Enforce verified contractor authentication before exposing internal Field App tools or rates
   if (!authReady) {
@@ -109,47 +120,84 @@ const ThdrFieldAppShell: React.FC = () => {
   if (!user) {
     return (
       <BlueprintBackdrop>
-        <div className="flex-1 flex items-center justify-center p-5">
-          <div className="w-full max-w-md rounded-3xl bg-[#10243E]/78 backdrop-blur-md border border-sky-200/30 p-7 space-y-5 shadow-2xl text-white">
-            <div className="flex items-center gap-3">
-              <div className="h-11 w-11 rounded-2xl bg-orange-500/20 border border-orange-400/40 flex items-center justify-center text-orange-300">
-                <Lock className="h-5 w-5" />
-              </div>
-              <div>
-                <div className="text-[11px] font-bold uppercase tracking-widest text-orange-300">
-                  Contractor Field App
+        <div className="flex-1 flex flex-col items-center justify-center p-5 gap-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#10243E]/82 backdrop-blur-md border border-sky-200/30 p-7 space-y-5 shadow-2xl text-white">
+            <div className="flex items-center gap-3.5">
+              {isStandaloneFieldLaunch ? (
+                <img
+                  src={fieldBrandEmblem}
+                  alt={activeTenant.companyName}
+                  className="h-14 w-14 rounded-2xl object-contain bg-[#0B1E36]/75 border border-sky-200/30 p-1.5 shrink-0"
+                />
+              ) : (
+                <div className="h-11 w-11 rounded-2xl bg-orange-500/20 border border-orange-400/40 flex items-center justify-center text-orange-300 shrink-0">
+                  <Lock className="h-5 w-5" />
                 </div>
-                <h1 className="text-lg font-extrabold text-white">{activeTenant.companyName}</h1>
+              )}
+              <div className="min-w-0">
+                <div className="text-[11px] font-bold uppercase tracking-widest text-orange-300">
+                  {isStandaloneFieldLaunch ? 'Standalone Field App' : 'Contractor Field App'}
+                </div>
+                <h1 className="text-lg font-extrabold text-white truncate">
+                  {activeTenant.companyName}
+                </h1>
+                {isStandaloneFieldLaunch && (
+                  <p className="text-[11px] text-sky-200/75 truncate">
+                    The Mindless Estimator · Crew &amp; Job-Site Edition
+                  </p>
+                )}
               </div>
             </div>
-            <p className="text-xs text-sky-100/80 leading-relaxed">
+            <p className="text-xs text-sky-100/85 leading-relaxed">
               Sign in with your invited Google account to access job-site estimating, room
-              measurements, material calculators, and field shift time logging.
+              measurements, Crew Hub checklists &amp; messages, material calculators, and field
+              shift time logging.
             </p>
             {authError && (
               <div className="rounded-xl border border-red-400/40 bg-red-950/55 px-3.5 py-2.5 text-xs text-red-200 font-semibold">
                 {authError}
               </div>
             )}
-            <div className="flex flex-wrap gap-2.5">
+            <div className="flex flex-col gap-2.5">
               <button
                 type="button"
                 disabled={authBusy}
                 onClick={() => void signIn()}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-extrabold tracking-wide cursor-pointer shadow-lg"
               >
                 <LogIn className="h-4 w-4" />
-                {authBusy ? 'Signing In...' : 'Crew & Contractor Sign-In'}
+                {authBusy ? 'Signing In...' : 'Crew & Contractor Google Sign-In'}
               </button>
-              <button
-                type="button"
-                onClick={() => setMode('public_site')}
-                className="px-4 py-2.5 rounded-xl border border-sky-200/25 hover:bg-white/10 text-sky-100 text-xs font-bold cursor-pointer"
-              >
-                Back to Website
-              </button>
+
+              {isStandaloneFieldLaunch ? (
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-sky-200/15">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] text-sky-200/75 font-semibold">
+                    <Smartphone className="h-3.5 w-3.5 text-sky-300 shrink-0" />
+                    Add to phone home screen
+                  </span>
+                  <PWAInstallButton variant="field" />
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setMode('public_site')}
+                  className="w-full px-4 py-2.5 rounded-xl border border-sky-200/25 hover:bg-white/10 text-sky-100 text-xs font-bold cursor-pointer"
+                >
+                  Back to Website
+                </button>
+              )}
             </div>
           </div>
+
+          {isStandaloneFieldLaunch && !isLockedStandaloneFieldHost && (
+            <button
+              type="button"
+              onClick={() => exitStandaloneFieldMode('public_site')}
+              className="text-[11px] font-semibold text-sky-200/70 hover:text-white underline underline-offset-4 cursor-pointer"
+            >
+              Exit standalone preview &amp; open Customer Website
+            </button>
+          )}
         </div>
       </BlueprintBackdrop>
     );
@@ -158,10 +206,10 @@ const ThdrFieldAppShell: React.FC = () => {
   if (!isVerifiedContractor) {
     return (
       <BlueprintBackdrop>
-        <div className="flex-1 flex items-center justify-center p-5">
-          <div className="w-full max-w-md rounded-3xl bg-[#10243E]/78 backdrop-blur-md border border-sky-200/30 p-7 space-y-4 shadow-2xl text-white">
+        <div className="flex-1 flex flex-col items-center justify-center p-5 gap-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#10243E]/82 backdrop-blur-md border border-sky-200/30 p-7 space-y-4 shadow-2xl text-white">
             <div className="flex items-center gap-3">
-              <div className="h-11 w-11 rounded-2xl bg-amber-500/20 border border-amber-300/40 flex items-center justify-center text-amber-300">
+              <div className="h-11 w-11 rounded-2xl bg-amber-500/20 border border-amber-300/40 flex items-center justify-center text-amber-300 shrink-0">
                 <Lock className="h-5 w-5" />
               </div>
               <div>
@@ -186,15 +234,26 @@ const ThdrFieldAppShell: React.FC = () => {
                 <LogOut className="h-4 w-4" />
                 Switch Google Account
               </button>
-              <button
-                type="button"
-                onClick={() => setMode('public_site')}
-                className="px-4 py-2.5 rounded-xl border border-sky-200/25 hover:bg-white/10 text-sky-100 text-xs font-bold cursor-pointer"
-              >
-                Back to Website
-              </button>
+              {!isStandaloneFieldLaunch && (
+                <button
+                  type="button"
+                  onClick={() => setMode('public_site')}
+                  className="px-4 py-2.5 rounded-xl border border-sky-200/25 hover:bg-white/10 text-sky-100 text-xs font-bold cursor-pointer"
+                >
+                  Back to Website
+                </button>
+              )}
             </div>
           </div>
+          {isStandaloneFieldLaunch && !isLockedStandaloneFieldHost && (
+            <button
+              type="button"
+              onClick={() => exitStandaloneFieldMode('public_site')}
+              className="text-[11px] font-semibold text-sky-200/70 hover:text-white underline underline-offset-4 cursor-pointer"
+            >
+              Exit standalone preview &amp; open Customer Website
+            </button>
+          )}
         </div>
       </BlueprintBackdrop>
     );
@@ -240,7 +299,7 @@ const ThdrFieldAppShell: React.FC = () => {
 
   return (
     <BlueprintBackdrop>
-      {/* Compact Field-to-Web Bridge Bar */}
+      {/* Compact App Status / Bridge Bar */}
       <div
         className="w-full px-3 sm:px-4 py-1.5 border-b flex items-center justify-between gap-2 text-[11px] font-bold"
         style={{
@@ -250,8 +309,15 @@ const ThdrFieldAppShell: React.FC = () => {
         }}
       >
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-orange-400 uppercase tracking-wider shrink-0">
-            {isFieldUser ? 'Field Crew Mode' : 'Field App Mode'}
+          <span className="inline-flex items-center gap-1 text-orange-400 uppercase tracking-wider shrink-0">
+            {isStandaloneFieldLaunch && <Smartphone className="h-3 w-3 shrink-0" />}
+            {isStandaloneFieldLaunch
+              ? isFieldUser
+                ? 'Crew Field App'
+                : 'Standalone Field App'
+              : isFieldUser
+                ? 'Field Crew Mode'
+                : 'Field App Mode'}
           </span>
           <span className="hidden sm:inline opacity-60">·</span>
           <span className="hidden md:inline text-white/90 truncate">
@@ -259,32 +325,16 @@ const ThdrFieldAppShell: React.FC = () => {
           </span>
           <span className="hidden sm:inline opacity-60">·</span>
           <span className="hidden sm:inline truncate">
-            {user
-              ? cloudSyncState === 'syncing'
-                ? 'Syncing with Cloud...'
-                : 'Live Cloud Sync Active'
-              : 'Local Mode (Sign in to sync)'}
+            {cloudSyncState === 'syncing' ? 'Syncing with Cloud...' : 'Live Cloud Sync'}
           </span>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <PWAInstallButton variant="field" />
-          {!user ? (
-            <button
-              type="button"
-              disabled={authBusy}
-              onClick={() => void signIn()}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-orange-500/20 border border-orange-500/40 text-orange-300 hover:bg-orange-500/30 cursor-pointer"
-            >
-              <LogIn className="h-3 w-3" />
-              <span>{authBusy ? '...' : 'Cloud Sign-In'}</span>
-            </button>
-          ) : (
-            <span className="inline-flex items-center gap-1 text-emerald-400">
-              <Cloud className="h-3 w-3" />
-              <span className="hidden sm:inline">Synced</span>
-            </span>
-          )}
+          <span className="inline-flex items-center gap-1 text-emerald-400">
+            <Cloud className="h-3 w-3" />
+            <span className="hidden sm:inline">Synced</span>
+          </span>
 
           {isPlatformOwner && (
             <button
@@ -308,19 +358,44 @@ const ThdrFieldAppShell: React.FC = () => {
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-white cursor-pointer"
             >
               <LayoutDashboard className="h-3 w-3 text-orange-400" />
-              <span>Full Web Portal</span>
+              <span>{isStandaloneFieldLaunch ? 'Admin' : 'Full Web Portal'}</span>
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => setMode('public_site')}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-white/10 text-slate-300 hover:text-white cursor-pointer"
-            title="View Public Website"
-          >
-            <Globe className="h-3 w-3" />
-            <span className="hidden sm:inline">Website</span>
-          </button>
+          {!isStandaloneFieldLaunch ? (
+            <button
+              type="button"
+              onClick={() => setMode('public_site')}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-white/10 text-slate-300 hover:text-white cursor-pointer"
+              title="View Public Website"
+            >
+              <Globe className="h-3 w-3" />
+              <span className="hidden sm:inline">Website</span>
+            </button>
+          ) : (
+            <>
+              {!isFieldUser && !isLockedStandaloneFieldHost && (
+                <button
+                  type="button"
+                  onClick={() => exitStandaloneFieldMode('web_admin')}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-white/10 text-sky-200/80 hover:text-white cursor-pointer"
+                  title="Exit Standalone Field App Preview"
+                >
+                  <ArrowLeft className="h-3 w-3" />
+                  <span className="hidden sm:inline">Exit Preview</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-white/10 text-sky-200/80 hover:text-white cursor-pointer"
+                title={`Sign out (${user.email})`}
+              >
+                <LogOut className="h-3 w-3" />
+                <span className="hidden sm:inline">Sign Out</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 

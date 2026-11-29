@@ -121,6 +121,7 @@ export const WebAdminShell: React.FC = () => {
     activeTenantId,
     tenants,
     switchActiveTenant,
+    launchStandaloneFieldApp,
   } = useCloudPlatform();
   const { cloudSyncState, settings } = useEstimator();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -228,18 +229,18 @@ export const WebAdminShell: React.FC = () => {
           </div>
           <p className="text-xs text-sky-100/80 leading-relaxed">
             Your account on <span className="font-bold text-white">{activeTenant.companyName}</span>{' '}
-            is scoped to field estimates, room measurements, material calculators, and daily time
-            logging. Admin pricing, financials, and storefront controls require Contractor Admin
-            access.
+            is scoped to field estimates, room measurements, Crew Hub checklists &amp; messages,
+            material calculators, and daily time logging. Admin pricing, financials, and storefront
+            controls require Contractor Admin access.
           </p>
           <div className="flex flex-wrap gap-2.5 pt-1">
             <button
               type="button"
-              onClick={() => setMode('field_app')}
+              onClick={() => launchStandaloneFieldApp()}
               className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
             >
               <Smartphone className="h-4 w-4" />
-              Open Field App
+              Open Standalone Field App
             </button>
             <button
               type="button"
@@ -447,11 +448,11 @@ export const WebAdminShell: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => setMode('field_app')}
+          onClick={() => launchStandaloneFieldApp()}
           className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold cursor-pointer"
         >
           <Smartphone className="h-4 w-4 text-orange-400 shrink-0" />
-          Streamlined Field App
+          Standalone Field App
         </button>
         <button
           type="button"

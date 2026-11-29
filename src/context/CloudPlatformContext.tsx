@@ -84,10 +84,28 @@ function writeLocal(key: string, value: unknown) {
   }
 }
 
+function isDedicatedFieldHost(host: string): boolean {
+  const h = host.toLowerCase();
+  return h.startsWith('field.') || h.startsWith('app.') || h.startsWith('crew.');
+}
+
+function isStandaloneDisplayMode(): boolean {
+  try {
+    return (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (window.navigator as unknown as { standalone?: boolean }).standalone === true
+    );
+  } catch {
+    return false;
+  }
+}
+
 function parseInitialRouteFromUrl(): {
   mode: WorkspaceMode;
   shareId: string | null;
   tenantSlug: string | null;
+  standaloneField: boolean;
+  lockedToFieldHost: boolean;
 } {
   try {
     const params = new URLSearchParams(window.location.search);
@@ -97,22 +115,87 @@ function parseInitialRouteFromUrl(): {
         ? tenantParam.toLowerCase()
         : null;
 
+    const host = window.location.hostname || '';
+    const pathname = (window.location.pathname || '/').toLowerCase().replace(/\/+$/, '') || '/';
+    const dedicatedHost = isDedicatedFieldHost(host);
+    const installedStandalone = isStandaloneDisplayMode();
+    const explicitStandalone =
+      params.get('standalone') === '1' ||
+      params.get('launch') === 'field' ||
+      pathname === '/field' ||
+      pathname === '/app';
+
     if (params.get('privacy') === '1') {
-      return { mode: 'privacy_policy', shareId: null, tenantSlug };
+      return {
+        mode: 'privacy_policy',
+        shareId: null,
+        tenantSlug,
+        standaloneField: false,
+        lockedToFieldHost: dedicatedHost || installedStandalone,
+      };
     }
 
     const propParam = params.get('proposal');
     if (propParam && /^[a-zA-Z0-9_-]{3,128}$/.test(propParam)) {
-      return { mode: 'client_proposal', shareId: propParam, tenantSlug };
+      return {
+        mode: 'client_proposal',
+        shareId: propParam,
+        tenantSlug,
+        standaloneField: false,
+        lockedToFieldHost: dedicatedHost || installedStandalone,
+      };
     }
+
     const modeParam = params.get('mode');
-    if (modeParam === 'owner') return { mode: 'platform_owner', shareId: null, tenantSlug };
-    if (modeParam === 'admin') return { mode: 'web_admin', shareId: null, tenantSlug };
-    if (modeParam === 'field') return { mode: 'field_app', shareId: null, tenantSlug };
+    if (modeParam === 'owner') {
+      return {
+        mode: 'platform_owner',
+        shareId: null,
+        tenantSlug,
+        standaloneField: false,
+        lockedToFieldHost: dedicatedHost || installedStandalone,
+      };
+    }
+    if (modeParam === 'admin') {
+      return {
+        mode: 'web_admin',
+        shareId: null,
+        tenantSlug,
+        standaloneField: false,
+        lockedToFieldHost: dedicatedHost || installedStandalone,
+      };
+    }
+
+    // Standalone Field App auto-launch via dedicated subdomain, installed PWA, /field path, or ?standalone=1
+    if (dedicatedHost || installedStandalone || explicitStandalone) {
+      return {
+        mode: 'field_app',
+        shareId: null,
+        tenantSlug,
+        standaloneField: true,
+        lockedToFieldHost: dedicatedHost || installedStandalone,
+      };
+    }
+
+    if (modeParam === 'field') {
+      return {
+        mode: 'field_app',
+        shareId: null,
+        tenantSlug,
+        standaloneField: false,
+        lockedToFieldHost: false,
+      };
+    }
   } catch {
     // ignore
   }
-  return { mode: 'public_site', shareId: null, tenantSlug: null };
+  return {
+    mode: 'public_site',
+    shareId: null,
+    tenantSlug: null,
+    standaloneField: false,
+    lockedToFieldHost: false,
+  };
 }
 
 function isPreviewOrLocalHost(host: string): boolean {
@@ -255,9 +338,14 @@ export interface CloudPlatformContextValue {
   revokeTenantMember: (tenantId: string, memberUid: string) => Promise<void>;
   cancelTenantInvite: (tenantId: string, inviteKey: string) => Promise<void>;
 
-  // Navigation Mode
+  // Navigation Mode & Standalone Field App Launch
   mode: WorkspaceMode;
   setMode: (next: WorkspaceMode) => void;
+  isStandaloneFieldLaunch: boolean;
+  isLockedStandaloneFieldHost: boolean;
+  launchStandaloneFieldApp: (tenantSlugOverride?: string) => void;
+  exitStandaloneFieldMode: (targetMode?: WorkspaceMode) => void;
+  buildStandaloneFieldUrl: (tenantSlugOverride?: string) => string;
   adminSection: WebAdminSection;
   setAdminSection: (section: WebAdminSection) => void;
   ownerSection: PlatformOwnerSection;
@@ -402,6 +490,10 @@ const CloudPlatformContext = createContext<CloudPlatformContextValue | null>(nul
 export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const initial = useMemo(() => parseInitialRouteFromUrl(), []);
   const [mode, setModeState] = useState<WorkspaceMode>(initial.mode);
+  const [isStandaloneFieldLaunch, setIsStandaloneFieldLaunch] = useState<boolean>(
+    initial.standaloneField
+  );
+  const isLockedStandaloneFieldHost = initial.lockedToFieldHost;
   const [adminSection, setAdminSection] = useState<WebAdminSection>('dashboard');
   const [ownerSection, setOwnerSection] = useState<PlatformOwnerSection>('contractors');
   const [activeShareId, setActiveShareId] = useState<string | null>(initial.shareId);
@@ -552,9 +644,19 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
           if (active) setTenantResolving(false);
           return;
         }
-        const candidates = [normalizeHostname(rawHost)];
-        if (candidates[0].startsWith('www.')) {
-          candidates.push(candidates[0].slice(4));
+        const normalized = normalizeHostname(rawHost);
+        const candidates = [normalized];
+        if (normalized.startsWith('www.')) {
+          candidates.push(normalized.slice(4));
+        } else if (
+          normalized.startsWith('app.') ||
+          normalized.startsWith('field.') ||
+          normalized.startsWith('crew.')
+        ) {
+          const rootDomain = normalized.replace(/^(app|field|crew)\./, '');
+          if (rootDomain && rootDomain.includes('.')) {
+            candidates.push(rootDomain);
+          }
         }
         for (const host of candidates) {
           const snap = await getDoc(doc(db, 'domainBindings', hostnameToDocId(host)));
@@ -631,16 +733,18 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, [activeTenantId]);
 
-  // Dynamic browser tab title for white-label storefront
+  // Dynamic browser tab title for white-label storefront & standalone Field App
   useEffect(() => {
-    if (mode === 'public_site') {
+    if (isStandaloneFieldLaunch && mode === 'field_app') {
+      document.title = `${activeTenant.companyName || 'The Mindless Estimator'} — Field App`;
+    } else if (mode === 'public_site') {
       document.title = `${publicProfile.companyName || 'The Mindless Estimator'} — Project Estimator`;
     } else if (mode === 'platform_owner') {
       document.title = 'Platform Owner Console — The Mindless Estimator';
     } else {
       document.title = 'The Mindless Estimator';
     }
-  }, [mode, publicProfile.companyName]);
+  }, [mode, isStandaloneFieldLaunch, activeTenant.companyName, publicProfile.companyName]);
 
   // 4. Platform Owner bootstrap (ensure Founding Tenant, domain bindings, and master templates exist) + live platform listeners
   useEffect(() => {
@@ -1274,26 +1378,99 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, [authReady, user, isVerifiedContractor, isContractorAdmin, isPlatformOwner, activeTenantId]);
 
-  const setMode = useCallback((next: WorkspaceMode) => {
-    setModeState(next);
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.delete('proposal');
-      url.searchParams.delete('privacy');
-      if (next === 'platform_owner') url.searchParams.set('mode', 'owner');
-      else if (next === 'web_admin') url.searchParams.set('mode', 'admin');
-      else if (next === 'field_app') url.searchParams.set('mode', 'field');
-      else if (next === 'privacy_policy') {
-        url.searchParams.delete('mode');
-        url.searchParams.set('privacy', '1');
-      } else {
-        url.searchParams.delete('mode');
+  const setMode = useCallback(
+    (next: WorkspaceMode) => {
+      setModeState(next);
+      const keepStandalone = next === 'field_app' && (isStandaloneFieldLaunch || isLockedStandaloneFieldHost);
+      if (next !== 'field_app') {
+        setIsStandaloneFieldLaunch(false);
       }
-      window.history.replaceState({}, '', url.toString());
-    } catch {
-      // ignore sandboxed iframe errors
-    }
-  }, []);
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('proposal');
+        url.searchParams.delete('privacy');
+        url.searchParams.delete('launch');
+        if (next === 'platform_owner') {
+          url.searchParams.set('mode', 'owner');
+          url.searchParams.delete('standalone');
+        } else if (next === 'web_admin') {
+          url.searchParams.set('mode', 'admin');
+          url.searchParams.delete('standalone');
+        } else if (next === 'field_app') {
+          url.searchParams.set('mode', 'field');
+          if (keepStandalone) url.searchParams.set('standalone', '1');
+          else url.searchParams.delete('standalone');
+        } else if (next === 'privacy_policy') {
+          url.searchParams.delete('mode');
+          url.searchParams.delete('standalone');
+          url.searchParams.set('privacy', '1');
+        } else {
+          url.searchParams.delete('mode');
+          url.searchParams.delete('standalone');
+        }
+        window.history.replaceState({}, '', url.toString());
+      } catch {
+        // ignore sandboxed iframe errors
+      }
+    },
+    [isStandaloneFieldLaunch, isLockedStandaloneFieldHost]
+  );
+
+  const launchStandaloneFieldApp = useCallback(
+    (tenantSlugOverride?: string) => {
+      const targetSlug = tenantSlugOverride ? slugifyTenantId(tenantSlugOverride) : activeTenantId;
+      if (tenantSlugOverride && targetSlug !== activeTenantId) {
+        setActiveTenantId(targetSlug);
+      }
+      setIsStandaloneFieldLaunch(true);
+      setModeState('field_app');
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('proposal');
+        url.searchParams.delete('privacy');
+        url.searchParams.delete('launch');
+        url.searchParams.set('mode', 'field');
+        url.searchParams.set('standalone', '1');
+        if (targetSlug === FOUNDING_TENANT_ID) url.searchParams.delete('tenant');
+        else url.searchParams.set('tenant', targetSlug);
+        window.history.replaceState({}, '', url.toString());
+      } catch {
+        // ignore
+      }
+    },
+    [activeTenantId]
+  );
+
+  const exitStandaloneFieldMode = useCallback(
+    (targetMode: WorkspaceMode = 'web_admin') => {
+      setIsStandaloneFieldLaunch(false);
+      setModeState(targetMode);
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('standalone');
+        url.searchParams.delete('launch');
+        if (targetMode === 'web_admin') url.searchParams.set('mode', 'admin');
+        else if (targetMode === 'platform_owner') url.searchParams.set('mode', 'owner');
+        else if (targetMode === 'field_app') url.searchParams.set('mode', 'field');
+        else url.searchParams.delete('mode');
+        window.history.replaceState({}, '', url.toString());
+      } catch {
+        // ignore
+      }
+    },
+    []
+  );
+
+  const buildStandaloneFieldUrl = useCallback(
+    (tenantSlugOverride?: string) => {
+      const slug = tenantSlugOverride ? slugifyTenantId(tenantSlugOverride) : activeTenant.slug;
+      const origin = typeof window !== 'undefined' ? window.location.origin : '';
+      return slug === FOUNDING_TENANT_ID
+        ? `${origin}/?mode=field&standalone=1`
+        : `${origin}/?tenant=${encodeURIComponent(slug)}&mode=field&standalone=1`;
+    },
+    [activeTenant.slug]
+  );
 
   const switchActiveTenant = useCallback((tenantId: string) => {
     const cleanId = slugifyTenantId(tenantId);
@@ -2840,6 +3017,11 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     cancelTenantInvite,
     mode,
     setMode,
+    isStandaloneFieldLaunch,
+    isLockedStandaloneFieldHost,
+    launchStandaloneFieldApp,
+    exitStandaloneFieldMode,
+    buildStandaloneFieldUrl,
     adminSection,
     setAdminSection,
     ownerSection,

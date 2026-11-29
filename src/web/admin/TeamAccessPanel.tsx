@@ -6,6 +6,7 @@ import {
   Mail,
   Shield,
   ShieldAlert,
+  Smartphone,
   Trash2,
   UserPlus,
   Users,
@@ -40,6 +41,8 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
     updateTenantMemberRole,
     revokeTenantMember,
     cancelTenantInvite,
+    launchStandaloneFieldApp,
+    buildStandaloneFieldUrl,
   } = useCloudPlatform();
   const { showSnackbar } = useEstimator();
 
@@ -89,10 +92,16 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
   const handleCopyInviteLink = async (inviteRole: TenantMemberRole) => {
     try {
       const origin = window.location.origin;
-      const modeParam = inviteRole === 'contractor_admin' ? 'admin' : 'field';
-      const url = `${origin}/?tenant=${encodeURIComponent(targetSlug)}&mode=${modeParam}`;
+      const url =
+        inviteRole === 'contractor_field'
+          ? buildStandaloneFieldUrl(targetSlug)
+          : `${origin}/?tenant=${encodeURIComponent(targetSlug)}&mode=admin`;
       await navigator.clipboard.writeText(url);
-      showSnackbar('Copied contractor sign-in link to clipboard');
+      showSnackbar(
+        inviteRole === 'contractor_field'
+          ? 'Copied standalone Field App install & sign-in link'
+          : 'Copied Contractor Admin sign-in link to clipboard'
+      );
     } catch {
       showSnackbar('Could not copy sign-in link');
     }
@@ -126,14 +135,42 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void handleCopyInviteLink('contractor_field')}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-200/25 bg-[#0B1C32]/55 hover:bg-[#1C395B]/75 text-sky-100 text-xs font-bold cursor-pointer"
-        >
-          <Copy className="h-3.5 w-3.5 text-orange-400" />
-          Copy Field App Link
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => launchStandaloneFieldApp(targetSlug)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+          >
+            <Smartphone className="h-3.5 w-3.5" />
+            Launch Standalone Field App
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleCopyInviteLink('contractor_field')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-200/25 bg-[#0B1C32]/55 hover:bg-[#1C395B]/75 text-sky-100 text-xs font-bold cursor-pointer"
+          >
+            <Copy className="h-3.5 w-3.5 text-orange-400" />
+            Copy Crew Install Link
+          </button>
+        </div>
+      </div>
+
+      {/* Standalone Field App Launch & Subdomain Ready Strip */}
+      <div className="rounded-xl border border-sky-200/20 bg-[#0B1C32]/50 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="space-y-0.5 min-w-0">
+          <div className="font-extrabold text-sky-100 flex items-center gap-1.5">
+            <Smartphone className="h-3.5 w-3.5 text-orange-400 shrink-0" />
+            Standalone Field App Launch Ready
+          </div>
+          <p className="text-[11px] text-sky-100/75 leading-relaxed">
+            Text the Crew Install Link to Android or iPhone devices — installing to the home screen
+            or visiting{' '}
+            <span className="font-mono text-white">
+              app.{activeTenant.primaryDomain || 'thehousedrcny.com'}
+            </span>{' '}
+            opens directly into the Field App without showing the customer website.
+          </p>
+        </div>
       </div>
 
       {/* Role Capability Legend */}

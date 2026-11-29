@@ -254,8 +254,29 @@ export interface EstimatorContextValue {
 
 const EstimatorContext = createContext<EstimatorContextValue | null>(null);
 
+const SHORTCUT_ROUTES: AppRoute[] = [
+  'home',
+  'estimator',
+  'materials',
+  'crew_hub',
+  'field_time_log',
+  'customers',
+];
+
+function getInitialFieldRoute(): AppRoute {
+  try {
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    if (tab && SHORTCUT_ROUTES.includes(tab as AppRoute)) {
+      return tab as AppRoute;
+    }
+  } catch {
+    // ignore
+  }
+  return 'home';
+}
+
 export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [routeHistory, setRouteHistory] = useState<AppRoute[]>(['home']);
+  const [routeHistory, setRouteHistory] = useState<AppRoute[]>(() => [getInitialFieldRoute()]);
   const route = routeHistory[routeHistory.length - 1];
 
   const [settings, setSettings] = useState<AppSettings>(() => {
