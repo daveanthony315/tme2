@@ -1889,6 +1889,7 @@ export type AppRoute =
   | 'saved_estimates'
   | 'proposals'
   | 'proposal_builder'
+  | 'google_workspace'
   | 'price_book'
   | 'materials'
   | 'customers'

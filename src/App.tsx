@@ -7,6 +7,7 @@ import {
   Clock,
   Cloud,
   FileCheck2,
+  FileText,
   Globe,
   Home,
   LayoutDashboard,
@@ -42,6 +43,7 @@ import { PublicWebsiteView } from './web/PublicWebsiteView';
 import { ClientProposalView } from './web/ClientProposalView';
 import { WebAdminShell } from './web/admin/WebAdminShell';
 import { PlatformOwnerConsole } from './web/admin/PlatformOwnerConsole';
+import { GoogleWorkspaceHub } from './components/GoogleWorkspaceHub';
 import { AppRoute, ColorHexCodec, DocumentType } from './types/models';
 
 const ADMIN_DESKTOP_NAV: {
@@ -52,19 +54,24 @@ const ADMIN_DESKTOP_NAV: {
   { route: 'home', label: 'Home', icon: Home },
   { route: 'estimator', label: 'Estimate', icon: Ruler },
   { route: 'proposals', label: 'Proposals', icon: FileCheck2 },
+  { route: 'google_workspace', label: 'Forms & Docs', icon: FileText },
   { route: 'price_book', label: 'Price Book', icon: BookOpen },
   { route: 'materials', label: 'Materials', icon: Calculator },
   { route: 'crew_hub', label: 'Crew Hub', icon: ClipboardCheck },
   { route: 'field_time_log', label: 'Time Log', icon: Clock },
 ];
 
-const ADMIN_MOBILE_NAV = [
-  ADMIN_DESKTOP_NAV[0],
-  ADMIN_DESKTOP_NAV[1],
-  ADMIN_DESKTOP_NAV[2],
-  ADMIN_DESKTOP_NAV[5],
-  ADMIN_DESKTOP_NAV[6],
+const ADMIN_MOBILE_NAV_ROUTES: AppRoute[] = [
+  'home',
+  'estimator',
+  'proposals',
+  'crew_hub',
+  'field_time_log',
 ];
+
+const ADMIN_MOBILE_NAV = ADMIN_MOBILE_NAV_ROUTES.map(
+  (r) => ADMIN_DESKTOP_NAV.find((item) => item.route === r)!
+);
 
 const FIELD_USER_NAV: {
   route: AppRoute;
@@ -283,6 +290,8 @@ const ThdrFieldAppShell: React.FC = () => {
         ) : (
           <EstimatorScreen modeDocType={DocumentType.PROPOSAL} />
         );
+      case 'google_workspace':
+        return isFieldUser ? <HomeScreen /> : <GoogleWorkspaceHub variant="field" />;
       case 'price_book':
         return isFieldUser ? <HomeScreen /> : <PriceBookScreen />;
       case 'materials':

@@ -6,6 +6,7 @@ import {
   Clock,
   FileCheck2,
   FilePlus2,
+  FileText,
   FolderOpen,
   Settings,
   Users,
@@ -316,6 +317,13 @@ export const HomeScreen: React.FC = () => {
                     'Manage client contacts, job addresses, notes, and launch prefilled estimates or proposals.',
                   icon: Users,
                   route: 'customers' as const,
+                },
+                {
+                  title: 'Google Forms & Docs',
+                  subtitle:
+                    'Create intake forms, convert form responses into estimates, and export estimates or proposals to Google Docs.',
+                  icon: FileText,
+                  route: 'google_workspace' as const,
                 },
                 {
                   title: 'Settings & PDF Studio',

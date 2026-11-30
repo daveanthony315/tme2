@@ -32,6 +32,7 @@ export type WebAdminSection =
   | 'saved_estimates'
   | 'proposals'
   | 'proposal_builder'
+  | 'google_workspace'
   | 'leads'
   | 'price_book'
   | 'customers'

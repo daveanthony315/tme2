@@ -7,6 +7,7 @@ import {
   Cloud,
   FileCheck2,
   FileSpreadsheet,
+  FileText,
   Globe,
   Inbox,
   LayoutDashboard,
@@ -44,6 +45,7 @@ import {
 import { AdminReportsSection } from './AdminReportsSection';
 import { AdminTimeManagementSection } from './AdminTimeManagementSection';
 import { AdminCrewHubSection } from './AdminCrewHubSection';
+import { GoogleWorkspaceHub } from '../../components/GoogleWorkspaceHub';
 
 interface NavGroup {
   groupLabel: string;
@@ -67,6 +69,7 @@ const ADMIN_NAV_GROUPS: NavGroup[] = [
       { id: 'saved_estimates', label: 'Saved Estimates', icon: FileSpreadsheet },
       { id: 'proposals', label: 'Proposals', icon: FileCheck2 },
       { id: 'leads', label: 'Website Leads', icon: Inbox },
+      { id: 'google_workspace', label: 'Google Forms & Docs', icon: FileText },
     ],
   },
   {
@@ -92,6 +95,7 @@ const SECTION_TITLES: Record<WebAdminSection, string> = {
   saved_estimates: 'Saved Estimates',
   proposals: 'Proposals',
   proposal_builder: 'Proposal Builder',
+  google_workspace: 'Google Forms & Docs',
   leads: 'Website Leads',
   price_book: 'Price Book',
   customers: 'Customers',
@@ -322,6 +326,8 @@ export const WebAdminShell: React.FC = () => {
         return <AdminDocumentsTableSection docType={DocumentType.PROPOSAL} />;
       case 'proposal_builder':
         return <AdminEstimateBuilderSection modeDocType={DocumentType.PROPOSAL} />;
+      case 'google_workspace':
+        return <GoogleWorkspaceHub variant="admin" />;
       case 'leads':
         return <AdminLeadsSection />;
       case 'price_book':
