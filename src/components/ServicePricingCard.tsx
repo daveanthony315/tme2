@@ -146,6 +146,11 @@ export const ServicePricingCard: React.FC<{
               {chosen.item}
             </div>
           )}
+          {sel.selectedSubcategories.length > 0 && (
+            <div className="mt-1 text-xs font-semibold" style={{ color: palette.accent }}>
+              Subcategories: {sel.selectedSubcategories.join(', ')}
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-2 shrink-0">

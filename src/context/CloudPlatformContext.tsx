@@ -89,6 +89,16 @@ function isDedicatedFieldHost(host: string): boolean {
   return h.startsWith('field.') || h.startsWith('app.') || h.startsWith('crew.');
 }
 
+function isCapacitorNativePlatform(): boolean {
+  try {
+    const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
+      .Capacitor;
+    return typeof cap?.isNativePlatform === 'function' && cap.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
+
 function isStandaloneDisplayMode(): boolean {
   try {
     return (
@@ -118,7 +128,9 @@ function parseInitialRouteFromUrl(): {
     const host = window.location.hostname || '';
     const pathname = (window.location.pathname || '/').toLowerCase().replace(/\/+$/, '') || '/';
     const dedicatedHost = isDedicatedFieldHost(host);
+    const nativeApp = isCapacitorNativePlatform();
     const installedStandalone = isStandaloneDisplayMode();
+    const lockedToFieldHost = dedicatedHost || installedStandalone || nativeApp;
     const explicitStandalone =
       params.get('standalone') === '1' ||
       params.get('launch') === 'field' ||
@@ -131,7 +143,7 @@ function parseInitialRouteFromUrl(): {
         shareId: null,
         tenantSlug,
         standaloneField: false,
-        lockedToFieldHost: dedicatedHost || installedStandalone,
+        lockedToFieldHost,
       };
     }
 
@@ -142,38 +154,38 @@ function parseInitialRouteFromUrl(): {
         shareId: propParam,
         tenantSlug,
         standaloneField: false,
-        lockedToFieldHost: dedicatedHost || installedStandalone,
+        lockedToFieldHost,
       };
     }
 
     const modeParam = params.get('mode');
-    if (modeParam === 'owner') {
+    if (!nativeApp && modeParam === 'owner') {
       return {
         mode: 'platform_owner',
         shareId: null,
         tenantSlug,
         standaloneField: false,
-        lockedToFieldHost: dedicatedHost || installedStandalone,
+        lockedToFieldHost,
       };
     }
-    if (modeParam === 'admin') {
+    if (!nativeApp && modeParam === 'admin') {
       return {
         mode: 'web_admin',
         shareId: null,
         tenantSlug,
         standaloneField: false,
-        lockedToFieldHost: dedicatedHost || installedStandalone,
+        lockedToFieldHost,
       };
     }
 
-    // Standalone Field App auto-launch via dedicated subdomain, installed PWA, /field path, or ?standalone=1
-    if (dedicatedHost || installedStandalone || explicitStandalone) {
+    // Standalone Field App auto-launch via native Android shell, dedicated subdomain, installed PWA, /field path, or ?standalone=1
+    if (lockedToFieldHost || explicitStandalone) {
       return {
         mode: 'field_app',
         shareId: null,
         tenantSlug,
         standaloneField: true,
-        lockedToFieldHost: dedicatedHost || installedStandalone,
+        lockedToFieldHost,
       };
     }
 

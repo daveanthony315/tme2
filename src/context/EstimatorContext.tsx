@@ -144,11 +144,18 @@ export interface EstimatorContextValue {
   // Estimator Draft actions
   startNewEstimate: (customer?: Customer | null) => void;
   startNewProposal: (customer?: Customer | null) => void;
+  openEstimateWorkspace: () => void;
+  ensureDraftDocType: (docType: DocumentType) => void;
   setDraftDocType: (docType: DocumentType) => void;
   setDraftField: (patch: Partial<EstimateDraft>) => void;
   assignCustomerToDraft: (customer: Customer | null) => void;
   setEstimateSide: (side: EstimateSide) => void;
-  addRoom: (roomName: string, side: EstimateSide) => void;
+  addRoom: (
+    roomName: string,
+    side: EstimateSide,
+    initialServices?: string[],
+    initialSubcategories?: Record<string, string[]>
+  ) => string;
   updateRoom: (roomId: string, updater: (r: EstimateRoom) => EstimateRoom) => void;
   removeRoom: (roomId: string) => void;
   toggleRoomExpanded: (roomId: string) => void;
@@ -520,10 +527,34 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, [draft.rooms, draft.manualMaterials, draft.discountText, draft.taxText, priceBook, settings]);
 
   const headerStatus = useMemo(() => {
+    if (route === 'proposals') {
+      const proposalCount = savedProposals.filter((p) => p.docType === DocumentType.PROPOSAL).length;
+      return `${proposalCount} Proposal${proposalCount === 1 ? '' : 's'}`;
+    }
+    if (route === 'saved_estimates') {
+      const estimateCount = savedProposals.filter((p) => p.docType === DocumentType.ESTIMATE).length;
+      return `${estimateCount} Estimate${estimateCount === 1 ? '' : 's'}`;
+    }
+    if (route === 'proposal_builder') {
+      if (draft.rooms.length === 0) return `Proposal · ${priceBook.length} PB items`;
+      return `Proposal · ${draft.rooms.length} room${draft.rooms.length === 1 ? '' : 's'} · ${EstimatorEngine.formatMoney(takeoff.grandTotal, settings.currencySymbol)}`;
+    }
+    if (route === 'estimator') {
+      if (draft.rooms.length === 0) return `Estimate · ${priceBook.length} PB items`;
+      return `Estimate · ${draft.rooms.length} room${draft.rooms.length === 1 ? '' : 's'} · ${EstimatorEngine.formatMoney(takeoff.grandTotal, settings.currencySymbol)}`;
+    }
     const type = documentTypeTitle(draft.docType);
     if (draft.rooms.length === 0) return `${type} · ${priceBook.length} PB items`;
     return `${type} · ${draft.rooms.length} room${draft.rooms.length === 1 ? '' : 's'} · ${EstimatorEngine.formatMoney(takeoff.grandTotal, settings.currencySymbol)}`;
-  }, [draft.docType, draft.rooms.length, priceBook.length, takeoff.grandTotal, settings.currencySymbol]);
+  }, [
+    route,
+    savedProposals,
+    draft.docType,
+    draft.rooms.length,
+    priceBook.length,
+    takeoff.grandTotal,
+    settings.currencySymbol,
+  ]);
 
   // Draft operations
   const startNewDocument = useCallback(
@@ -534,7 +565,7 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         next.customer = customer.name;
       }
       setDraft(next);
-      setRoute('estimator');
+      setRoute(docType === DocumentType.PROPOSAL ? 'proposal_builder' : 'estimator');
       showSnackbar(
         customer
           ? `Started new ${documentTypeTitle(docType).toLowerCase()} for ${customer.name}`
@@ -553,6 +584,21 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     (customer?: Customer | null) => startNewDocument(DocumentType.PROPOSAL, customer),
     [startNewDocument]
   );
+
+  const ensureDraftDocType = useCallback(
+    (docType: DocumentType) => {
+      setDraft((prev) => {
+        if (prev.docType === docType) return prev;
+        return createInitialDraft(settings, docType);
+      });
+    },
+    [settings]
+  );
+
+  const openEstimateWorkspace = useCallback(() => {
+    ensureDraftDocType(DocumentType.ESTIMATE);
+    setRoute('estimator');
+  }, [ensureDraftDocType, setRoute]);
 
   const setDraftDocType = useCallback((docType: DocumentType) => {
     setDraft((prev) => ({
@@ -583,28 +629,52 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setDraft((prev) => ({ ...prev, estimateSide: side }));
   }, []);
 
-  const addRoom = useCallback((roomName: string, side: EstimateSide) => {
-    const newRoom: EstimateRoom = {
-      id: `room_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      name: roomName,
-      side,
-      lengthFt: 0,
-      widthFt: 0,
-      heightFt: side === EstimateSide.INTERIOR ? 8 : 0,
-      fenceLF: 0,
-      doors: 0,
-      windows: 0,
-      condition: '',
-      roomNotes: '',
-      expanded: true,
-      services: [],
-      serviceSelections: {},
-    };
-    setDraft((prev) => ({
-      ...prev,
-      rooms: [...prev.rooms, newRoom],
-    }));
-  }, []);
+  const addRoom = useCallback(
+    (
+      roomName: string,
+      side: EstimateSide,
+      initialServices: string[] = [],
+      initialSubcategories: Record<string, string[]> = {}
+    ): string => {
+      const uniqueServices = Array.from(new Set(initialServices.filter(Boolean)));
+      const initialSelections: Record<string, RoomServiceSelection> = {};
+      for (const svc of uniqueServices) {
+        const baseSel = createRoomServiceSelection(svc);
+        const pickedSubs = Array.from(new Set((initialSubcategories[svc] ?? []).filter(Boolean)));
+        initialSelections[svc] = {
+          ...baseSel,
+          selectedSubcategories: pickedSubs,
+        };
+      }
+      const newId = `room_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const baseRoom: EstimateRoom = {
+        id: newId,
+        name: roomName,
+        side,
+        lengthFt: 0,
+        widthFt: 0,
+        heightFt: side === EstimateSide.INTERIOR ? 8 : 0,
+        fenceLF: 0,
+        doors: 0,
+        windows: 0,
+        condition: '',
+        roomNotes: '',
+        expanded: true,
+        services: uniqueServices,
+        serviceSelections: initialSelections,
+      };
+      const syncedRoom =
+        uniqueServices.length > 0
+          ? EstimatorEngine.syncRoomServiceSelections(baseRoom, priceBook)
+          : baseRoom;
+      setDraft((prev) => ({
+        ...prev,
+        rooms: [...prev.rooms, syncedRoom],
+      }));
+      return newId;
+    },
+    [priceBook]
+  );
 
   const updateRoom = useCallback(
     (roomId: string, updater: (r: EstimateRoom) => EstimateRoom) => {
@@ -815,7 +885,9 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           rooms: syncedRooms,
         });
         if (navigateToFieldEstimator) {
-          setRoute('estimator');
+          setRoute(
+            proposal.docType === DocumentType.PROPOSAL ? 'proposal_builder' : 'estimator'
+          );
         }
         showSnackbar(`Loaded ${documentTypeTitle(proposal.docType)}: ${proposal.project}`);
       } catch {
@@ -938,7 +1010,7 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           void upsertEstimateToCloud(activeTenantId, user.uid, converted, record, targetTakeoff);
         }
         if (navigateToFieldEstimator) {
-          setRoute('estimator');
+          setRoute('proposal_builder');
         }
         showSnackbar(`Converted estimate to Proposal #${nextId}`);
       } catch {
@@ -1587,6 +1659,8 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     printSavedProposal,
     startNewEstimate,
     startNewProposal,
+    openEstimateWorkspace,
+    ensureDraftDocType,
     setDraftDocType,
     setDraftField,
     assignCustomerToDraft,

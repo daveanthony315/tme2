@@ -91,6 +91,7 @@ const SECTION_TITLES: Record<WebAdminSection, string> = {
   estimate_builder: 'Estimate Builder',
   saved_estimates: 'Saved Estimates',
   proposals: 'Proposals',
+  proposal_builder: 'Proposal Builder',
   leads: 'Website Leads',
   price_book: 'Price Book',
   customers: 'Customers',
@@ -123,7 +124,7 @@ export const WebAdminShell: React.FC = () => {
     switchActiveTenant,
     launchStandaloneFieldApp,
   } = useCloudPlatform();
-  const { cloudSyncState, settings } = useEstimator();
+  const { cloudSyncState, settings, ensureDraftDocType } = useEstimator();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const sidebarEmblemSrc =
@@ -314,11 +315,13 @@ export const WebAdminShell: React.FC = () => {
       case 'estimating':
         return <AdminEstimatingHubSection />;
       case 'estimate_builder':
-        return <AdminEstimateBuilderSection />;
+        return <AdminEstimateBuilderSection modeDocType={DocumentType.ESTIMATE} />;
       case 'saved_estimates':
         return <AdminDocumentsTableSection docType={DocumentType.ESTIMATE} />;
       case 'proposals':
         return <AdminDocumentsTableSection docType={DocumentType.PROPOSAL} />;
+      case 'proposal_builder':
+        return <AdminEstimateBuilderSection modeDocType={DocumentType.PROPOSAL} />;
       case 'leads':
         return <AdminLeadsSection />;
       case 'price_book':
@@ -372,12 +375,17 @@ export const WebAdminShell: React.FC = () => {
             <div className="space-y-0.5">
               {group.items.map((item) => {
                 const Icon = item.icon;
-                const active = adminSection === item.id;
+                const active =
+                  adminSection === item.id ||
+                  (item.id === 'proposals' && adminSection === 'proposal_builder');
                 return (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => {
+                      if (item.id === 'estimate_builder') {
+                        ensureDraftDocType(DocumentType.ESTIMATE);
+                      }
                       setAdminSection(item.id);
                       setMobileMenuOpen(false);
                     }}

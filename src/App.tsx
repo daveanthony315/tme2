@@ -79,7 +79,8 @@ const FIELD_USER_NAV: {
 ];
 
 const ThdrFieldAppShell: React.FC = () => {
-  const { route, setRoute, palette, cloudSyncState, settings } = useEstimator();
+  const { route, setRoute, openEstimateWorkspace, palette, cloudSyncState, settings } =
+    useEstimator();
   const {
     setMode,
     setAdminSection,
@@ -267,7 +268,7 @@ const ThdrFieldAppShell: React.FC = () => {
       case 'home':
         return <HomeScreen />;
       case 'estimator':
-        return <EstimatorScreen />;
+        return <EstimatorScreen modeDocType={DocumentType.ESTIMATE} />;
       case 'saved_estimates':
         return <SavedDocumentsScreen docType={DocumentType.ESTIMATE} />;
       case 'proposals':
@@ -275,6 +276,12 @@ const ThdrFieldAppShell: React.FC = () => {
           <HomeScreen />
         ) : (
           <SavedDocumentsScreen docType={DocumentType.PROPOSAL} />
+        );
+      case 'proposal_builder':
+        return isFieldUser ? (
+          <HomeScreen />
+        ) : (
+          <EstimatorScreen modeDocType={DocumentType.PROPOSAL} />
         );
       case 'price_book':
         return isFieldUser ? <HomeScreen /> : <PriceBookScreen />;
@@ -415,12 +422,15 @@ const ThdrFieldAppShell: React.FC = () => {
             const Icon = item.icon;
             const active =
               route === item.route ||
-              (item.route === 'estimator' && route === 'saved_estimates');
+              (item.route === 'estimator' && route === 'saved_estimates') ||
+              (item.route === 'proposals' && route === 'proposal_builder');
             return (
               <button
                 key={item.route}
                 type="button"
-                onClick={() => setRoute(item.route)}
+                onClick={() =>
+                  item.route === 'estimator' ? openEstimateWorkspace() : setRoute(item.route)
+                }
                 className="flex flex-col lg:flex-row items-center gap-1.5 lg:gap-3 rounded-xl px-2.5 py-2.5 text-xs lg:text-sm font-bold transition-all cursor-pointer backdrop-blur-[2px]"
                 style={{
                   backgroundColor: active
@@ -454,12 +464,15 @@ const ThdrFieldAppShell: React.FC = () => {
           const Icon = item.icon;
           const active =
             route === item.route ||
-            (item.route === 'estimator' && route === 'saved_estimates');
+            (item.route === 'estimator' && route === 'saved_estimates') ||
+            (item.route === 'proposals' && route === 'proposal_builder');
           return (
             <button
               key={item.route}
               type="button"
-              onClick={() => setRoute(item.route)}
+              onClick={() =>
+                item.route === 'estimator' ? openEstimateWorkspace() : setRoute(item.route)
+              }
               className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-bold cursor-pointer border"
               style={{
                 backgroundColor: active

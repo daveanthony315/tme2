@@ -31,6 +31,7 @@ export type WebAdminSection =
   | 'estimate_builder'
   | 'saved_estimates'
   | 'proposals'
+  | 'proposal_builder'
   | 'leads'
   | 'price_book'
   | 'customers'
@@ -457,8 +458,16 @@ export function clampNum(val: number | undefined | null, min: number, max: numbe
 }
 
 export function makeSafeDocId(prefix: string): string {
-  const rand = Math.random().toString(36).slice(2, 10);
-  return `${prefix}_${Date.now()}_${rand}`.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120);
+  const cleanPrefix = prefix.replace(/[^a-zA-Z0-9_-]/g, '') || 'doc';
+  let token = '';
+  if (typeof globalThis !== 'undefined' && globalThis.crypto?.getRandomValues) {
+    const bytes = new Uint8Array(16);
+    globalThis.crypto.getRandomValues(bytes);
+    token = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  } else {
+    token = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+  }
+  return `${cleanPrefix}_${token}`.slice(0, 120);
 }
 
 export function slugifyTenantId(raw: string): string {

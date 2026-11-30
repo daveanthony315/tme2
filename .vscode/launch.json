@@ -1,0 +1,19 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Launch Web App (Port 3000)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:3000",
+      "webRoot": "${workspaceFolder}"
+    },
+    {
+      "name": "Launch Standalone Field App (Port 3000)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:3000/?mode=field&standalone=1",
+      "webRoot": "${workspaceFolder}"
+    }
+  ]
+}

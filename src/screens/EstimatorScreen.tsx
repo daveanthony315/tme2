@@ -1,11 +1,20 @@
-import React from 'react';
-import { Home, Plus, Printer, Save, Calculator, Trees } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  ArrowRight,
+  Calculator,
+  Check,
+  Home,
+  Printer,
+  Save,
+  Trees,
+} from 'lucide-react';
 import { useCloudPlatform } from '../context/CloudPlatformContext';
 import { useEstimator } from '../context/EstimatorContext';
 import {
   ThdrCard,
   ThdrPrimaryButton,
   ThdrSecondaryButton,
+  ThdrSubCard,
   ThdrTextField,
 } from '../components/CommonComponents';
 import { EstimatorDocumentHeaderSection } from '../components/EstimatorDocumentHeaderSection';
@@ -13,12 +22,16 @@ import { RoomCard } from '../components/RoomCard';
 import {
   ColorHexCodec,
   DocumentType,
+  EstimateCatalog,
   EstimateSide,
   documentTypeTitle,
 } from '../types/models';
 import { EstimatorEngine } from '../domain/estimatorEngine';
 
-export const EstimatorScreen: React.FC = () => {
+export const EstimatorScreen: React.FC<{
+  modeDocType?: DocumentType;
+  onOpenSavedList?: () => void;
+}> = ({ modeDocType, onOpenSavedList }) => {
   const {
     draft,
     takeoff,
@@ -33,11 +46,70 @@ export const EstimatorScreen: React.FC = () => {
   } = useEstimator();
   const { isFieldUser } = useCloudPlatform();
 
-  const isProposal = draft.docType === DocumentType.PROPOSAL;
+  const [selectedSide, setSelectedSide] = useState<EstimateSide | null>(null);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [selectedSubcategories, setSelectedSubcategories] = useState<Record<string, string[]>>({});
 
-  const handleStartArea = (side: EstimateSide) => {
+  const effectiveDocType = modeDocType ?? draft.docType;
+  const isProposal = effectiveDocType === DocumentType.PROPOSAL;
+
+  const sideCategories =
+    selectedSide === EstimateSide.EXTERIOR
+      ? EstimateCatalog.EXTERIOR_SERVICES
+      : selectedSide === EstimateSide.INTERIOR
+        ? EstimateCatalog.INTERIOR_SERVICES
+        : [];
+
+  const totalSelectedSubcategories = selectedCategories.reduce(
+    (sum, cat) => sum + (selectedSubcategories[cat]?.length ?? 0),
+    0
+  );
+
+  const handleSelectSide = (side: EstimateSide) => {
     setEstimateSide(side);
-    addRoom('', side);
+    if (selectedSide !== side) {
+      setSelectedSide(side);
+      setSelectedCategories([]);
+      setSelectedSubcategories({});
+    }
+  };
+
+  const handleToggleCategory = (category: string) => {
+    setSelectedCategories((prev) => {
+      if (prev.includes(category)) {
+        setSelectedSubcategories((subs) => {
+          const next = { ...subs };
+          delete next[category];
+          return next;
+        });
+        return prev.filter((c) => c !== category);
+      }
+      return [...prev, category];
+    });
+  };
+
+  const handleToggleSubcategory = (category: string, sub: string) => {
+    setSelectedSubcategories((prev) => {
+      const current = prev[category] ?? [];
+      const next = current.includes(sub)
+        ? current.filter((item) => item !== sub)
+        : [...current, sub];
+      return { ...prev, [category]: next };
+    });
+  };
+
+  const handleContinueToMeasurements = () => {
+    if (!selectedSide || selectedCategories.length === 0) return;
+    const newRoomId = addRoom('', selectedSide, selectedCategories, selectedSubcategories);
+    setSelectedSide(null);
+    setSelectedCategories([]);
+    setSelectedSubcategories({});
+    requestAnimationFrame(() => {
+      document.getElementById(`room-card-${newRoomId}`)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    });
   };
 
   const matEntries = Object.entries(takeoff.materials);
@@ -54,27 +126,71 @@ export const EstimatorScreen: React.FC = () => {
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 sm:px-5 pb-24 md:pb-8">
-      <EstimatorDocumentHeaderSection />
+      <EstimatorDocumentHeaderSection
+        modeDocType={effectiveDocType}
+        onOpenSavedList={onOpenSavedList}
+      />
 
-      {/* Simplified Interior / Exterior Starter Card */}
+      {/* Single-Card Scope Selector: Interior/Exterior -> Services -> Subcategories -> Measurements */}
       <ThdrCard>
-        <div>
-          <h2 className="text-base font-extrabold">
-            {draft.rooms.length === 0 ? 'Select Interior or Exterior' : 'Add Another Area'}
-          </h2>
-          <p className="text-xs mt-0.5" style={{ color: palette.textMuted }}>
-            Choose Interior or Exterior to open a measurement &amp; pricing card and enter the area name.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div
+              className="text-[11px] font-extrabold uppercase tracking-wider"
+              style={{ color: palette.accent }}
+            >
+              {!selectedSide
+                ? 'Step 1 of 3 · Interior or Exterior'
+                : selectedCategories.length === 0
+                  ? 'Step 2 of 3 · Select Services'
+                  : 'Step 3 of 3 · Select Subcategories'}
+            </div>
+            <h2 className="text-base font-extrabold">
+              {draft.rooms.length === 0 ? 'Select Scope Before Measurements' : 'Add Another Area'}
+            </h2>
+            <p className="text-xs mt-0.5" style={{ color: palette.textMuted }}>
+              {!selectedSide
+                ? 'Choose Interior or Exterior, then pick services and subcategories right in this card before entering measurements.'
+                : selectedCategories.length === 0
+                  ? `Select one or more ${selectedSide === EstimateSide.EXTERIOR ? 'exterior' : 'interior'} services below to load their subcategories.`
+                  : 'Select applicable subcategories below, then continue to measurements and details.'}
+            </p>
+          </div>
+          {selectedSide && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedSide(null);
+                setSelectedCategories([]);
+                setSelectedSubcategories({});
+              }}
+              className="text-xs font-bold underline underline-offset-2 cursor-pointer"
+              style={{ color: palette.textMuted }}
+            >
+              Reset
+            </button>
+          )}
         </div>
 
+        {/* Step 1: Interior / Exterior Selection */}
         <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
           <button
             type="button"
-            onClick={() => handleStartArea(EstimateSide.INTERIOR)}
+            onClick={() => handleSelectSide(EstimateSide.INTERIOR)}
             className="flex items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-all active:scale-[0.99] cursor-pointer hover:brightness-95"
             style={{
-              backgroundColor: ColorHexCodec.hexWithAlpha(palette.primary, 0.08),
-              borderColor: ColorHexCodec.hexWithAlpha(palette.primary, 0.35),
+              backgroundColor:
+                selectedSide === EstimateSide.INTERIOR
+                  ? ColorHexCodec.hexWithAlpha(palette.primary, 0.24)
+                  : ColorHexCodec.hexWithAlpha(palette.primary, 0.08),
+              borderColor:
+                selectedSide === EstimateSide.INTERIOR
+                  ? palette.brandHighlight
+                  : ColorHexCodec.hexWithAlpha(palette.primary, 0.35),
+              boxShadow:
+                selectedSide === EstimateSide.INTERIOR
+                  ? `0 0 0 1px ${palette.brandHighlight}`
+                  : undefined,
               color: palette.textPrimary,
             }}
           >
@@ -82,7 +198,7 @@ export const EstimatorScreen: React.FC = () => {
               <div
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
                 style={{
-                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.primary, 0.16),
+                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.primary, 0.18),
                   color: palette.brandHighlight,
                 }}
               >
@@ -91,28 +207,46 @@ export const EstimatorScreen: React.FC = () => {
               <div className="min-w-0">
                 <div className="text-sm font-extrabold">Interior</div>
                 <div className="text-xs truncate" style={{ color: palette.textMuted }}>
-                  Name room, enter dimensions &amp; select services
+                  Drywall, Painting, Flooring, Tile, Trim &amp; more
                 </div>
               </div>
             </div>
             <div
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
               style={{
-                backgroundColor: ColorHexCodec.hexWithAlpha(palette.primary, 0.16),
-                color: palette.brandHighlight,
+                backgroundColor:
+                  selectedSide === EstimateSide.INTERIOR
+                    ? palette.brandHighlight
+                    : ColorHexCodec.hexWithAlpha(palette.primary, 0.16),
+                color:
+                  selectedSide === EstimateSide.INTERIOR ? '#FFFFFF' : palette.brandHighlight,
               }}
             >
-              <Plus className="h-4 w-4" />
+              {selectedSide === EstimateSide.INTERIOR ? (
+                <Check className="h-4 w-4" />
+              ) : (
+                <ArrowRight className="h-4 w-4" />
+              )}
             </div>
           </button>
 
           <button
             type="button"
-            onClick={() => handleStartArea(EstimateSide.EXTERIOR)}
+            onClick={() => handleSelectSide(EstimateSide.EXTERIOR)}
             className="flex items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-all active:scale-[0.99] cursor-pointer hover:brightness-95"
             style={{
-              backgroundColor: ColorHexCodec.hexWithAlpha(palette.accent, 0.08),
-              borderColor: ColorHexCodec.hexWithAlpha(palette.accent, 0.35),
+              backgroundColor:
+                selectedSide === EstimateSide.EXTERIOR
+                  ? ColorHexCodec.hexWithAlpha(palette.accent, 0.24)
+                  : ColorHexCodec.hexWithAlpha(palette.accent, 0.08),
+              borderColor:
+                selectedSide === EstimateSide.EXTERIOR
+                  ? palette.accent
+                  : ColorHexCodec.hexWithAlpha(palette.accent, 0.35),
+              boxShadow:
+                selectedSide === EstimateSide.EXTERIOR
+                  ? `0 0 0 1px ${palette.accent}`
+                  : undefined,
               color: palette.textPrimary,
             }}
           >
@@ -129,24 +263,207 @@ export const EstimatorScreen: React.FC = () => {
               <div className="min-w-0">
                 <div className="text-sm font-extrabold">Exterior</div>
                 <div className="text-xs truncate" style={{ color: palette.textMuted }}>
-                  Name exterior area, enter dimensions &amp; select services
+                  Decks, Fencing, Roofing, Siding, Exterior Painting &amp; more
                 </div>
               </div>
             </div>
             <div
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
               style={{
-                backgroundColor: ColorHexCodec.hexWithAlpha(palette.accent, 0.18),
-                color: palette.accent,
+                backgroundColor:
+                  selectedSide === EstimateSide.EXTERIOR
+                    ? palette.accent
+                    : ColorHexCodec.hexWithAlpha(palette.accent, 0.18),
+                color: selectedSide === EstimateSide.EXTERIOR ? '#FFFFFF' : palette.accent,
               }}
             >
-              <Plus className="h-4 w-4" />
+              {selectedSide === EstimateSide.EXTERIOR ? (
+                <Check className="h-4 w-4" />
+              ) : (
+                <ArrowRight className="h-4 w-4" />
+              )}
             </div>
           </button>
         </div>
+
+        {/* Step 2 & Step 3: Services & Subcategories populated inside the SAME card */}
+        {selectedSide && (
+          <div className="mt-4 flex flex-col gap-3">
+            <ThdrSubCard>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-sm font-extrabold">
+                    {selectedSide === EstimateSide.EXTERIOR ? 'Exterior' : 'Interior'} Services
+                  </div>
+                  <div className="text-xs" style={{ color: palette.textMuted }}>
+                    Select one or more services to display subcategories below.
+                  </div>
+                </div>
+                {selectedCategories.length > 0 && (
+                  <span
+                    className="text-xs font-extrabold"
+                    style={{ color: palette.accent }}
+                  >
+                    {selectedCategories.length} selected
+                  </span>
+                )}
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                {sideCategories.map((category) => {
+                  const isSelected = selectedCategories.includes(category);
+                  const activeColor =
+                    selectedSide === EstimateSide.EXTERIOR
+                      ? palette.accent
+                      : palette.brandHighlight;
+                  return (
+                    <button
+                      key={category}
+                      type="button"
+                      onClick={() => handleToggleCategory(category)}
+                      className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition-all active:scale-[0.99] cursor-pointer hover:brightness-95"
+                      style={{
+                        backgroundColor: isSelected
+                          ? ColorHexCodec.hexWithAlpha(activeColor, 0.22)
+                          : ColorHexCodec.hexWithAlpha(palette.surface, 0.72),
+                        borderColor: isSelected ? activeColor : palette.outlineSubtle,
+                        color: palette.textPrimary,
+                      }}
+                    >
+                      <span className="truncate">{category}</span>
+                      <span
+                        className="flex h-4 w-4 shrink-0 items-center justify-center rounded"
+                        style={{
+                          backgroundColor: isSelected
+                            ? activeColor
+                            : ColorHexCodec.hexWithAlpha(palette.outlineSubtle, 0.4),
+                          color: isSelected ? '#FFFFFF' : 'transparent',
+                        }}
+                      >
+                        <Check className="h-3 w-3" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Step 3: Subcategories populated right inside the SAME card */}
+              {selectedCategories.length > 0 && (
+                <div
+                  className="mt-4 pt-4 border-t flex flex-col gap-3.5"
+                  style={{ borderColor: palette.outlineSubtle }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-extrabold">Subcategories</div>
+                      <div className="text-xs" style={{ color: palette.textMuted }}>
+                        Choose the specific work subcategories before moving on to measurements.
+                      </div>
+                    </div>
+                    {totalSelectedSubcategories > 0 && (
+                      <span
+                        className="text-xs font-extrabold"
+                        style={{ color: palette.accent }}
+                      >
+                        {totalSelectedSubcategories} selected
+                      </span>
+                    )}
+                  </div>
+
+                  {selectedCategories.map((category) => {
+                    const subcategories =
+                      EstimateCatalog.SERVICE_DEFINITIONS[category]?.subcategories ?? [];
+                    const picked = selectedSubcategories[category] ?? [];
+                    const activeColor =
+                      selectedSide === EstimateSide.EXTERIOR
+                        ? palette.accent
+                        : palette.brandHighlight;
+                    if (subcategories.length === 0) return null;
+                    return (
+                      <div key={category}>
+                        <div className="mb-1.5 flex items-center justify-between gap-2">
+                          <span
+                            className="text-xs font-extrabold uppercase tracking-wider"
+                            style={{ color: activeColor }}
+                          >
+                            {category}
+                          </span>
+                          {picked.length > 0 && (
+                            <span
+                              className="text-[11px] font-bold"
+                              style={{ color: palette.textMuted }}
+                            >
+                              {picked.length} picked
+                            </span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                          {subcategories.map((sub) => {
+                            const isSubSelected = picked.includes(sub);
+                            return (
+                              <button
+                                key={`${category}-${sub}`}
+                                type="button"
+                                onClick={() => handleToggleSubcategory(category, sub)}
+                                className="flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left text-xs font-semibold transition-all active:scale-[0.99] cursor-pointer hover:brightness-95"
+                                style={{
+                                  backgroundColor: isSubSelected
+                                    ? ColorHexCodec.hexWithAlpha(activeColor, 0.22)
+                                    : ColorHexCodec.hexWithAlpha(palette.surface, 0.65),
+                                  borderColor: isSubSelected
+                                    ? activeColor
+                                    : palette.outlineSubtle,
+                                  color: palette.textPrimary,
+                                }}
+                              >
+                                <span className="truncate">{sub}</span>
+                                <span
+                                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded"
+                                  style={{
+                                    backgroundColor: isSubSelected
+                                      ? activeColor
+                                      : ColorHexCodec.hexWithAlpha(palette.outlineSubtle, 0.35),
+                                    color: isSubSelected ? '#FFFFFF' : 'transparent',
+                                  }}
+                                >
+                                  <Check className="h-3 w-3" />
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div
+                className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-3 border-t"
+                style={{ borderColor: palette.outlineSubtle }}
+              >
+                <div className="text-xs" style={{ color: palette.textMuted }}>
+                  {selectedCategories.length === 0
+                    ? 'Select at least one service to continue to measurements.'
+                    : totalSelectedSubcategories > 0
+                      ? `${selectedCategories.length} service${selectedCategories.length === 1 ? '' : 's'} · ${totalSelectedSubcategories} subcategor${totalSelectedSubcategories === 1 ? 'y' : 'ies'} ready`
+                      : `Selected: ${selectedCategories.join(', ')}`}
+                </div>
+                <ThdrPrimaryButton
+                  orangeAccent
+                  disabled={selectedCategories.length === 0}
+                  onClick={handleContinueToMeasurements}
+                >
+                  <span>Continue to Measurements</span>
+                  <ArrowRight className="h-4 w-4" />
+                </ThdrPrimaryButton>
+              </div>
+            </ThdrSubCard>
+          </div>
+        )}
       </ThdrCard>
 
-      {/* Room Cards List */}
+      {/* Room / Area Measurement & Pricing Cards List */}
       {draft.rooms.length > 0 && (
         <div className="flex flex-col gap-4">
           {draft.rooms.map((room) => (
@@ -184,7 +501,9 @@ export const EstimatorScreen: React.FC = () => {
                   }}
                 >
                   <th className="px-3 py-2 font-extrabold">Material Item</th>
-                  <th className="px-3 py-2 text-right font-extrabold">Estimated Qty</th>
+                  <th className="px-3 py-2 text-right font-extrabold">
+                    {isProposal ? 'Quantity' : 'Estimated Qty'}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -221,7 +540,7 @@ export const EstimatorScreen: React.FC = () => {
               className="text-xs font-extrabold uppercase tracking-wider"
               style={{ color: palette.headerMuted }}
             >
-              {documentTypeTitle(draft.docType)} Grand Total
+              {documentTypeTitle(effectiveDocType)} Grand Total
             </div>
             <div className="mt-1 text-3xl sm:text-4xl font-extrabold font-mono-num">
               {EstimatorEngine.formatMoney(takeoff.grandTotal, settings.currencySymbol)}
@@ -237,13 +556,28 @@ export const EstimatorScreen: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <ThdrPrimaryButton orangeAccent onClick={() => saveCurrentDocument()}>
+            <ThdrPrimaryButton
+              orangeAccent
+              onClick={() =>
+                saveCurrentDocument(
+                  draft.docType === effectiveDocType
+                    ? undefined
+                    : { ...draft, docType: effectiveDocType }
+                )
+              }
+            >
               <Save className="h-4 w-4" />
-              <span>Save {documentTypeTitle(draft.docType)}</span>
+              <span>Save {documentTypeTitle(effectiveDocType)}</span>
             </ThdrPrimaryButton>
             <button
               type="button"
-              onClick={() => openPdfPreview()}
+              onClick={() =>
+                openPdfPreview(
+                  draft.docType === effectiveDocType
+                    ? undefined
+                    : { ...draft, docType: effectiveDocType }
+                )
+              }
               className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-white/40 bg-white/15 px-4 py-2 text-sm font-bold text-white hover:bg-white/25 cursor-pointer"
             >
               <Printer className="h-4 w-4" />
@@ -303,13 +637,13 @@ export const EstimatorScreen: React.FC = () => {
               <>
                 <div className="my-1.5 border-t border-white/20" />
                 <div className="flex justify-between text-xs opacity-90">
-                  <span>Internal Job Cost (est.)</span>
+                  <span>Internal Job Cost</span>
                   <span className="font-mono-num font-bold">
                     {EstimatorEngine.formatMoney(takeoff.jobCost, settings.currencySymbol)}
                   </span>
                 </div>
                 <div className="flex justify-between text-xs">
-                  <span className="font-bold">Est. Gross Profit</span>
+                  <span className="font-bold">Gross Profit</span>
                   <span
                     className="font-mono-num font-extrabold"
                     style={{ color: '#A9F5B8' }}

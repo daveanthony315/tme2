@@ -1,5 +1,5 @@
-import React from 'react';
-import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { ChevronDown, ChevronUp, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useEstimator } from '../context/EstimatorContext';
 import {
   SelectablePill,
@@ -28,9 +28,17 @@ export const RoomCard: React.FC<{ room: EstimateRoom }> = ({ room }) => {
     toggleRoomService,
   } = useEstimator();
 
+  const [editServicesOpen, setEditServicesOpen] = useState(room.services.length === 0);
+
   const dims = EstimatorEngine.computeDimensions(room);
   const isExterior = room.side === EstimateSide.EXTERIOR;
-  const displayName = room.name.trim() || (isExterior ? 'Exterior Area' : 'Interior Area');
+  const displayName =
+    room.name.trim() ||
+    (room.services.length === 1
+      ? room.services[0]
+      : isExterior
+        ? 'Exterior Area'
+        : 'Interior Area');
   const availableServices = isExterior
     ? EstimateCatalog.EXTERIOR_SERVICES
     : EstimateCatalog.INTERIOR_SERVICES;
@@ -41,7 +49,8 @@ export const RoomCard: React.FC<{ room: EstimateRoom }> = ({ room }) => {
   }, 0);
 
   return (
-    <ThdrCard>
+    <div id={`room-card-${room.id}`} className="scroll-mt-20">
+      <ThdrCard>
       {/* Room Header */}
       <div className="flex items-center justify-between gap-3">
         <button
@@ -77,9 +86,12 @@ export const RoomCard: React.FC<{ room: EstimateRoom }> = ({ room }) => {
                 {estimateSideLabel(room.side)}
               </span>
             </div>
-            <div className="text-xs font-mono-num" style={{ color: palette.textMuted }}>
-              {room.services.length} service{room.services.length === 1 ? '' : 's'} · Floor{' '}
-              {dims.floor.toFixed(0)} SF · Walls {dims.wall.toFixed(0)} SF
+            <div className="text-xs font-mono-num truncate" style={{ color: palette.textMuted }}>
+              {room.services.length > 0
+                ? `${room.services.join(', ')} · `
+                : '0 services · '}
+              {isExterior ? 'Footprint' : 'Floor'} {dims.floor.toFixed(0)} SF · Walls{' '}
+              {dims.wall.toFixed(0)} SF
             </div>
           </div>
         </button>
@@ -223,22 +235,36 @@ export const RoomCard: React.FC<{ room: EstimateRoom }> = ({ room }) => {
             placeholder="Access notes, protection needed, observations..."
           />
 
-          {/* Services Picker */}
+          {/* Active Service Categories & Adjust Toggle */}
           <div>
-            <div className="mb-1.5 text-xs font-bold" style={{ color: palette.textMuted }}>
-              Select Services for {displayName}
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <div className="text-xs font-bold" style={{ color: palette.textMuted }}>
+                Selected {isExterior ? 'Exterior' : 'Interior'} Services ({room.services.length})
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditServicesOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer hover:underline"
+                style={{ color: palette.brandHighlight }}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <span>{editServicesOpen ? 'Hide Category List' : 'Add / Change Services'}</span>
+              </button>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {availableServices.map((svc) => (
-                <SelectablePill
-                  key={svc}
-                  text={svc}
-                  selected={room.services.includes(svc)}
-                  accentWhenSelected
-                  onClick={() => toggleRoomService(room.id, svc)}
-                />
-              ))}
-            </div>
+
+            {editServicesOpen && (
+              <div className="flex flex-wrap gap-1.5 mb-2">
+                {availableServices.map((svc) => (
+                  <SelectablePill
+                    key={svc}
+                    text={svc}
+                    selected={room.services.includes(svc)}
+                    accentWhenSelected
+                    onClick={() => toggleRoomService(room.id, svc)}
+                  />
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Active Service Pricing Cards */}
@@ -251,6 +277,7 @@ export const RoomCard: React.FC<{ room: EstimateRoom }> = ({ room }) => {
           )}
         </div>
       )}
-    </ThdrCard>
+      </ThdrCard>
+    </div>
   );
 };

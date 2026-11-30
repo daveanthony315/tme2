@@ -34,7 +34,6 @@ export const HomeScreen: React.FC = () => {
     palette,
     settings,
     savedProposals,
-    customers,
     priceBook,
     draft,
     takeoff,
@@ -120,85 +119,6 @@ export const HomeScreen: React.FC = () => {
           </div>
         </div>
       )}
-
-      {/* 4 Live Stat Tiles */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {(isFieldUser
-          ? [
-              {
-                label: 'Saved Estimates',
-                value: savedEstimatesCount,
-                route: 'saved_estimates' as const,
-                accent: '#FFFFFF',
-              },
-              {
-                label: 'Logged Hours',
-                value: Number(loggedHoursTotal.toFixed(1)),
-                route: 'field_time_log' as const,
-                accent: palette.accent,
-              },
-              {
-                label: 'Open Checklists',
-                value: openChecklistsCount,
-                route: 'crew_hub' as const,
-                accent: palette.success,
-              },
-              {
-                label: 'Crew Messages',
-                value: crewMessages.length,
-                route: 'crew_hub' as const,
-                accent: palette.brandHighlight,
-              },
-            ]
-          : [
-              {
-                label: 'Saved Estimates',
-                value: savedEstimatesCount,
-                route: 'saved_estimates' as const,
-                accent: '#FFFFFF',
-              },
-              {
-                label: 'Proposals',
-                value: savedProposalsCount,
-                route: 'proposals' as const,
-                accent: palette.accent,
-              },
-              {
-                label: 'Customers',
-                value: customers.length,
-                route: 'customers' as const,
-                accent: palette.success,
-              },
-              {
-                label: 'Price Book Items',
-                value: priceBook.length,
-                route: 'price_book' as const,
-                accent: palette.brandHighlight,
-              },
-            ]
-        ).map((stat) => (
-          <button
-            key={stat.label}
-            type="button"
-            onClick={() => setRoute(stat.route)}
-            className="rounded-2xl p-3.5 text-left backdrop-blur-[4px] transition-all active:scale-[0.98] cursor-pointer hover:brightness-110"
-            style={{
-              background: palette.cardGradientCss,
-              border: `1.5px solid ${palette.outline}`,
-            }}
-          >
-            <div
-              className="text-2xl font-extrabold font-mono-num"
-              style={{ color: stat.accent }}
-            >
-              {stat.value}
-            </div>
-            <div className="mt-0.5 text-xs font-bold" style={{ color: palette.textMuted }}>
-              {stat.label}
-            </div>
-          </button>
-        ))}
-      </div>
 
       {/* Resume Active Draft Banner */}
       {hasActiveDraft && (

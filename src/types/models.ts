@@ -1100,20 +1100,25 @@ export const EstimateCatalog = {
     'Tile',
     'Demolition',
     'Framing',
-    'Fencing',
-    'Roofing',
     'Insulation',
-    'Plumbing',
-    'HVAC',
-    'Electrical',
     'Trim & Millwork',
     'Windows & Doors',
     'Cabinetry',
-    'Decks',
-    'Siding',
+    'Plumbing',
+    'HVAC',
+    'Electrical',
   ],
 
-  EXTERIOR_SERVICES: ['Decks', 'Fencing', 'Windows & Doors', 'Exterior Painting'],
+  EXTERIOR_SERVICES: [
+    'Decks',
+    'Fencing',
+    'Roofing',
+    'Siding',
+    'Exterior Painting',
+    'Windows & Doors',
+    'Demolition',
+    'Framing',
+  ],
 
   SERVICE_DEFINITIONS: {
     Insulation: {
@@ -1883,6 +1888,7 @@ export type AppRoute =
   | 'estimator'
   | 'saved_estimates'
   | 'proposals'
+  | 'proposal_builder'
   | 'price_book'
   | 'materials'
   | 'customers'
