@@ -339,7 +339,7 @@ export function sanitizeCustomColorScheme(
       isDark ? '#CDE3F5' : '#4A4A4A'
     ),
     outlineHex: ColorHexCodec.normalizeHex(asStr(raw.outlineHex, '#5E8FB9'), '#5E8FB9'),
-    cardOpacityPct: Math.max(55, Math.min(100, Math.round(asNum(raw.cardOpacityPct, 86)))),
+    cardOpacityPct: Math.max(55, Math.min(100, Math.round(asNum(raw.cardOpacityPct, 78)))),
     navOpacityPct: Math.max(55, Math.min(100, Math.round(asNum(raw.navOpacityPct, 85)))),
   };
 }

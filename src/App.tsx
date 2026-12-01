@@ -117,7 +117,7 @@ const ThdrFieldAppShell: React.FC = () => {
     return (
       <BlueprintBackdrop>
         <div className="flex-1 flex items-center justify-center p-6">
-          <div className="rounded-2xl bg-[#142746]/95 backdrop-blur-md border border-[#244675] px-6 py-5 text-sm font-bold text-[#EAF2FF]">
+          <div className="rounded-2xl bg-[#142746]/78 backdrop-blur-md border border-[#244675] px-6 py-5 text-sm font-bold text-[#EAF2FF]">
             Verifying Field App access...
           </div>
         </div>
@@ -129,7 +129,7 @@ const ThdrFieldAppShell: React.FC = () => {
     return (
       <BlueprintBackdrop>
         <div className="flex-1 flex flex-col items-center justify-center p-5 gap-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#142746]/95 backdrop-blur-md border border-[#244675] p-7 space-y-5 shadow-2xl text-white">
+          <div className="w-full max-w-md rounded-3xl bg-[#142746]/78 backdrop-blur-md border border-[#244675] p-7 space-y-5 shadow-2xl text-white">
             <div className="flex items-center gap-3.5">
               {isStandaloneFieldLaunch ? (
                 <img
@@ -215,7 +215,7 @@ const ThdrFieldAppShell: React.FC = () => {
     return (
       <BlueprintBackdrop>
         <div className="flex-1 flex flex-col items-center justify-center p-5 gap-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#142746]/95 backdrop-blur-md border border-[#244675] p-7 space-y-4 shadow-2xl text-white">
+          <div className="w-full max-w-md rounded-3xl bg-[#142746]/78 backdrop-blur-md border border-[#244675] p-7 space-y-4 shadow-2xl text-white">
             <div className="flex items-center gap-3">
               <div className="h-11 w-11 rounded-2xl bg-[#FF8A24]/20 border border-[#FF8A24]/50 flex items-center justify-center text-[#FF8A24] shrink-0">
                 <Lock className="h-5 w-5" />
@@ -463,13 +463,13 @@ const ThdrFieldAppShell: React.FC = () => {
         </aside>
 
         {/* Main Scroll Content */}
-        <main className="flex-1 min-w-0">{renderScreen()}</main>
+        <main className="thdr-safe-main flex-1 min-w-0 pb-16 md:pb-0">{renderScreen()}</main>
       </div>
 
       {/* Mobile Bottom Navigation Bar — Deep Blueprint with Electric Blue active tab */}
       <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t backdrop-blur-md px-1.5 py-1.5"
+        className="thdr-safe-bottom-nav md:hidden fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t backdrop-blur-md px-1.5 py-1.5"
         style={{
           backgroundColor: navBg,
           borderColor: palette.outline,
@@ -488,7 +488,7 @@ const ThdrFieldAppShell: React.FC = () => {
               onClick={() =>
                 item.route === 'estimator' ? openEstimateWorkspace() : setRoute(item.route)
               }
-              className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 min-h-[48px] text-[10px] font-bold cursor-pointer border transition-all"
+              className="thdr-mobile-nav-btn flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 min-h-[48px] text-[10px] font-bold cursor-pointer border transition-all"
               style={{
                 backgroundColor: active
                   ? ColorHexCodec.hexWithAlpha(palette.primary, 0.88)

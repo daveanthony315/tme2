@@ -25,7 +25,11 @@ import {
 } from 'lucide-react';
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
 import { useEstimator } from '../../context/EstimatorContext';
-import { DEFAULT_BRAND_BACKGROUND, DEFAULT_BRAND_EMBLEM } from '../../domain/brandDefaults';
+import {
+  DEFAULT_BRAND_BACKGROUND,
+  DEFAULT_BRAND_EMBLEM,
+  resolveSafeBrandAssetUrl,
+} from '../../domain/brandDefaults';
 import {
   PdfPreviewModal,
   SnackbarToast,
@@ -151,16 +155,20 @@ export const WebAdminShell: React.FC = () => {
           : resolveHeaderEmblemSrc(liveSettings);
 
   const resolvedBackdrop = resolveBackdropSrc(liveSettings);
+  const safeProfileHero = resolveSafeBrandAssetUrl(
+    publicProfile.heroPhotoUrl,
+    DEFAULT_BRAND_BACKGROUND
+  );
   const adminBackdropSrc =
     !liveSettings.showBlueprintBackdrop ||
     liveSettings.heroBackdropChoice === HeroBackdropChoice.GRADIENT_ONLY
       ? null
       : liveSettings.heroBackdropChoice === HeroBackdropChoice.CUSTOM
-        ? liveSettings.customBackdropPath || publicProfile.heroPhotoUrl || DEFAULT_BRAND_BACKGROUND
-        : publicProfile.heroPhotoUrl || resolvedBackdrop || DEFAULT_BRAND_BACKGROUND;
+        ? liveSettings.customBackdropPath || safeProfileHero
+        : safeProfileHero || resolvedBackdrop || DEFAULT_BRAND_BACKGROUND;
   const adminBackdropOpacity = Math.max(
     0,
-    Math.min(0.28, (liveSettings.backdropOpacityPct / 100) * 0.38)
+    Math.min(0.72, (liveSettings.backdropOpacityPct / 100) * 0.9)
   );
   const sidebarCompanyName = liveSettings.companyName.trim() || publicProfile.companyName;
 
@@ -180,7 +188,7 @@ export const WebAdminShell: React.FC = () => {
   if (!authReady) {
     return (
       <div className="min-h-screen bg-[#071329] text-white flex items-center justify-center p-6">
-        <div className="rounded-2xl bg-[#142746]/95 backdrop-blur-md border border-[#244675] px-6 py-5 text-sm font-bold text-[#EAF2FF]">
+        <div className="rounded-2xl bg-[#142746]/78 backdrop-blur-md border border-[#244675] px-6 py-5 text-sm font-bold text-[#EAF2FF]">
           Verifying contractor credentials...
         </div>
       </div>
@@ -195,12 +203,12 @@ export const WebAdminShell: React.FC = () => {
             <img
               src={adminBackdropSrc}
               alt=""
-              className="w-full h-full object-cover object-center opacity-20"
+              className="w-full h-full object-cover object-center opacity-60"
             />
           )}
-          <div className="absolute inset-0 bg-[#071329]/82 thdr-blueprint-grid" />
+          <div className="absolute inset-0 bg-[#071329]/48 thdr-blueprint-grid" />
         </div>
-        <div className="relative z-10 w-full max-w-md rounded-3xl bg-[#142746]/95 backdrop-blur-md border border-[#244675] p-7 space-y-5 shadow-2xl">
+        <div className="thdr-top-card relative z-10 w-full max-w-md rounded-3xl p-7 space-y-5 shadow-2xl">
           <div className="flex items-center gap-3">
             {sidebarEmblemSrc && (
               <img

@@ -1665,7 +1665,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
       className="blueprint-glass-canvas border border-[#244675] rounded-3xl shadow-2xl overflow-hidden"
     >
       {/* Top Progress Header */}
-      <div className="bg-[#0B1F45] border-b border-[#244675] text-white px-5 sm:px-7 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-[#0B1F45]/78 border-b border-[#244675] text-white px-5 sm:px-7 py-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
           <div className="h-9 w-9 rounded-xl bg-[#075BFF]/20 border border-[#16A8FF]/50 flex items-center justify-center">
             <Layers className="h-4 w-4 text-[#16A8FF]" />
@@ -1728,7 +1728,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                   className={`text-left rounded-2xl border-2 p-5 transition-all cursor-pointer ${
                     input.side === 'interior'
                       ? 'border-[#16A8FF] bg-[#075BFF]/20 shadow-[0_0_18px_rgba(22,168,255,0.22)]'
-                      : 'border-[#244675] bg-[#142746]/85 hover:border-[#16A8FF]'
+                      : 'border-[#244675] bg-[#142746]/72 hover:border-[#16A8FF]'
                   }`}
                 >
                   <Home className="h-7 w-7 text-[#16A8FF] mb-3" />
@@ -1745,7 +1745,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                   className={`text-left rounded-2xl border-2 p-5 transition-all cursor-pointer ${
                     input.side === 'exterior'
                       ? 'border-[#16A8FF] bg-[#075BFF]/20 shadow-[0_0_18px_rgba(22,168,255,0.22)]'
-                      : 'border-[#244675] bg-[#142746]/85 hover:border-[#16A8FF]'
+                      : 'border-[#244675] bg-[#142746]/72 hover:border-[#16A8FF]'
                   }`}
                 >
                   <Trees className="h-7 w-7 text-[#FF8A24] mb-3" />
@@ -1760,7 +1760,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
               <button
                 type="button"
                 onClick={() => selectCategory('full_renovation')}
-                className="w-full text-left rounded-2xl border-2 border-[#244675] bg-gradient-to-r from-[#0B1F45] to-[#142746] text-white p-5 hover:border-[#16A8FF] transition-all cursor-pointer"
+                className="w-full text-left rounded-2xl border-2 border-[#244675] bg-gradient-to-r from-[#0B1F45]/74 to-[#142746]/74 text-white p-5 hover:border-[#16A8FF] transition-all cursor-pointer"
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="space-y-1">
@@ -1830,10 +1830,10 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                         cat.isFullRenovation
                           ? selected
                             ? 'sm:col-span-2 border-2 border-[#16A8FF] bg-[#075BFF]/25 text-white'
-                            : 'sm:col-span-2 border border-[#244675] bg-[#0B1F45] text-white hover:border-[#16A8FF]'
+                            : 'sm:col-span-2 border border-[#244675] bg-[#0B1F45]/72 text-white hover:border-[#16A8FF]'
                           : selected
                             ? 'border-2 border-[#16A8FF] bg-[#075BFF]/22 text-white shadow-[0_0_16px_rgba(22,168,255,0.22)]'
-                            : 'border-[#244675] bg-[#142746]/85 text-white hover:border-[#16A8FF]'
+                            : 'border-[#244675] bg-[#142746]/72 text-white hover:border-[#16A8FF]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -1943,7 +1943,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
               </div>
 
               {/* Summary Table */}
-              <div className="rounded-2xl border border-[#244675] bg-[#142746] p-4 space-y-2.5 text-xs">
+              <div className="rounded-2xl border border-[#244675] bg-[#142746]/72 p-4 space-y-2.5 text-xs">
                 <div className="flex justify-between gap-2">
                   <span className="font-bold text-[#8CCBFF]">Measurements</span>
                   <span className="text-right font-semibold text-white">
@@ -2090,7 +2090,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
         </div>
 
         {/* RIGHT COLUMN: CONTINUOUS LIVE ESTIMATE PREVIEW */}
-        <aside className="lg:col-span-5 bg-[#0B1F45]/82 p-5 sm:p-6 flex flex-col justify-between gap-5">
+        <aside className="lg:col-span-5 bg-[#0B1F45]/68 p-5 sm:p-6 flex flex-col justify-between gap-5">
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#244675]">
               <div>
@@ -2145,7 +2145,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
             </div>
 
             {/* Calculated Areas / Quantities by Distinct Unit */}
-            <div className="rounded-xl border border-[#244675] bg-[#142746] p-3.5 space-y-2">
+            <div className="rounded-xl border border-[#244675] bg-[#142746]/72 p-3.5 space-y-2">
               <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#8CCBFF]">
                 Calculated Areas &amp; Quantities
               </div>
@@ -2171,7 +2171,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
             </div>
 
             {/* Entered Measurements & Description */}
-            <div className="rounded-xl border border-[#244675] bg-[#142746] p-3.5 space-y-1.5 text-xs">
+            <div className="rounded-xl border border-[#244675] bg-[#142746]/72 p-3.5 space-y-1.5 text-xs">
               <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#8CCBFF]">
                 Entered Measurements
               </div>
@@ -2233,7 +2233,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
           onClick={() => !gateSubmitting && setPendingGateAction(null)}
         >
           <div
-            className="w-full max-w-md rounded-3xl bg-[#142746]/95 backdrop-blur-md border border-[#244675] p-6 sm:p-7 shadow-2xl text-white space-y-5"
+            className="w-full max-w-md rounded-3xl bg-[#142746]/80 backdrop-blur-md border border-[#244675] p-6 sm:p-7 shadow-2xl text-white space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">

@@ -318,7 +318,7 @@ export const PublicWebsiteView: React.FC = () => {
               className="absolute inset-0"
               style={{
                 background:
-                  'linear-gradient(180deg, rgba(7,19,41,0.52) 0%, rgba(11,31,69,0.58) 45%, rgba(7,19,41,0.88) 100%)',
+                  'linear-gradient(180deg, rgba(7,19,41,0.22) 0%, rgba(11,31,69,0.34) 48%, rgba(7,19,41,0.68) 100%)',
               }}
             />
           </>
@@ -460,10 +460,10 @@ export const PublicWebsiteView: React.FC = () => {
         {/* Supplied Full-Bleed House DR Illuminated Architectural Hero Header */}
         <section
           id="hero"
-          className="relative overflow-hidden border-b border-[#244675]/80 bg-[#071329]"
+          className="relative overflow-hidden border-b border-[#244675]/80"
         >
           {/* Full-Width Unobstructed Hero Banner Artwork */}
-          <div className="relative w-full overflow-hidden border-b border-[#244675]/70 bg-[#071329]">
+          <div className="relative w-full overflow-hidden border-b border-[#244675]/70 bg-[#071329]/75">
             <div className="relative mx-auto max-w-[1440px]">
               <img
                 src={resolvedHeroBannerUrl}
@@ -471,27 +471,27 @@ export const PublicWebsiteView: React.FC = () => {
                 referrerPolicy="no-referrer"
                 className={`block w-full h-auto max-h-[620px] object-cover ${heroFocusClass}`}
               />
-              {/* Soft edge blends into Midnight Navy on ultra-wide viewports and bottom seam */}
+              {/* Soft edge blends into the Blueprint Nightfall background */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-20 sm:h-28"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-16 sm:h-24"
                 style={{
                   background:
-                    'linear-gradient(180deg, rgba(7,19,41,0) 0%, rgba(7,19,41,0.58) 65%, #071329 100%)',
+                    'linear-gradient(180deg, rgba(7,19,41,0) 0%, rgba(7,19,41,0.48) 100%)',
                 }}
               />
               <div
                 aria-hidden="true"
                 className="pointer-events-none hidden 2xl:block absolute inset-y-0 left-0 w-24"
                 style={{
-                  background: 'linear-gradient(90deg, #071329 0%, rgba(7,19,41,0) 100%)',
+                  background: 'linear-gradient(90deg, rgba(7,19,41,0.85) 0%, rgba(7,19,41,0) 100%)',
                 }}
               />
               <div
                 aria-hidden="true"
                 className="pointer-events-none hidden 2xl:block absolute inset-y-0 right-0 w-24"
                 style={{
-                  background: 'linear-gradient(270deg, #071329 0%, rgba(7,19,41,0) 100%)',
+                  background: 'linear-gradient(270deg, rgba(7,19,41,0.85) 0%, rgba(7,19,41,0) 100%)',
                 }}
               />
             </div>
@@ -499,7 +499,7 @@ export const PublicWebsiteView: React.FC = () => {
 
           {/* Tagline & Primary Action Band Anchored Cleanly Below Hero Artwork */}
           <div className="relative z-10 max-w-[1360px] mx-auto px-5 md:px-8 pt-6 pb-12 md:pt-8 md:pb-16">
-            <div className="rounded-2xl border border-[#244675] bg-[#0B1F45]/90 backdrop-blur-md px-5 py-6 sm:px-8 sm:py-7 shadow-[0_14px_38px_rgba(3,10,24,0.55)] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+            <div className="thdr-top-card rounded-2xl px-5 py-6 sm:px-8 sm:py-7 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
               <div className="space-y-2 text-center lg:text-left">
                 <p className="font-display-thdr text-[11px] sm:text-xs font-bold uppercase tracking-[0.22em] text-[#8CCBFF]">
                   {publicProfile.serviceArea} · Design · Renovation · Home Improvement
@@ -566,11 +566,11 @@ export const PublicWebsiteView: React.FC = () => {
                       key={card.id}
                       type="button"
                       onClick={() => launchServiceInEstimator(card.id)}
-                      className="group text-left rounded-2xl p-6 thdr-surface-card thdr-surface-card-hover flex flex-col justify-between gap-5 cursor-pointer"
+                      className="group text-left rounded-2xl p-6 thdr-top-card thdr-surface-card-hover flex flex-col justify-between gap-5 cursor-pointer"
                     >
                       <div className="space-y-3.5">
                         <div className="flex items-center justify-between gap-3">
-                          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#0B1F45] border border-[#244675] text-[#FF8A24] group-hover:border-[#16A8FF] transition-colors">
+                          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#0B1F45]/60 border border-[#244675] text-[#FF8A24] group-hover:border-[#16A8FF] transition-colors">
                             <Icon className="h-6 w-6" />
                           </div>
                           <span className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#244675] bg-[#071329]/70 text-[#FF8A24] group-hover:border-[#16A8FF] group-hover:bg-[#075BFF] group-hover:text-white transition-all">
@@ -606,7 +606,7 @@ export const PublicWebsiteView: React.FC = () => {
         {/* Architectural Trade Marquee Strip */}
         <section
           aria-label="Featured Home Trades"
-          className="bg-[#0B1F45]/90 backdrop-blur-sm border-b border-[#244675] py-4 overflow-hidden"
+          className="bg-[#0B1F45]/62 backdrop-blur-sm border-b border-[#244675] py-4 overflow-hidden"
         >
           <div className="animate-thdr-marquee">
             {[...MARQUEE_TRADES, ...MARQUEE_TRADES].map((label, idx) => (
@@ -626,7 +626,7 @@ export const PublicWebsiteView: React.FC = () => {
         {/* Unified One-Card Customer Self-Service Estimator */}
         <section
           id="self-estimator"
-          className="scroll-mt-20 py-16 md:py-24 bg-[#071329]/82 thdr-blueprint-grid border-b border-[#244675]"
+          className="scroll-mt-20 py-16 md:py-24 bg-[#071329]/48 thdr-blueprint-grid border-b border-[#244675]"
         >
           <div className="max-w-[1160px] mx-auto px-5 md:px-8 space-y-8">
             <div className="space-y-2.5">
@@ -663,7 +663,7 @@ export const PublicWebsiteView: React.FC = () => {
         {/* Projects Showcase Section */}
         <section
           id="projects"
-          className="scroll-mt-20 py-16 md:py-24 bg-[#0B1F45]/76 border-b border-[#244675]"
+          className="scroll-mt-20 py-16 md:py-24 bg-[#0B1F45]/45 border-b border-[#244675]"
         >
           <div className="max-w-[1360px] mx-auto px-5 md:px-8 space-y-10">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -729,7 +729,7 @@ export const PublicWebsiteView: React.FC = () => {
         {/* About The House DR Section */}
         <section
           id="about"
-          className="scroll-mt-20 py-16 md:py-24 bg-[#071329]/88 thdr-blueprint-grid border-b border-[#244675]"
+          className="scroll-mt-20 py-16 md:py-24 bg-[#071329]/52 thdr-blueprint-grid border-b border-[#244675]"
         >
           <div className="max-w-[1360px] mx-auto px-5 md:px-8">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -812,7 +812,7 @@ export const PublicWebsiteView: React.FC = () => {
         {/* Contact & Validated Quote Request Form */}
         <section
           id="quote-request-section"
-          className="scroll-mt-20 py-16 md:py-24 bg-[#0B1F45]/72 border-b border-[#244675]"
+          className="scroll-mt-20 py-16 md:py-24 bg-[#0B1F45]/45 border-b border-[#244675]"
         >
           <div className="max-w-[1360px] mx-auto px-5 md:px-8">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
@@ -872,7 +872,7 @@ export const PublicWebsiteView: React.FC = () => {
 
               <div className="lg:col-span-7">
                 {submittedRefId ? (
-                  <div className="rounded-3xl bg-[#142746]/95 border-2 border-[#26B765] p-8 space-y-4 text-white shadow-xl">
+                  <div className="rounded-3xl bg-[#142746]/78 backdrop-blur-md border-2 border-[#26B765] p-8 space-y-4 text-white shadow-xl">
                     <div className="flex items-center gap-3 text-[#26B765]">
                       <CheckCircle2 className="h-7 w-7 shrink-0" />
                       <h3 className="font-display-thdr text-xl font-bold text-white">
@@ -901,7 +901,7 @@ export const PublicWebsiteView: React.FC = () => {
                     className="thdr-surface-card rounded-3xl p-6 sm:p-8 space-y-5"
                   >
                     {attachedEstimate && (
-                      <div className="bg-[#0B1F45] border border-[#16A8FF] rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-xs">
+                      <div className="bg-[#0B1F45]/72 backdrop-blur-xs border border-[#16A8FF] rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-xs">
                         <span className="text-white font-semibold">
                           Self-Service Estimate: {attachedEstimate.compactBadgeText} ·{' '}
                           <span className="font-mono font-bold text-[#FF8A24] tabular-nums">

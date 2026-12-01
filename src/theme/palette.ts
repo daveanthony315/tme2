@@ -131,18 +131,18 @@ function customSchemePalette(scheme: CustomColorScheme): ThdrPalette {
 
   const cardAlpha = Math.max(55, Math.min(100, scheme.cardOpacityPct)) / 100;
   const navAlpha = Math.max(60, Math.min(100, scheme.navOpacityPct)) / 100;
-  const subAlpha = Math.max(0.45, Math.min(0.95, cardAlpha - 0.08));
-  const inputAlpha = Math.max(0.42, Math.min(0.94, cardAlpha - 0.1));
+  const subAlpha = Math.max(0.42, Math.min(0.92, cardAlpha - 0.14));
+  const inputAlpha = Math.max(0.42, Math.min(0.94, cardAlpha - 0.08));
 
   const backdropGradientCss = scheme.isDark
-    ? `linear-gradient(180deg, ${alpha(bgHex, 0.72)}, ${alpha(surfaceVariantHex, 0.62)}, ${alpha(bgHex, 0.84)})`
-    : `linear-gradient(180deg, ${alpha(bgHex, 0.78)}, ${alpha(surfaceHex, 0.68)}, ${alpha(bgHex, 0.84)})`;
+    ? `linear-gradient(180deg, ${alpha(bgHex, 0.42)}, ${alpha(surfaceVariantHex, 0.34)}, ${alpha(bgHex, 0.58)})`
+    : `linear-gradient(180deg, ${alpha(bgHex, 0.56)}, ${alpha(surfaceHex, 0.48)}, ${alpha(bgHex, 0.64)})`;
 
   const headerGradientCss = `linear-gradient(90deg, ${alpha(bgHex, Math.min(0.96, navAlpha))}, ${alpha(surfaceVariantHex, Math.min(0.94, navAlpha))}, ${alpha(primaryDeepHex, Math.min(0.9, navAlpha))})`;
 
   const cardGradientCss = scheme.isDark
-    ? `linear-gradient(180deg, ${alpha(surfaceHex, cardAlpha)}, ${alpha(surfaceVariantHex, Math.max(0.76, cardAlpha - 0.04))})`
-    : `linear-gradient(180deg, ${alpha(surfaceHex, Math.max(0.84, cardAlpha))}, ${alpha(surfaceVariantHex, Math.max(0.78, cardAlpha - 0.04))})`;
+    ? `linear-gradient(180deg, ${alpha(surfaceHex, cardAlpha)}, ${alpha(surfaceVariantHex, Math.max(0.5, cardAlpha - 0.05))})`
+    : `linear-gradient(180deg, ${alpha(surfaceHex, cardAlpha)}, ${alpha(surfaceVariantHex, Math.max(0.52, cardAlpha - 0.05))})`;
 
   return {
     isDark: scheme.isDark,
@@ -222,12 +222,12 @@ export function paletteFor(settings: AppSettings): ThdrPalette {
         headerText: HOUSE_DR_COLORS.pureWhite,
         headerMuted: HOUSE_DR_COLORS.iceBlue,
         onAccentContainer,
-        backdropGradientCss: `linear-gradient(180deg, ${alpha(HOUSE_DR_COLORS.midnightNavy, 0.78)}, ${alpha(HOUSE_DR_COLORS.deepBlueprint, 0.72)}, ${alpha(HOUSE_DR_COLORS.midnightNavy, 0.9)})`,
+        backdropGradientCss: `linear-gradient(180deg, ${alpha(HOUSE_DR_COLORS.midnightNavy, 0.42)}, ${alpha(HOUSE_DR_COLORS.deepBlueprint, 0.34)}, ${alpha(HOUSE_DR_COLORS.midnightNavy, 0.60)})`,
         headerGradientCss: `linear-gradient(90deg, ${alpha(HOUSE_DR_COLORS.midnightNavy, 0.96)}, ${alpha(HOUSE_DR_COLORS.deepBlueprint, 0.95)}, ${alpha('#112D5E', 0.92)})`,
-        cardGradientCss: `linear-gradient(180deg, ${alpha(HOUSE_DR_COLORS.panelSlate, 0.94)}, ${alpha(HOUSE_DR_COLORS.deepBlueprint, 0.9)})`,
-        navBarAlpha: 0.94,
-        subCardAlpha: 0.78,
-        inputAlpha: 0.84,
+        cardGradientCss: `linear-gradient(180deg, ${alpha(HOUSE_DR_COLORS.panelSlate, 0.78)}, ${alpha(HOUSE_DR_COLORS.deepBlueprint, 0.74)})`,
+        navBarAlpha: 0.92,
+        subCardAlpha: 0.62,
+        inputAlpha: 0.82,
       };
 
     case AppThemePreset.BLUEPRINT_NAVY:
@@ -255,12 +255,12 @@ export function paletteFor(settings: AppSettings): ThdrPalette {
         headerText: HOUSE_DR_COLORS.pureWhite,
         headerMuted: HOUSE_DR_COLORS.iceBlue,
         onAccentContainer,
-        backdropGradientCss: `linear-gradient(180deg, ${alpha(HOUSE_DR_COLORS.midnightNavy, 0.82)}, ${alpha(HOUSE_DR_COLORS.deepBlueprint, 0.75)}, ${alpha(HOUSE_DR_COLORS.midnightNavy, 0.92)})`,
+        backdropGradientCss: `linear-gradient(180deg, ${alpha(HOUSE_DR_COLORS.midnightNavy, 0.46)}, ${alpha(HOUSE_DR_COLORS.deepBlueprint, 0.38)}, ${alpha(HOUSE_DR_COLORS.midnightNavy, 0.64)})`,
         headerGradientCss: `linear-gradient(90deg, ${alpha(HOUSE_DR_COLORS.midnightNavy, 0.96)}, ${alpha(HOUSE_DR_COLORS.deepBlueprint, 0.94)}, ${alpha('#143366', 0.9)})`,
-        cardGradientCss: `linear-gradient(180deg, ${alpha('#112546', 0.92)}, ${alpha(HOUSE_DR_COLORS.midnightNavy, 0.9)})`,
-        navBarAlpha: 0.92,
-        subCardAlpha: 0.74,
-        inputAlpha: 0.82,
+        cardGradientCss: `linear-gradient(180deg, ${alpha('#112546', 0.76)}, ${alpha(HOUSE_DR_COLORS.midnightNavy, 0.72)})`,
+        navBarAlpha: 0.9,
+        subCardAlpha: 0.60,
+        inputAlpha: 0.80,
       };
 
     case AppThemePreset.MIDNIGHT_SLATE:
@@ -290,9 +290,9 @@ export function paletteFor(settings: AppSettings): ThdrPalette {
         onAccentContainer,
         backdropGradientCss: `linear-gradient(180deg, ${alpha('#0D1117', 0.78)}, ${alpha('#181E27', 0.7)}, ${alpha('#0D1117', 0.86)})`,
         headerGradientCss: `linear-gradient(90deg, ${alpha('#151A22', 0.94)}, ${alpha('#232A36', 0.9)}, ${alpha('#2E3746', 0.86)})`,
-        cardGradientCss: `linear-gradient(180deg, ${alpha('#222832', 0.88)}, ${alpha('#191E26', 0.84)})`,
-        navBarAlpha: 0.9,
-        subCardAlpha: 0.65,
+        cardGradientCss: `linear-gradient(180deg, ${alpha('#222832', 0.74)}, ${alpha('#191E26', 0.70)})`,
+        navBarAlpha: 0.88,
+        subCardAlpha: 0.54,
         inputAlpha: 0.72,
       };
 
@@ -323,9 +323,9 @@ export function paletteFor(settings: AppSettings): ThdrPalette {
         onAccentContainer,
         backdropGradientCss: `linear-gradient(180deg, ${alpha('#0B1712', 0.74)}, ${alpha('#152920', 0.64)}, ${alpha('#0B1712', 0.84)})`,
         headerGradientCss: `linear-gradient(90deg, ${alpha('#172920', 0.92)}, ${alpha('#2A4230', 0.88)}, ${alpha('#3C5A3B', 0.82)})`,
-        cardGradientCss: `linear-gradient(180deg, ${alpha('#1E3328', 0.88)}, ${alpha('#15261E', 0.84)})`,
-        navBarAlpha: 0.88,
-        subCardAlpha: 0.62,
+        cardGradientCss: `linear-gradient(180deg, ${alpha('#1E3328', 0.74)}, ${alpha('#15261E', 0.70)})`,
+        navBarAlpha: 0.86,
+        subCardAlpha: 0.52,
         inputAlpha: 0.72,
       };
   }

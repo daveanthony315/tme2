@@ -345,7 +345,7 @@ export const BrandArtworkStudio: React.FC = () => {
       case 'wide_logo':
         return resolveSafeBrandAssetUrl(draft.wideLogoUrl, DEFAULT_WIDE_LOGO);
       case 'hero_photo':
-        return resolveSafeBrandAssetUrl(draft.heroPhotoUrl, DEFAULT_BRAND_HERO_HEADER);
+        return resolveSafeBrandAssetUrl(draft.heroPhotoUrl, DEFAULT_BRAND_BACKGROUND);
       case 'field_backdrop':
         return resolveSafeBrandAssetUrl(draft.fieldBackdropUrl, DEFAULT_FIELD_BACKDROP);
       case 'field_mascot':
@@ -548,7 +548,7 @@ export const BrandArtworkStudio: React.FC = () => {
   // Resolved preview assets
   const previewEmblem = resolveSafeBrandAssetUrl(draft.squareEmblemUrl, DEFAULT_EMBLEM);
   const previewWide = resolveSafeBrandAssetUrl(draft.wideLogoUrl, DEFAULT_WIDE_LOGO);
-  const previewHero = resolveSafeBrandAssetUrl(draft.heroPhotoUrl, DEFAULT_BRAND_HERO_HEADER);
+  const previewHero = resolveSafeBrandAssetUrl(draft.heroPhotoUrl, DEFAULT_BRAND_BACKGROUND);
   const previewFieldBackdrop = resolveSafeBrandAssetUrl(
     draft.fieldBackdropUrl,
     DEFAULT_FIELD_BACKDROP

@@ -97,9 +97,20 @@
 
 /* Shared House DR Interactive Surface & Button Primitives */
 .thdr-surface-card {
-  background: linear-gradient(180deg, rgba(20, 39, 70, 0.94) 0%, rgba(11, 31, 69, 0.92) 100%);
+  background: linear-gradient(180deg, rgba(20, 39, 70, 0.72) 0%, rgba(11, 31, 69, 0.68) 100%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 1.5px solid var(--thdr-border-blue);
-  box-shadow: 0 10px 28px rgba(3, 10, 24, 0.42);
+  box-shadow: 0 10px 28px rgba(3, 10, 24, 0.36);
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+.thdr-top-card {
+  background: linear-gradient(180deg, rgba(20, 39, 70, 0.54) 0%, rgba(11, 31, 69, 0.48) 100%) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1.5px solid rgba(36, 70, 117, 0.88);
+  box-shadow: 0 12px 30px rgba(3, 10, 24, 0.34);
   transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 
@@ -168,10 +179,11 @@
 .blueprint-glass-canvas {
   background: linear-gradient(
     180deg,
-    rgba(20, 39, 70, 0.94) 0%,
-    rgba(11, 31, 69, 0.94) 100%
+    rgba(20, 39, 70, 0.78) 0%,
+    rgba(11, 31, 69, 0.76) 100%
   );
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   color: var(--thdr-white);
 }
 
@@ -184,8 +196,9 @@
 .blueprint-glass-canvas .bg-\[\#F8FAFC\],
 .blueprint-glass-canvas .bg-\[\#F8FAFC\]\/90,
 .blueprint-glass-canvas .bg-\[\#F4F9FC\] {
-  background-color: rgba(11, 31, 69, 0.72);
-  backdrop-filter: blur(4px);
+  background-color: rgba(11, 31, 69, 0.60);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   color: var(--thdr-white);
 }
 
@@ -265,17 +278,19 @@
 .admin-translucent-canvas .bg-white {
   background: var(
     --tme-card-gradient,
-    linear-gradient(180deg, rgba(20, 39, 70, 0.94) 0%, rgba(11, 31, 69, 0.92) 100%)
+    linear-gradient(180deg, rgba(20, 39, 70, 0.78) 0%, rgba(11, 31, 69, 0.74) 100%)
   );
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   color: var(--tme-text-primary, #FFFFFF);
 }
 
 .admin-translucent-canvas .bg-slate-50,
 .admin-translucent-canvas .bg-slate-100,
 .admin-translucent-canvas .bg-slate-50\/80 {
-  background-color: var(--tme-subcard-bg, rgba(11, 31, 69, 0.74));
-  backdrop-filter: blur(4px);
+  background-color: var(--tme-subcard-bg, rgba(11, 31, 69, 0.62));
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   color: var(--tme-text-primary, #FFFFFF);
 }
 
@@ -343,6 +358,49 @@
 
 .admin-translucent-canvas .accent-orange-500 {
   accent-color: var(--tme-accent, #FF8A24);
+}
+
+/* Safe-area insets & compact mobile landscape support */
+.thdr-safe-header {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.thdr-safe-main {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.thdr-safe-bottom-nav {
+  padding-bottom: max(0.375rem, env(safe-area-inset-bottom, 0px));
+  padding-left: max(0.375rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.375rem, env(safe-area-inset-right, 0px));
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .thdr-safe-header .thdr-header-inner {
+    padding-top: 0.375rem;
+    padding-bottom: 0.375rem;
+  }
+
+  .thdr-safe-header .thdr-header-tagline {
+    display: none;
+  }
+
+  .thdr-safe-bottom-nav {
+    padding-top: 0.25rem;
+    padding-bottom: max(0.25rem, env(safe-area-inset-bottom, 0px));
+  }
+
+  .thdr-safe-bottom-nav .thdr-mobile-nav-btn {
+    flex-direction: row;
+    gap: 0.375rem;
+    min-height: 36px;
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+    font-size: 11px;
+  }
 }
 
 @media print {

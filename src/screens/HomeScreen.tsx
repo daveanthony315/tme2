@@ -68,15 +68,14 @@ export const HomeScreen: React.FC = () => {
       {/* Supplied House DR Illuminated Hero Banner + Live Personalized Suite Strip */}
       {settings.showHomeHeroBanner && (
         <div
-          className="relative overflow-hidden rounded-2xl shadow-xl"
+          className="thdr-top-card relative overflow-hidden rounded-2xl shadow-xl"
           style={{
-            background: palette.headerGradientCss,
             border: `1.5px solid ${palette.outline}`,
-            boxShadow: `0 0 0 1px ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.25)}, 0 14px 32px rgba(3, 10, 24, 0.55)`,
+            boxShadow: `0 0 0 1px ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.25)}, 0 14px 32px rgba(3, 10, 24, 0.45)`,
           }}
         >
           {/* Full-Bleed Supplied Header Artwork */}
-          <div className="relative w-full overflow-hidden bg-[#071329]">
+          <div className="relative w-full overflow-hidden bg-[#071329]/65">
             <img
               src={DEFAULT_BRAND_HERO_HEADER}
               alt={`${settings.companyName.trim() || 'The House DR Home Improvement'} Hero`}
@@ -86,7 +85,7 @@ export const HomeScreen: React.FC = () => {
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-0 bottom-0 h-14 sm:h-16"
               style={{
-                background: `linear-gradient(180deg, rgba(11,31,69,0) 0%, ${palette.surfaceVariant} 100%)`,
+                background: `linear-gradient(180deg, rgba(11,31,69,0) 0%, ${ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.65)} 100%)`,
               }}
             />
           </div>
@@ -142,7 +141,7 @@ export const HomeScreen: React.FC = () => {
 
       {/* Resume Active Draft Banner */}
       {hasActiveDraft && (
-        <ThdrCard accentBorder>
+        <ThdrCard accentBorder className="thdr-top-card">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0">
               <div
@@ -172,7 +171,7 @@ export const HomeScreen: React.FC = () => {
 
       {/* Primary Workflows: Estimates (Electric Blue) & Proposals (Construction Orange) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <ThdrCard>
+        <ThdrCard className="thdr-top-card">
           <div className="flex items-start gap-3">
             <div
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white"
@@ -204,7 +203,7 @@ export const HomeScreen: React.FC = () => {
         </ThdrCard>
 
         {isFieldUser ? (
-          <ThdrCard>
+          <ThdrCard className="thdr-top-card">
             <div className="flex items-start gap-3">
               <div
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white"
@@ -235,7 +234,7 @@ export const HomeScreen: React.FC = () => {
             </div>
           </ThdrCard>
         ) : (
-          <ThdrCard>
+          <ThdrCard className="thdr-top-card">
             <div className="flex items-start gap-3">
               <div
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white"

@@ -90,8 +90,8 @@ export function resolveMascotSrc(settings: AppSettings): string | null {
 export const BlueprintBackdrop: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { palette, liveSettings } = useEstimator();
   const backdropSrc = resolveBackdropSrc(liveSettings);
-  // Keep architectural backdrop subtle with low opacity behind forms and inputs
-  const imgOpacity = Math.max(0, Math.min(0.28, (liveSettings.backdropOpacityPct / 100) * 0.38));
+  // Showcase the architectural craftsman blueprint backdrop clearly while keeping forms legible
+  const imgOpacity = Math.max(0, Math.min(0.72, (liveSettings.backdropOpacityPct / 100) * 0.9));
 
   return (
     <div
@@ -131,13 +131,13 @@ export const ThdrHeaderBar: React.FC = () => {
 
   return (
     <header
-      className="sticky top-0 z-30 w-full backdrop-blur-md shadow-md"
+      className="thdr-safe-header sticky top-0 z-30 w-full backdrop-blur-md shadow-md"
       style={{
         background: palette.headerGradientCss,
         borderBottom: `1.5px solid ${palette.outline}`,
       }}
     >
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-3 py-2.5 sm:px-5">
+      <div className="thdr-header-inner mx-auto flex max-w-7xl items-center justify-between gap-3 px-3 py-2.5 sm:px-5">
         <button
           type="button"
           onClick={() => setRoute('home')}
@@ -159,7 +159,7 @@ export const ThdrHeaderBar: React.FC = () => {
               {companyName}
             </div>
             <div
-              className="truncate text-[11px] font-semibold tracking-wide"
+              className="thdr-header-tagline truncate text-[11px] font-semibold tracking-wide"
               style={{ color: palette.headerMuted }}
             >
               {companyTagline}
@@ -238,13 +238,13 @@ export const ThdrCard: React.FC<{
   const { palette } = useEstimator();
   return (
     <div
-      className={`rounded-2xl p-4 sm:p-5 shadow-lg backdrop-blur-[6px] transition-colors ${className}`}
+      className={`rounded-2xl p-4 sm:p-5 shadow-lg backdrop-blur-[8px] transition-colors ${className}`}
       style={{
         background: palette.cardGradientCss,
         border: `1.5px solid ${accentBorder ? palette.brandHighlight : palette.outline}`,
         boxShadow: accentBorder
-          ? `0 0 0 1px ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.35)}, 0 10px 28px rgba(3, 10, 24, 0.48)`
-          : '0 10px 28px rgba(3, 10, 24, 0.42)',
+          ? `0 0 0 1px ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.35)}, 0 10px 28px rgba(3, 10, 24, 0.44)`
+          : '0 10px 28px rgba(3, 10, 24, 0.36)',
       }}
     >
       {children}
@@ -259,7 +259,7 @@ export const ThdrSubCard: React.FC<{
   const { palette } = useEstimator();
   return (
     <div
-      className={`rounded-xl p-3.5 ${className}`}
+      className={`rounded-xl p-3.5 backdrop-blur-[6px] ${className}`}
       style={{
         backgroundColor: ColorHexCodec.hexWithAlpha(
           palette.surfaceVariant,

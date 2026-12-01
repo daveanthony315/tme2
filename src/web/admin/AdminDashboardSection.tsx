@@ -116,7 +116,7 @@ export const AdminDashboardSection: React.FC = () => {
 
       {/* Executive KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <div className="thdr-top-card bg-white border border-slate-200 rounded-xl p-5">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>Approved Revenue</span>
             <DollarSign className="h-4 w-4 text-emerald-600" />
@@ -132,7 +132,7 @@ export const AdminDashboardSection: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <div className="thdr-top-card bg-white border border-slate-200 rounded-xl p-5">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>Expenses & Crew Labor</span>
             <TrendingUp className="h-4 w-4 text-red-600" />
@@ -152,7 +152,7 @@ export const AdminDashboardSection: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <div className="thdr-top-card bg-white border border-slate-200 rounded-xl p-5">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>Open Pipeline</span>
             <FileCheck2 className="h-4 w-4 text-amber-600" />
@@ -168,7 +168,7 @@ export const AdminDashboardSection: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <div className="thdr-top-card bg-white border border-slate-200 rounded-xl p-5">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>Crew Hours & Leads</span>
             <Clock className="h-4 w-4 text-slate-700" />

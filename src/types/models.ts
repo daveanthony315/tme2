@@ -1008,8 +1008,8 @@ export function createStarterSchemeFromSettings(
         textPrimaryHex: '#FFFFFF',
         textMutedHex: '#EAF2FF',
         outlineHex: '#244675',
-        cardOpacityPct: 92,
-        navOpacityPct: 94,
+        cardOpacityPct: 78,
+        navOpacityPct: 92,
       };
     case AppThemePreset.BLUEPRINT_NAVY:
       return {
@@ -1024,7 +1024,7 @@ export function createStarterSchemeFromSettings(
         textPrimaryHex: '#FFFFFF',
         textMutedHex: '#CDE3F5',
         outlineHex: '#5E8FB9',
-        cardOpacityPct: 85,
+        cardOpacityPct: 76,
         navOpacityPct: 85,
       };
     case AppThemePreset.MIDNIGHT_SLATE:
@@ -1040,7 +1040,7 @@ export function createStarterSchemeFromSettings(
         textPrimaryHex: '#FFFFFF',
         textMutedHex: '#C5CCD6',
         outlineHex: '#5E8FB9',
-        cardOpacityPct: 85,
+        cardOpacityPct: 76,
         navOpacityPct: 85,
       };
     case AppThemePreset.WORKSHOP_PINE:
@@ -1056,7 +1056,7 @@ export function createStarterSchemeFromSettings(
         textPrimaryHex: '#FFFFFF',
         textMutedHex: '#D2DEC8',
         outlineHex: '#8FAA77',
-        cardOpacityPct: 85,
+        cardOpacityPct: 76,
         navOpacityPct: 85,
       };
   }
