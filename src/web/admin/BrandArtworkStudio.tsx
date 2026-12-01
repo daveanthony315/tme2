@@ -14,6 +14,7 @@ import {
   DEFAULT_BRAND_HERO_HEADER,
   DEFAULT_BRAND_LOGO,
   DEFAULT_BRAND_MASCOT,
+  DEFAULT_BRAND_PDF_HEADER,
   resolveSafeBrandAssetUrl,
 } from '../../domain/brandDefaults';
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
@@ -350,10 +351,7 @@ export const BrandArtworkStudio: React.FC = () => {
       case 'field_mascot':
         return resolveSafeBrandAssetUrl(draft.fieldMascotUrl, DEFAULT_MASCOT);
       case 'pdf_logo':
-        return resolveSafeBrandAssetUrl(
-          draft.documentLogoUrl || draft.wideLogoUrl,
-          DEFAULT_WIDE_LOGO
-        );
+        return resolveSafeBrandAssetUrl(draft.documentLogoUrl, DEFAULT_BRAND_PDF_HEADER);
     }
   };
 
@@ -557,8 +555,8 @@ export const BrandArtworkStudio: React.FC = () => {
   );
   const previewMascot = resolveSafeBrandAssetUrl(draft.fieldMascotUrl, DEFAULT_MASCOT);
   const previewPdfLogo = resolveSafeBrandAssetUrl(
-    draft.documentLogoUrl || draft.wideLogoUrl,
-    DEFAULT_WIDE_LOGO
+    draft.documentLogoUrl,
+    DEFAULT_BRAND_PDF_HEADER
   );
   const heroObjectPos =
     draft.heroFocusPosition === 'top'
@@ -776,29 +774,20 @@ export const BrandArtworkStudio: React.FC = () => {
               <span className="font-bold text-slate-800">4. Proposals &amp; PDFs</span>
               <span className="text-slate-500">White Paper</span>
             </div>
-            <div className="h-[113px] bg-white p-3 flex flex-col justify-between">
-              <div className="flex items-start justify-between gap-2">
-                <div className="space-y-1 min-w-0">
-                  {draft.pdfLogoMode !== PdfLogoMode.HIDDEN &&
-                    draft.pdfLogoMode !== PdfLogoMode.TEXT_BADGE && (
-                      <div className="flex items-center gap-1.5">
-                        {(draft.pdfLogoMode === PdfLogoMode.EMBLEM_ONLY ||
-                          draft.pdfLogoMode === PdfLogoMode.EMBLEM_AND_LOCKUP) && (
-                          <img
-                            src={previewEmblem}
-                            alt="PDF Emblem"
-                            className="h-6 w-6 object-contain bg-transparent shrink-0"
-                          />
-                        )}
-                        {draft.pdfLogoMode !== PdfLogoMode.EMBLEM_ONLY && (
-                          <img
-                            src={previewPdfLogo}
-                            alt="PDF Document Logo"
-                            className="h-6 w-auto max-w-[120px] object-contain bg-transparent"
-                          />
-                        )}
-                      </div>
-                    )}
+            <div className="bg-white p-2.5 flex flex-col gap-2">
+              {draft.pdfLogoMode !== PdfLogoMode.HIDDEN &&
+                draft.pdfLogoMode !== PdfLogoMode.TEXT_BADGE && (
+                  <div className="rounded-md overflow-hidden border border-[#244675] border-b-2 border-b-[#FF8A24] bg-[#071329]">
+                    <img
+                      src={previewPdfLogo}
+                      alt="PDF Header Banner Preview"
+                      referrerPolicy="no-referrer"
+                      className="block w-full h-14 object-contain object-center bg-[#071329]"
+                    />
+                  </div>
+                )}
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
                   <div className="text-[11px] font-black text-slate-900 truncate">
                     {settings.companyName || publicProfile.companyName}
                   </div>
@@ -812,7 +801,7 @@ export const BrandArtworkStudio: React.FC = () => {
                 </div>
               </div>
               <div className="h-1.5 w-full rounded bg-slate-100 overflow-hidden">
-                <div className="h-full w-2/5 bg-sky-700" />
+                <div className="h-full w-2/5 bg-[#075BFF]" />
               </div>
             </div>
           </div>

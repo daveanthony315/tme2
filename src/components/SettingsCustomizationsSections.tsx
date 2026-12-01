@@ -394,7 +394,8 @@ export const PdfCustomizerSection: React.FC<{
                   : DEFAULT_BRAND_PDF_HEADER
               }
               alt="PDF Header Preview"
-              className="block w-full h-24 sm:h-28 object-cover object-center"
+              referrerPolicy="no-referrer"
+              className="block w-full h-32 sm:h-36 object-contain object-center bg-[#071329]"
             />
           </div>
         )}

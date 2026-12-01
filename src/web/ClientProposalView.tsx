@@ -11,7 +11,11 @@ import {
   Printer,
 } from 'lucide-react';
 import { useCloudPlatform } from '../context/CloudPlatformContext';
-import { DEFAULT_BRAND_BACKGROUND, DEFAULT_BRAND_LOGO } from '../domain/brandDefaults';
+import {
+  DEFAULT_BRAND_BACKGROUND,
+  DEFAULT_BRAND_LOGO,
+  DEFAULT_BRAND_PDF_HEADER,
+} from '../domain/brandDefaults';
 import { EstimatorEngine } from '../domain/estimatorEngine';
 import { SharedProposalSnapshot } from '../types/cloudModels';
 
@@ -166,8 +170,18 @@ export const ClientProposalView: React.FC = () => {
       <main className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 pt-8 space-y-6">
         {/* Main Document Sheet */}
         <div className="blueprint-glass-canvas print:bg-white border border-[#244675] print:border-slate-200 rounded-2xl overflow-hidden shadow-xl print:shadow-none">
-          {/* Header Banner */}
-          <div className="bg-[#0B1F45] print:bg-slate-900 text-white px-6 sm:px-8 py-7 border-b border-[#244675] flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+          {/* Flat 2D Print-Ready Header Banner */}
+          <div className="w-full bg-[#071329] border-b-4 border-[#FF8A24]">
+            <img
+              src={DEFAULT_BRAND_PDF_HEADER}
+              alt={`${proposal.companyName} Document Header`}
+              referrerPolicy="no-referrer"
+              className="block w-full h-auto max-h-[240px] object-contain object-center bg-[#071329]"
+            />
+          </div>
+
+          {/* Header Metadata Bar */}
+          <div className="bg-[#0B1F45] print:bg-slate-900 text-white px-6 sm:px-8 py-6 border-b border-[#244675] flex flex-col sm:flex-row sm:items-center justify-between gap-6">
             <div className="space-y-2">
               <img
                 src={

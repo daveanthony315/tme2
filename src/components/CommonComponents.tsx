@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
   Printer,
@@ -686,14 +686,92 @@ export const ConfirmActionDialog: React.FC<{
   );
 };
 
+export const US_LETTER_WIDTH_PX = 816; // 8.5in at 96 DPI
+export const US_LETTER_MIN_HEIGHT_PX = 1056; // 11in at 96 DPI
+
+/**
+ * Locked US Letter (8.5" x 11") document viewport.
+ * Always renders the PDF document at exact 1:1 print width (816px) and natural print height
+ * so layout, font sizes, tables, and columns never resize or rearrange based on the screen size.
+ */
+export const LockedPdfDocumentFrame: React.FC<{
+  html: string;
+  title: string;
+}> = ({ html, title }) => {
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const [docHeight, setDocHeight] = useState<number>(US_LETTER_MIN_HEIGHT_PX);
+
+  useEffect(() => {
+    setDocHeight(US_LETTER_MIN_HEIGHT_PX);
+  }, [html]);
+
+  const syncDocumentHeight = () => {
+    const iframe = iframeRef.current;
+    if (!iframe) return;
+    try {
+      const doc = iframe.contentDocument || iframe.contentWindow?.document;
+      if (!doc) return;
+      const bodyHeight = Math.max(
+        doc.body?.scrollHeight || 0,
+        doc.documentElement?.scrollHeight || 0,
+        US_LETTER_MIN_HEIGHT_PX
+      );
+      setDocHeight(bodyHeight);
+    } catch {
+      setDocHeight(US_LETTER_MIN_HEIGHT_PX);
+    }
+  };
+
+  return (
+    <div className="flex-1 overflow-auto bg-[#071329] p-4 sm:p-6">
+      <div className="mx-auto w-[816px]">
+        <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#8CCBFF]">
+          <span>US Letter · 8.5&quot; × 11&quot; Print Layout</span>
+          <span className="font-mono text-[#EAF2FF]">100% Locked Print Scale</span>
+        </div>
+        <div
+          className="overflow-hidden bg-white shadow-[0_18px_48px_rgba(0,0,0,0.65)] ring-1 ring-[#244675]"
+          style={{
+            width: `${US_LETTER_WIDTH_PX}px`,
+            minWidth: `${US_LETTER_WIDTH_PX}px`,
+            maxWidth: `${US_LETTER_WIDTH_PX}px`,
+          }}
+        >
+          <iframe
+            ref={iframeRef}
+            title={title}
+            sandbox="allow-same-origin"
+            srcDoc={html}
+            scrolling="no"
+            onLoad={() => {
+              syncDocumentHeight();
+              setTimeout(syncDocumentHeight, 250);
+              setTimeout(syncDocumentHeight, 700);
+            }}
+            style={{
+              width: `${US_LETTER_WIDTH_PX}px`,
+              minWidth: `${US_LETTER_WIDTH_PX}px`,
+              maxWidth: `${US_LETTER_WIDTH_PX}px`,
+              height: `${docHeight}px`,
+              display: 'block',
+              border: 0,
+              backgroundColor: '#FFFFFF',
+            }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const PdfPreviewModal: React.FC = () => {
   const { pdfPreviewHtml, pdfPreviewTitle, closePdfPreview, palette } = useEstimator();
   if (!pdfPreviewHtml) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#071329]/80 p-3 sm:p-6 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#071329]/85 p-2 sm:p-5 backdrop-blur-xs">
       <div
-        className="flex h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl shadow-2xl"
+        className="flex h-[94vh] w-full max-w-[876px] flex-col overflow-hidden rounded-2xl shadow-2xl"
         style={{
           backgroundColor: palette.surface,
           border: `1.5px solid ${palette.outline}`,
@@ -732,14 +810,7 @@ export const PdfPreviewModal: React.FC = () => {
             </button>
           </div>
         </div>
-        <div className="flex-1 bg-slate-200 p-2 sm:p-4 overflow-hidden">
-          <iframe
-            title="Document Print Preview"
-            sandbox="allow-same-origin"
-            srcDoc={pdfPreviewHtml}
-            className="h-full w-full rounded-xl bg-white shadow-md border border-slate-300"
-          />
-        </div>
+        <LockedPdfDocumentFrame html={pdfPreviewHtml} title="Document Print Preview" />
       </div>
     </div>
   );

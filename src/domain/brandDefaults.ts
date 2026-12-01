@@ -1,6 +1,8 @@
 // Official House DR brand & artwork assets verified on disk under /public/assets/branding/
 export const DEFAULT_BRAND_HERO_HEADER = '/assets/branding/house_dr_hero_header.jpg';
 
+export const DEFAULT_BRAND_PDF_HEADER = '/assets/branding/house_dr_pdf_header_flat_2d.jpg';
+
 export const DEFAULT_BRAND_BACKGROUND = '/assets/branding/bg_blueprint.webp';
 
 export const DEFAULT_BRAND_LOGO = '/assets/branding/thdr_brand_logo.png';

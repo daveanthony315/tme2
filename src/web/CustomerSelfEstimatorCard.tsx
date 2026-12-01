@@ -39,6 +39,7 @@ import {
   downloadHtmlAsFile,
   printHtmlViaHiddenIframe,
 } from '../domain/printHelper';
+import { LockedPdfDocumentFrame } from '../components/CommonComponents';
 
 export interface CustomerEstimateSummaryPayload {
   side: CustomerSide;
@@ -2376,11 +2377,11 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
       {/* Customer Preliminary Estimate PDF Preview & Print / Download Modal */}
       {pdfPreviewHtml && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#071329]/80 backdrop-blur-xs p-3 sm:p-6"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#071329]/85 backdrop-blur-xs p-2 sm:p-5"
           onClick={() => setPdfPreviewHtml(null)}
         >
           <div
-            className="blueprint-glass-canvas rounded-2xl border border-[#244675] shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden"
+            className="blueprint-glass-canvas rounded-2xl border border-[#244675] shadow-2xl w-full max-w-[876px] h-[94vh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-[#0B1F45] border-b border-[#244675] text-white">
@@ -2423,14 +2424,10 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                 </button>
               </div>
             </div>
-            <div className="flex-1 bg-slate-100 p-3 sm:p-5 overflow-auto">
-              <iframe
-                title="Customer Preliminary Estimate Preview"
-                sandbox="allow-same-origin"
-                srcDoc={pdfPreviewHtml}
-                className="w-full h-[68vh] bg-white rounded-xl border border-slate-300 shadow-xs"
-              />
-            </div>
+            <LockedPdfDocumentFrame
+              html={pdfPreviewHtml}
+              title="Customer Preliminary Estimate Preview"
+            />
           </div>
         </div>
       )}

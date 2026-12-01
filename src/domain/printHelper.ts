@@ -300,7 +300,7 @@ export function buildEstimateHtml(
     ? settings.pdfLogoMode === PdfLogoMode.TEXT_BADGE
       ? `<div class='pdf-banner-text'><span>${esc(companyHeading)}</span><span class='pdf-banner-tag'>${esc(docWord)}</span></div>`
       : `<div class='pdf-header-banner'>
-           <img src='${pdfHeaderSrc}' alt='${esc(companyHeading)}' />
+           <img src='${pdfHeaderSrc}' alt='${esc(companyHeading)}' referrerpolicy='no-referrer' />
          </div>`
     : '';
 
@@ -355,29 +355,50 @@ export function buildEstimateHtml(
   <meta charset="UTF-8" />
   <title>${esc(companyHeading)} - ${esc(docWord)} - ${esc(docNumber)}</title>
   <style>
-    @page { size: letter; margin: 0; }
+    @page { size: letter portrait; margin: 0; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; font-family: 'Helvetica Neue', Arial, sans-serif; color: #1D2B3A; background: #FFFFFF; }
-    .page-shell { position: relative; min-height: 10.9in; padding: 20px 26px 32px 26px; background: ${pageBgCss}; overflow: hidden; }
+    html, body {
+      width: 816px;
+      min-width: 816px;
+      max-width: 816px;
+      margin: 0;
+      padding: 0;
+      font-family: 'Helvetica Neue', Arial, sans-serif;
+      color: #1D2B3A;
+      background: #FFFFFF;
+      overflow-x: hidden;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+    .page-shell {
+      position: relative;
+      width: 816px;
+      min-width: 816px;
+      max-width: 816px;
+      min-height: 1056px;
+      padding: 24px 30px 34px 30px;
+      background: ${pageBgCss};
+      overflow: hidden;
+    }
     .corner-tr { position: absolute; top: 10px; right: 10px; z-index: 1; opacity: 0.25; }
     .corner-bl { position: absolute; bottom: 10px; left: 10px; z-index: 1; opacity: 0.25; }
-    .content-layer { position: relative; z-index: 2; }
+    .content-layer { position: relative; z-index: 2; width: 100%; }
     .pdf-header-banner { width: 100%; border-radius: 12px; overflow: hidden; border: 2px solid #244675; border-bottom: 4px solid ${pdfPalette.accentHex}; background: #071329; margin-bottom: 14px; box-shadow: 0 4px 14px rgba(7, 19, 41, 0.16); }
-    .pdf-header-banner img { display: block; width: 100%; height: 178px; object-fit: cover; object-position: center; }
-    .pdf-banner-text { display: flex; justify-content: space-between; align-items: center; background: #0B1F45; color: #FFFFFF; padding: 14px 18px; border-radius: 12px; border-bottom: 4px solid ${pdfPalette.accentHex}; margin-bottom: 14px; font-size: 16px; font-weight: 900; letter-spacing: 0.6px; text-transform: uppercase; }
-    .pdf-banner-tag { background: ${pdfPalette.accentHex}; color: #FFFFFF; font-size: 11px; padding: 4px 10px; border-radius: 6px; letter-spacing: 0.8px; }
-    .top-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 14px; margin-bottom: 14px; background: #FFFFFF; border: 1px solid ${pdfPalette.steelHex}; border-left: 5px solid ${pdfPalette.primaryHex}; border-radius: 10px; }
+    .pdf-header-banner img { display: block; width: 100%; height: 220px; object-fit: contain; object-position: center; background: #071329; }
+    .pdf-banner-text { display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: center; background: #0B1F45; color: #FFFFFF; padding: 14px 18px; border-radius: 12px; border-bottom: 4px solid ${pdfPalette.accentHex}; margin-bottom: 14px; font-size: 16px; font-weight: 900; letter-spacing: 0.6px; text-transform: uppercase; }
+    .pdf-banner-tag { background: ${pdfPalette.accentHex}; color: #FFFFFF; font-size: 11px; padding: 4px 10px; border-radius: 6px; letter-spacing: 0.8px; white-space: nowrap; }
+    .top-row { display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 14px; margin-bottom: 14px; background: #FFFFFF; border: 1px solid ${pdfPalette.steelHex}; border-left: 5px solid ${pdfPalette.primaryHex}; border-radius: 10px; }
     .title-stack { line-height: 1.1; }
     .title-company { font-size: 16px; font-weight: 900; color: #0B1F45; letter-spacing: 0.4px; }
     .title-doc { font-size: 18px; font-weight: 800; color: ${pdfPalette.primaryHex}; letter-spacing: 0.8px; margin-top: 2px; }
-    .meta-col { display: flex; align-items: center; gap: 18px; text-align: right; }
-    .meta-item { line-height: 1.25; }
+    .meta-col { display: flex; flex-wrap: nowrap; align-items: center; gap: 18px; text-align: right; flex-shrink: 0; }
+    .meta-item { line-height: 1.25; white-space: nowrap; }
     .meta-label { font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #64748B; }
     .meta-val { font-size: 11.5px; font-weight: 700; color: #0B1F45; margin-top: 1px; }
     .section-pill { background: ${pdfPalette.primaryHex}; color: #FFFFFF; font-size: 13px; font-weight: 700; padding: 7px 16px; border-radius: 99px; border-left: 5px solid ${pdfPalette.accentHex}; margin-bottom: 12px; letter-spacing: 0.2px; }
     .cust-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
-    .kv-table { width: 100%; border-collapse: collapse; font-size: 11.5px; background: #FFFFFF; }
-    .kv-table td { border: 1px solid ${pdfPalette.steelHex}; padding: 5px 8px; vertical-align: middle; }
+    .kv-table { width: 100%; border-collapse: collapse; font-size: 11.5px; background: #FFFFFF; table-layout: fixed; }
+    .kv-table td { border: 1px solid ${pdfPalette.steelHex}; padding: 5px 8px; vertical-align: middle; word-wrap: break-word; }
     .kv-label { width: 84px; background: ${pdfPalette.skyHex}; font-weight: 700; color: #1D2B3A; }
     .kv-val { color: #4A4A4A; background: #FFFFFF; }
     .main-card { background: #FFFFFF; border: 1.5px solid ${pdfPalette.steelHex}; border-radius: 14px; padding: 18px 20px; }
@@ -395,26 +416,29 @@ export function buildEstimateHtml(
     .muted-cell { color: #4A4A4A; padding: 12px; }
     .center { text-align: center; }
     .right { text-align: right; }
-    .bottom-split { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; margin-top: 14px; break-inside: avoid; }
+    .bottom-split { display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: flex-start; gap: 18px; margin-top: 14px; break-inside: avoid; }
     .notes-col { flex: 1.15; font-size: 11px; color: #4A4A4A; line-height: 1.45; }
     .notes-col strong { font-size: 12px; color: #1D2B3A; }
     .notes-col p { margin: 5px 0; }
-    .totals-col { flex: 0.85; min-width: 220px; }
+    .totals-col { flex: 0.85; width: 250px; min-width: 250px; flex-shrink: 0; }
     .totals-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
     .totals-table td { border: 1px solid ${pdfPalette.steelHex}; padding: 6px 9px; }
     .totals-label { background: ${pdfPalette.skyHex}; font-weight: 700; color: #1D2B3A; width: 52%; }
     .totals-val { text-align: right; color: #1D2B3A; font-weight: 600; background: #FFFFFF; }
     .totals-grand td { font-weight: 800; font-size: 12.5px; border-top: 2px solid ${pdfPalette.accentHex}; }
-    .contact-sign-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; margin-top: 22px; padding-top: 10px; border-top: 1px solid ${pdfPalette.skyHex}; break-inside: avoid; }
+    .contact-sign-row { display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: flex-end; gap: 18px; margin-top: 22px; padding-top: 10px; border-top: 1px solid ${pdfPalette.skyHex}; break-inside: avoid; }
     .contact-col { flex: 1; }
     .contact-heading { font-size: 13px; font-weight: 800; color: ${pdfPalette.primaryHex}; margin-bottom: 8px; }
     .contact-item { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #4A4A4A; margin-bottom: 5px; }
-    .signatures { display: flex; gap: 26px; flex: 1; justify-content: flex-end; }
-    .sig-col { width: 145px; text-align: center; }
+    .signatures { display: flex; flex-wrap: nowrap; gap: 26px; flex: 1; justify-content: flex-end; }
+    .sig-col { width: 145px; text-align: center; flex-shrink: 0; }
     .sig-role { font-size: 12px; font-weight: 800; color: ${pdfPalette.primaryHex}; margin-bottom: 24px; }
     .sig-line { border-bottom: 1.5px solid ${pdfPalette.steelHex}; margin-bottom: 5px; }
     .sig-name { font-size: 11px; font-weight: 700; color: #1D2B3A; }
     .sig-org { font-size: 10px; color: #4A4A4A; }
+    @media print {
+      html, body, .page-shell { width: 8.5in !important; min-width: 8.5in !important; max-width: 8.5in !important; }
+    }
   </style>
 </head>
 <body>
@@ -534,21 +558,41 @@ export function buildCustomerPreliminaryEstimateHtml(
   <meta charset="UTF-8" />
   <title>${esc(companyHeading)} - Preliminary Estimate Summary</title>
   <style>
-    @page { size: letter; margin: 0.4in; }
+    @page { size: letter portrait; margin: 0; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; font-family: 'Helvetica Neue', Arial, sans-serif; color: #1D2B3A; background: #FFFFFF; }
-    .sheet { max-width: 780px; margin: 0 auto; padding: 16px 24px 24px 24px; }
+    html, body {
+      width: 816px;
+      min-width: 816px;
+      max-width: 816px;
+      margin: 0;
+      padding: 0;
+      font-family: 'Helvetica Neue', Arial, sans-serif;
+      color: #1D2B3A;
+      background: #FFFFFF;
+      overflow-x: hidden;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+    .sheet {
+      width: 816px;
+      min-width: 816px;
+      max-width: 816px;
+      min-height: 1056px;
+      margin: 0;
+      padding: 28px 34px 34px 34px;
+      background: #FFFFFF;
+    }
     .pdf-header-banner { width: 100%; border-radius: 12px; overflow: hidden; border: 2px solid #244675; border-bottom: 4px solid #FF8A24; background: #071329; margin-bottom: 14px; }
-    .pdf-header-banner img { display: block; width: 100%; height: 175px; object-fit: cover; object-position: center; }
-    .header { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 2px solid #075BFF; padding-bottom: 12px; margin-bottom: 16px; }
+    .pdf-header-banner img { display: block; width: 100%; height: 220px; object-fit: contain; object-position: center; background: #071329; }
+    .header { display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 2px solid #075BFF; padding-bottom: 12px; margin-bottom: 16px; }
     .company-name { font-size: 18px; font-weight: 900; letter-spacing: 0.4px; color: #0B1F45; }
     .company-sub { font-size: 11px; color: #4A5568; margin-top: 2px; }
-    .doc-meta { text-align: right; font-size: 11px; color: #4A5568; }
+    .doc-meta { text-align: right; font-size: 11px; color: #4A5568; flex-shrink: 0; }
     .doc-badge { display: inline-block; background: #075BFF; color: #FFFFFF; font-size: 10.5px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; padding: 5px 10px; border-radius: 6px; margin-bottom: 6px; }
-    .range-banner { background: #F1F6FA; border: 1.5px solid #244675; border-left: 6px solid #FF8A24; border-radius: 12px; padding: 16px 20px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .range-banner { background: #F1F6FA; border: 1.5px solid #244675; border-left: 6px solid #FF8A24; border-radius: 12px; padding: 16px 20px; margin-bottom: 18px; display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: center; gap: 16px; }
     .range-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #075BFF; }
-    .range-value { font-size: 26px; font-weight: 900; color: #0B1F45; margin-top: 4px; font-variant-numeric: tabular-nums; }
-    .range-note { font-size: 10.5px; color: #4A5568; max-width: 280px; line-height: 1.4; }
+    .range-value { font-size: 26px; font-weight: 900; color: #0B1F45; margin-top: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .range-note { font-size: 10.5px; color: #4A5568; width: 280px; flex-shrink: 0; line-height: 1.4; }
     .section { margin-bottom: 16px; break-inside: avoid; }
     .section-title { font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px; color: #075BFF; margin-bottom: 8px; border-bottom: 1px solid #D9E6F2; padding-bottom: 4px; }
     .info-grid { width: 100%; border-collapse: collapse; font-size: 12px; }
@@ -562,13 +606,16 @@ export function buildCustomerPreliminaryEstimateHtml(
     .notes-box { border: 1px solid #CBD5E1; border-radius: 8px; padding: 10px 12px; font-size: 11.5px; color: #334155; line-height: 1.5; background: #FAFBFD; }
     .disclaimer { margin-top: 20px; border: 1px solid #F5C28B; background: #FFF8F0; border-radius: 10px; padding: 12px 14px; font-size: 10.5px; color: #5C3A14; line-height: 1.5; break-inside: avoid; }
     .disclaimer strong { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; color: #9A4A07; }
-    .footer { margin-top: 20px; padding-top: 12px; border-top: 1px solid #E2E8F0; display: flex; justify-content: space-between; font-size: 10.5px; color: #64748B; flex-wrap: wrap; gap: 8px; }
+    .footer { margin-top: 20px; padding-top: 12px; border-top: 1px solid #E2E8F0; display: flex; flex-wrap: nowrap; justify-content: space-between; font-size: 10.5px; color: #64748B; gap: 12px; }
+    @media print {
+      html, body, .sheet { width: 8.5in !important; min-width: 8.5in !important; max-width: 8.5in !important; }
+    }
   </style>
 </head>
 <body>
   <div class="sheet">
     <div class="pdf-header-banner">
-      <img src="${pdfHeaderSrc}" alt="${esc(companyHeading)}" />
+      <img src="${pdfHeaderSrc}" alt="${esc(companyHeading)}" referrerpolicy="no-referrer" />
     </div>
     <div class="header">
       <div>
@@ -681,10 +728,10 @@ export function downloadHtmlAsFile(filename: string, html: string) {
 export function printHtmlViaHiddenIframe(html: string) {
   const iframe = document.createElement('iframe');
   iframe.style.position = 'fixed';
-  iframe.style.right = '0';
-  iframe.style.bottom = '0';
-  iframe.style.width = '0';
-  iframe.style.height = '0';
+  iframe.style.left = '-9999px';
+  iframe.style.top = '0';
+  iframe.style.width = '816px';
+  iframe.style.height = '1056px';
   iframe.style.border = '0';
   iframe.style.visibility = 'hidden';
   document.body.appendChild(iframe);
