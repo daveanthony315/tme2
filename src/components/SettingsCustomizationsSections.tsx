@@ -32,6 +32,7 @@ import {
 } from '../types/models';
 import { compressImageFileToDataUrl } from '../domain/codec';
 import { resolvePdfPalette } from '../domain/printHelper';
+import { DEFAULT_BRAND_PDF_HEADER } from '../domain/brandDefaults';
 
 export const BrandingImagesStudioSection: React.FC<{
   draft: AppSettings;
@@ -371,38 +372,47 @@ export const PdfCustomizerSection: React.FC<{
         className="mt-3 overflow-hidden rounded-xl border p-3"
         style={{
           background: draft.pdfShowSplitBackdrop
-            ? `linear-gradient(to bottom, ${pdfPal.softGrayHex} 0%, ${pdfPal.softGrayHex} 52%, ${pdfPal.primaryHex} 52%, ${pdfPal.primaryHex} 100%)`
+            ? `linear-gradient(to bottom, #F8FBFF 0%, #F8FBFF 58%, ${pdfPal.softGrayHex} 58%, ${pdfPal.softGrayHex} 100%)`
             : '#FFFFFF',
           borderColor: pdfPal.steelHex,
           color: '#1D2B3A',
         }}
       >
-        <div className="flex items-start justify-between gap-2">
+        {draft.pdfShowBrandBadge && draft.pdfLogoMode !== PdfLogoMode.HIDDEN && (
+          <div
+            className="mb-2 overflow-hidden rounded-lg border bg-[#071329]"
+            style={{
+              borderColor: '#244675',
+              borderBottomWidth: 3,
+              borderBottomColor: pdfPal.accentHex,
+            }}
+          >
+            <img
+              src={
+                draft.pdfLogoMode === PdfLogoMode.CUSTOM_PDF_IMAGE && draft.customPdfLogoPath
+                  ? draft.customPdfLogoPath
+                  : DEFAULT_BRAND_PDF_HEADER
+              }
+              alt="PDF Header Preview"
+              className="block w-full h-24 sm:h-28 object-cover object-center"
+            />
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-2 rounded-lg border bg-white px-2.5 py-2" style={{ borderColor: pdfPal.steelHex }}>
           <div>
-            {draft.pdfShowBrandBadge && draft.pdfLogoMode !== PdfLogoMode.HIDDEN && (
-              <div
-                className="mb-1.5 inline-flex items-center gap-1.5 rounded px-2 py-1 text-[10px] font-bold text-white"
-                style={{
-                  backgroundColor: pdfPal.deepHex,
-                  border: `1.5px solid ${pdfPal.accentHex}`,
-                }}
-              >
-                <span>{draft.pdfCompanyTitleOverride.trim() || draft.companyName || 'HOUSE DR'}</span>
-              </div>
-            )}
-            <div className="text-xs font-black uppercase">
-              {draft.pdfCompanyTitleOverride.trim() || draft.companyName || 'The Mindless Estimator'}
+            <div className="text-[11px] font-black uppercase text-[#0B1F45]">
+              {draft.pdfCompanyTitleOverride.trim() || draft.companyName || 'The House DR Home Improvement'}
             </div>
-            <div className="text-xs font-bold" style={{ color: pdfPal.primaryHex }}>
+            <div className="text-[11px] font-bold" style={{ color: pdfPal.primaryHex }}>
               {draft.pdfEstimateTitle || 'ESTIMATE'} / {draft.pdfProposalTitle || 'PROPOSAL'}
             </div>
           </div>
           <div className="text-right text-[10px]">
             <div
-              className="ml-auto mb-1 h-1 w-12 rounded"
+              className="ml-auto mb-1 h-1 w-10 rounded"
               style={{ backgroundColor: pdfPal.accentHex }}
             />
-            <div className="font-bold">
+            <div className="font-bold text-[#0B1F45]">
               {(draft.pdfDocNumberPrefix || 'THDR').toUpperCase()}-EST-2026-001
             </div>
           </div>

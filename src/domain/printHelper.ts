@@ -19,7 +19,7 @@ import {
   getEffectiveUnit,
 } from '../types/models';
 import { EstimatorEngine } from './estimatorEngine';
-import { DEFAULT_BRAND_EMBLEM, DEFAULT_BRAND_LOGO } from './brandDefaults';
+import { DEFAULT_BRAND_PDF_HEADER } from './brandDefaults';
 
 export interface ResolvedPdfPalette {
   primaryHex: string;
@@ -289,33 +289,20 @@ export function buildEstimateHtml(
       </div>`
     : '';
 
-  const emblemSrc = safeImgSrc(settings.customHeaderEmblemPath, DEFAULT_BRAND_EMBLEM);
-  const fullLogoSrc =
+  const pdfHeaderSrc =
     settings.pdfLogoMode === PdfLogoMode.CUSTOM_PDF_IMAGE && settings.customPdfLogoPath
-      ? safeImgSrc(settings.customPdfLogoPath, DEFAULT_BRAND_LOGO)
-      : safeImgSrc(settings.customBrandLogoPath, DEFAULT_BRAND_LOGO);
+      ? safeImgSrc(settings.customPdfLogoPath, DEFAULT_BRAND_PDF_HEADER)
+      : safeImgSrc(DEFAULT_BRAND_PDF_HEADER, DEFAULT_BRAND_PDF_HEADER);
+  const showHeaderBanner =
+    settings.pdfShowBrandBadge && settings.pdfLogoMode !== PdfLogoMode.HIDDEN;
 
-  const showBadge = settings.pdfShowBrandBadge && settings.pdfLogoMode !== PdfLogoMode.HIDDEN;
-  let badgeHtml = '';
-  if (showBadge) {
-    if (settings.pdfLogoMode === PdfLogoMode.TEXT_BADGE) {
-      badgeHtml = `<div class='brand-badge' style='color:#1D2B3A;font-size:12px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;'>${esc(companyHeading)} · ${esc(docWord)}</div>`;
-    } else if (settings.pdfLogoMode === PdfLogoMode.CUSTOM_PDF_IMAGE && settings.customPdfLogoPath) {
-      badgeHtml = `<div class='brand-badge'><img src='${fullLogoSrc}' style='height:44px;width:auto;max-width:220px;object-fit:contain;background:transparent;' /></div>`;
-    } else {
-      const useEmblem = settings.pdfLogoMode !== PdfLogoMode.LOCKUP_ONLY;
-      const useLockup = settings.pdfLogoMode !== PdfLogoMode.EMBLEM_ONLY;
-      badgeHtml = `<div class='brand-badge'>${
-        useEmblem
-          ? `<img src='${emblemSrc}' style='width:40px;height:40px;object-fit:contain;background:transparent;' />`
-          : ''
-      }${
-        useLockup
-          ? `<img src='${fullLogoSrc}' style='height:40px;width:auto;max-width:200px;object-fit:contain;background:transparent;' />`
-          : ''
-      }</div>`;
-    }
-  }
+  const headerBannerHtml = showHeaderBanner
+    ? settings.pdfLogoMode === PdfLogoMode.TEXT_BADGE
+      ? `<div class='pdf-banner-text'><span>${esc(companyHeading)}</span><span class='pdf-banner-tag'>${esc(docWord)}</span></div>`
+      : `<div class='pdf-header-banner'>
+           <img src='${pdfHeaderSrc}' alt='${esc(companyHeading)}' />
+         </div>`
+    : '';
 
   const customerSectionHtml = settings.pdfShowCustomerSection
     ? `
@@ -359,7 +346,7 @@ export function buildEstimateHtml(
     ? buildCornerPatternSvg('#FFFFFF', false)
     : '';
   const pageBgCss = settings.pdfShowSplitBackdrop
-    ? `linear-gradient(to bottom, ${pdfPalette.softGrayHex} 0%, ${pdfPalette.softGrayHex} 56%, ${pdfPalette.primaryHex} 56%, ${pdfPalette.primaryHex} 100%)`
+    ? `linear-gradient(to bottom, #F8FBFF 0%, #F8FBFF 62%, ${pdfPalette.softGrayHex} 62%, ${pdfPalette.softGrayHex} 100%)`
     : '#FFFFFF';
 
   return `<!DOCTYPE html>
@@ -370,20 +357,23 @@ export function buildEstimateHtml(
   <style>
     @page { size: letter; margin: 0; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; font-family: 'Helvetica Neue', Arial, sans-serif; color: #1D2B3A; background: ${pdfPalette.softGrayHex}; }
-    .page-shell { position: relative; min-height: 10.9in; padding: 26px 28px 34px 28px; background: ${pageBgCss}; overflow: hidden; }
-    .corner-tr { position: absolute; top: 10px; right: 10px; z-index: 1; }
-    .corner-bl { position: absolute; bottom: 10px; left: 10px; z-index: 1; }
+    html, body { margin: 0; padding: 0; font-family: 'Helvetica Neue', Arial, sans-serif; color: #1D2B3A; background: #FFFFFF; }
+    .page-shell { position: relative; min-height: 10.9in; padding: 20px 26px 32px 26px; background: ${pageBgCss}; overflow: hidden; }
+    .corner-tr { position: absolute; top: 10px; right: 10px; z-index: 1; opacity: 0.25; }
+    .corner-bl { position: absolute; bottom: 10px; left: 10px; z-index: 1; opacity: 0.25; }
     .content-layer { position: relative; z-index: 2; }
-    .top-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-right: 118px; margin-bottom: 14px; }
-    .brand-badge { display: inline-flex; align-items: center; gap: 10px; background: transparent; border: none; padding: 0; margin-bottom: 12px; }
-    .title-stack { line-height: 1.02; }
-    .title-company { font-size: 25px; font-weight: 900; color: #1D2B3A; letter-spacing: 0.4px; }
-    .title-doc { font-size: 25px; font-weight: 500; color: ${pdfPalette.primaryHex}; letter-spacing: 0.8px; margin-top: 2px; }
-    .meta-col { min-width: 170px; padding-top: 8px; }
-    .meta-rule { width: 92px; height: 3px; background: ${pdfPalette.accentHex}; margin-bottom: 14px; border-radius: 2px; }
-    .meta-label { font-size: 11px; font-weight: 700; color: #1D2B3A; margin-top: 8px; }
-    .meta-val { font-size: 11.5px; color: #4A4A4A; margin-top: 2px; }
+    .pdf-header-banner { width: 100%; border-radius: 12px; overflow: hidden; border: 2px solid #244675; border-bottom: 4px solid ${pdfPalette.accentHex}; background: #071329; margin-bottom: 14px; box-shadow: 0 4px 14px rgba(7, 19, 41, 0.16); }
+    .pdf-header-banner img { display: block; width: 100%; height: 178px; object-fit: cover; object-position: center; }
+    .pdf-banner-text { display: flex; justify-content: space-between; align-items: center; background: #0B1F45; color: #FFFFFF; padding: 14px 18px; border-radius: 12px; border-bottom: 4px solid ${pdfPalette.accentHex}; margin-bottom: 14px; font-size: 16px; font-weight: 900; letter-spacing: 0.6px; text-transform: uppercase; }
+    .pdf-banner-tag { background: ${pdfPalette.accentHex}; color: #FFFFFF; font-size: 11px; padding: 4px 10px; border-radius: 6px; letter-spacing: 0.8px; }
+    .top-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 14px; margin-bottom: 14px; background: #FFFFFF; border: 1px solid ${pdfPalette.steelHex}; border-left: 5px solid ${pdfPalette.primaryHex}; border-radius: 10px; }
+    .title-stack { line-height: 1.1; }
+    .title-company { font-size: 16px; font-weight: 900; color: #0B1F45; letter-spacing: 0.4px; }
+    .title-doc { font-size: 18px; font-weight: 800; color: ${pdfPalette.primaryHex}; letter-spacing: 0.8px; margin-top: 2px; }
+    .meta-col { display: flex; align-items: center; gap: 18px; text-align: right; }
+    .meta-item { line-height: 1.25; }
+    .meta-label { font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #64748B; }
+    .meta-val { font-size: 11.5px; font-weight: 700; color: #0B1F45; margin-top: 1px; }
     .section-pill { background: ${pdfPalette.primaryHex}; color: #FFFFFF; font-size: 13px; font-weight: 700; padding: 7px 16px; border-radius: 99px; border-left: 5px solid ${pdfPalette.accentHex}; margin-bottom: 12px; letter-spacing: 0.2px; }
     .cust-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
     .kv-table { width: 100%; border-collapse: collapse; font-size: 11.5px; background: #FFFFFF; }
@@ -432,21 +422,22 @@ export function buildEstimateHtml(
     <div class="corner-tr">${topRightPattern}</div>
     <div class="corner-bl">${bottomLeftPattern}</div>
     <div class="content-layer">
+      ${headerBannerHtml}
       <div class="top-row">
-        <div>
-          ${badgeHtml}
-          <div class="title-stack">
-            <div class="title-company">${esc(companyHeading)}</div>
-            <div class="title-doc">${esc(docWord)}</div>
-          </div>
+        <div class="title-stack">
+          <div class="title-company">${esc(companyHeading)}</div>
+          <div class="title-doc">${esc(docWord)}</div>
         </div>
         <div class="meta-col">
-          <div class="meta-rule"></div>
-          <div class="meta-label">Date</div>
-          <div class="meta-val">${esc(draft.date.trim() || '—')}</div>
-          <div class="meta-label">Number</div>
-          <div class="meta-val">${esc(docNumber)}</div>
-          ${isProposal && draft.validUntil.trim() ? `<div class='meta-label'>Valid Until</div><div class='meta-val'>${esc(draft.validUntil)}</div>` : ''}
+          <div class="meta-item">
+            <div class="meta-label">Date</div>
+            <div class="meta-val">${esc(draft.date.trim() || '—')}</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-label">Number</div>
+            <div class="meta-val">${esc(docNumber)}</div>
+          </div>
+          ${isProposal && draft.validUntil.trim() ? `<div class='meta-item'><div class='meta-label'>Valid Until</div><div class='meta-val'>${esc(draft.validUntil)}</div></div>` : ''}
         </div>
       </div>
       ${customerSectionHtml}
@@ -519,9 +510,8 @@ export function buildCustomerPreliminaryEstimateHtml(
       month: 'long',
       day: 'numeric',
     });
-  const companyHeading = (payload.companyName || 'THE HOUSE DR CNY').toUpperCase();
-  const logoSrc = safeImgSrc(payload.logoUrl, DEFAULT_BRAND_LOGO);
-  const emblemSrc = safeImgSrc(payload.emblemUrl, DEFAULT_BRAND_EMBLEM);
+  const companyHeading = (payload.companyName || 'THE HOUSE DR HOME IMPROVEMENT').toUpperCase();
+  const pdfHeaderSrc = safeImgSrc(DEFAULT_BRAND_PDF_HEADER, DEFAULT_BRAND_PDF_HEADER);
 
   const rangeText = `${EstimatorEngine.formatMoney(payload.lowEstimate, cur)} – ${EstimatorEngine.formatMoney(payload.highEstimate, cur)}`;
 
@@ -544,29 +534,28 @@ export function buildCustomerPreliminaryEstimateHtml(
   <meta charset="UTF-8" />
   <title>${esc(companyHeading)} - Preliminary Estimate Summary</title>
   <style>
-    @page { size: letter; margin: 0.45in; }
+    @page { size: letter; margin: 0.4in; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
     html, body { margin: 0; padding: 0; font-family: 'Helvetica Neue', Arial, sans-serif; color: #1D2B3A; background: #FFFFFF; }
-    .sheet { max-width: 780px; margin: 0 auto; padding: 24px 28px; }
-    .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid #2F5D8A; padding-bottom: 16px; margin-bottom: 18px; }
-    .brand-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-    .brand-row img.emblem { width: 38px; height: 38px; object-fit: contain; background: transparent; }
-    .brand-row img.lockup { height: 38px; width: auto; max-width: 210px; object-fit: contain; background: transparent; }
-    .company-name { font-size: 20px; font-weight: 900; letter-spacing: 0.4px; color: #1D2B3A; }
+    .sheet { max-width: 780px; margin: 0 auto; padding: 16px 24px 24px 24px; }
+    .pdf-header-banner { width: 100%; border-radius: 12px; overflow: hidden; border: 2px solid #244675; border-bottom: 4px solid #FF8A24; background: #071329; margin-bottom: 14px; }
+    .pdf-header-banner img { display: block; width: 100%; height: 175px; object-fit: cover; object-position: center; }
+    .header { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 2px solid #075BFF; padding-bottom: 12px; margin-bottom: 16px; }
+    .company-name { font-size: 18px; font-weight: 900; letter-spacing: 0.4px; color: #0B1F45; }
     .company-sub { font-size: 11px; color: #4A5568; margin-top: 2px; }
     .doc-meta { text-align: right; font-size: 11px; color: #4A5568; }
-    .doc-badge { display: inline-block; background: #2F5D8A; color: #FFFFFF; font-size: 10.5px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; padding: 5px 10px; border-radius: 6px; margin-bottom: 8px; }
-    .range-banner { background: #F1F6FA; border: 1.5px solid #5E8FB9; border-left: 6px solid #F5832B; border-radius: 12px; padding: 16px 20px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
-    .range-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #2F5D8A; }
-    .range-value { font-size: 26px; font-weight: 900; color: #1D2B3A; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .doc-badge { display: inline-block; background: #075BFF; color: #FFFFFF; font-size: 10.5px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; padding: 5px 10px; border-radius: 6px; margin-bottom: 6px; }
+    .range-banner { background: #F1F6FA; border: 1.5px solid #244675; border-left: 6px solid #FF8A24; border-radius: 12px; padding: 16px 20px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .range-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #075BFF; }
+    .range-value { font-size: 26px; font-weight: 900; color: #0B1F45; margin-top: 4px; font-variant-numeric: tabular-nums; }
     .range-note { font-size: 10.5px; color: #4A5568; max-width: 280px; line-height: 1.4; }
     .section { margin-bottom: 16px; break-inside: avoid; }
-    .section-title { font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px; color: #2F5D8A; margin-bottom: 8px; border-bottom: 1px solid #D9E6F2; padding-bottom: 4px; }
+    .section-title { font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px; color: #075BFF; margin-bottom: 8px; border-bottom: 1px solid #D9E6F2; padding-bottom: 4px; }
     .info-grid { width: 100%; border-collapse: collapse; font-size: 12px; }
     .info-grid td { border: 1px solid #CBD5E1; padding: 7px 10px; vertical-align: top; }
-    .info-grid td.key { width: 175px; background: #F8FAFC; font-weight: 700; color: #1D2B3A; }
+    .info-grid td.key { width: 175px; background: #F8FAFC; font-weight: 700; color: #0B1F45; }
     .calc-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    .calc-table th { background: #EBF3FA; color: #1D2B3A; font-weight: 700; text-align: left; border: 1px solid #94B8D7; padding: 7px 10px; }
+    .calc-table th { background: #EAF2FF; color: #0B1F45; font-weight: 700; text-align: left; border: 1px solid #8CCBFF; padding: 7px 10px; }
     .calc-table td { border: 1px solid #CBD5E1; padding: 7px 10px; color: #334155; }
     .right { text-align: right; font-variant-numeric: tabular-nums; }
     .muted { color: #64748B; text-align: center; }
@@ -578,14 +567,13 @@ export function buildCustomerPreliminaryEstimateHtml(
 </head>
 <body>
   <div class="sheet">
+    <div class="pdf-header-banner">
+      <img src="${pdfHeaderSrc}" alt="${esc(companyHeading)}" />
+    </div>
     <div class="header">
       <div>
-        <div class="brand-row">
-          <img class="emblem" src="${emblemSrc}" alt="" />
-          <img class="lockup" src="${logoSrc}" alt="${esc(companyHeading)}" />
-        </div>
         <div class="company-name">${esc(companyHeading)}</div>
-        <div class="company-sub">${esc(payload.tagline || '')}${payload.serviceArea ? ` · ${esc(payload.serviceArea)}` : ''}</div>
+        <div class="company-sub">${esc(payload.tagline || 'The Right Prescription for Your Home.')}${payload.serviceArea ? ` · ${esc(payload.serviceArea)}` : ''}</div>
       </div>
       <div class="doc-meta">
         <div class="doc-badge">Preliminary Estimate</div>
@@ -711,7 +699,10 @@ export function printHtmlViaHiddenIframe(html: string) {
   doc.write(html);
   doc.close();
 
+  let printed = false;
   const triggerPrint = () => {
+    if (printed) return;
+    printed = true;
     try {
       iframe.contentWindow?.focus();
       iframe.contentWindow?.print();
@@ -722,5 +713,23 @@ export function printHtmlViaHiddenIframe(html: string) {
     }
   };
 
-  setTimeout(triggerPrint, 350);
+  const imgs = Array.from(doc.querySelectorAll('img'));
+  if (imgs.length === 0) {
+    setTimeout(triggerPrint, 300);
+  } else {
+    let remaining = imgs.length;
+    const onDone = () => {
+      remaining -= 1;
+      if (remaining <= 0) setTimeout(triggerPrint, 120);
+    };
+    imgs.forEach((img) => {
+      if (img.complete) {
+        onDone();
+      } else {
+        img.addEventListener('load', onDone, { once: true });
+        img.addEventListener('error', onDone, { once: true });
+      }
+    });
+    setTimeout(triggerPrint, 1200);
+  }
 }

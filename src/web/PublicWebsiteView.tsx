@@ -22,6 +22,7 @@ import {
   DEFAULT_BRAND_EMBLEM,
   DEFAULT_BRAND_HERO_HEADER,
   DEFAULT_BRAND_LOGO,
+  resolveSafeBrandAssetUrl,
 } from '../domain/brandDefaults';
 import { useCloudPlatform } from '../context/CloudPlatformContext';
 import { useEstimator } from '../context/EstimatorContext';
@@ -275,10 +276,19 @@ export const PublicWebsiteView: React.FC = () => {
       : publicProfile.heroFocusPosition === 'bottom'
         ? 'object-bottom'
         : 'object-center';
-  const resolvedEmblemUrl = publicProfile.squareEmblemUrl || DEFAULT_BRAND_EMBLEM;
-  const resolvedWideLogoUrl = publicProfile.wideLogoUrl || DEFAULT_BRAND_LOGO;
-  const resolvedHeroPhotoUrl = publicProfile.heroPhotoUrl || DEFAULT_BRAND_BACKGROUND;
-  const resolvedHeroBannerUrl = publicProfile.heroPhotoUrl || DEFAULT_BRAND_HERO_HEADER;
+  const resolvedEmblemUrl = resolveSafeBrandAssetUrl(
+    publicProfile.squareEmblemUrl,
+    DEFAULT_BRAND_EMBLEM
+  );
+  const resolvedWideLogoUrl = resolveSafeBrandAssetUrl(
+    publicProfile.wideLogoUrl,
+    DEFAULT_BRAND_LOGO
+  );
+  const resolvedHeroPhotoUrl = resolveSafeBrandAssetUrl(
+    publicProfile.heroPhotoUrl,
+    DEFAULT_BRAND_BACKGROUND
+  );
+  const resolvedHeroBannerUrl = DEFAULT_BRAND_HERO_HEADER;
 
   const navItems: {
     id: 'hero' | 'services' | 'projects' | 'about' | 'contact';

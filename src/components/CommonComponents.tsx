@@ -90,8 +90,8 @@ export function resolveMascotSrc(settings: AppSettings): string | null {
 export const BlueprintBackdrop: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { palette, liveSettings } = useEstimator();
   const backdropSrc = resolveBackdropSrc(liveSettings);
-  // Keep architectural backdrop atmospheric yet restrained behind forms and inputs
-  const imgOpacity = Math.max(0, Math.min(0.55, (liveSettings.backdropOpacityPct / 100) * 0.7));
+  // Keep architectural backdrop subtle with low opacity behind forms and inputs
+  const imgOpacity = Math.max(0, Math.min(0.28, (liveSettings.backdropOpacityPct / 100) * 0.38));
 
   return (
     <div

@@ -158,7 +158,10 @@ export const WebAdminShell: React.FC = () => {
       : liveSettings.heroBackdropChoice === HeroBackdropChoice.CUSTOM
         ? liveSettings.customBackdropPath || publicProfile.heroPhotoUrl || DEFAULT_BRAND_BACKGROUND
         : publicProfile.heroPhotoUrl || resolvedBackdrop || DEFAULT_BRAND_BACKGROUND;
-  const adminBackdropOpacity = Math.max(0, Math.min(1, liveSettings.backdropOpacityPct / 100));
+  const adminBackdropOpacity = Math.max(
+    0,
+    Math.min(0.28, (liveSettings.backdropOpacityPct / 100) * 0.38)
+  );
   const sidebarCompanyName = liveSettings.companyName.trim() || publicProfile.companyName;
 
   const sidebarBg = ColorHexCodec.hexWithAlpha(
@@ -192,10 +195,10 @@ export const WebAdminShell: React.FC = () => {
             <img
               src={adminBackdropSrc}
               alt=""
-              className="w-full h-full object-cover object-center opacity-45"
+              className="w-full h-full object-cover object-center opacity-20"
             />
           )}
-          <div className="absolute inset-0 bg-[#071329]/75 thdr-blueprint-grid" />
+          <div className="absolute inset-0 bg-[#071329]/82 thdr-blueprint-grid" />
         </div>
         <div className="relative z-10 w-full max-w-md rounded-3xl bg-[#142746]/95 backdrop-blur-md border border-[#244675] p-7 space-y-5 shadow-2xl">
           <div className="flex items-center gap-3">

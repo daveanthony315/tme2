@@ -951,7 +951,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   customMascotPath: '',
   homeMascotPosition: HeroMascotPosition.RIGHT,
   showHomeHeroBanner: true,
-  backdropOpacityPct: 36,
+  backdropOpacityPct: 20,
   pdfColorTheme: PdfColorTheme.HOUSE_DR_SLATE,
   pdfLogoMode: PdfLogoMode.EMBLEM_AND_LOCKUP,
   customPdfLogoPath: '',

@@ -11,8 +11,10 @@ import {
 import {
   DEFAULT_BRAND_BACKGROUND,
   DEFAULT_BRAND_EMBLEM,
+  DEFAULT_BRAND_HERO_HEADER,
   DEFAULT_BRAND_LOGO,
   DEFAULT_BRAND_MASCOT,
+  resolveSafeBrandAssetUrl,
 } from '../../domain/brandDefaults';
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
 import { useEstimator } from '../../context/EstimatorContext';
@@ -338,17 +340,20 @@ export const BrandArtworkStudio: React.FC = () => {
   const getSlotResolvedPreview = (id: StudioSlotId): string => {
     switch (id) {
       case 'square_emblem':
-        return draft.squareEmblemUrl || DEFAULT_EMBLEM;
+        return resolveSafeBrandAssetUrl(draft.squareEmblemUrl, DEFAULT_EMBLEM);
       case 'wide_logo':
-        return draft.wideLogoUrl || DEFAULT_WIDE_LOGO;
+        return resolveSafeBrandAssetUrl(draft.wideLogoUrl, DEFAULT_WIDE_LOGO);
       case 'hero_photo':
-        return draft.heroPhotoUrl || DEFAULT_BRAND_BACKGROUND;
+        return resolveSafeBrandAssetUrl(draft.heroPhotoUrl, DEFAULT_BRAND_HERO_HEADER);
       case 'field_backdrop':
-        return draft.fieldBackdropUrl || DEFAULT_FIELD_BACKDROP;
+        return resolveSafeBrandAssetUrl(draft.fieldBackdropUrl, DEFAULT_FIELD_BACKDROP);
       case 'field_mascot':
-        return draft.fieldMascotUrl || DEFAULT_MASCOT;
+        return resolveSafeBrandAssetUrl(draft.fieldMascotUrl, DEFAULT_MASCOT);
       case 'pdf_logo':
-        return draft.documentLogoUrl || draft.wideLogoUrl || DEFAULT_WIDE_LOGO;
+        return resolveSafeBrandAssetUrl(
+          draft.documentLogoUrl || draft.wideLogoUrl,
+          DEFAULT_WIDE_LOGO
+        );
     }
   };
 
@@ -543,12 +548,18 @@ export const BrandArtworkStudio: React.FC = () => {
   };
 
   // Resolved preview assets
-  const previewEmblem = draft.squareEmblemUrl || DEFAULT_EMBLEM;
-  const previewWide = draft.wideLogoUrl || DEFAULT_WIDE_LOGO;
-  const previewHero = draft.heroPhotoUrl || DEFAULT_BRAND_BACKGROUND;
-  const previewFieldBackdrop = draft.fieldBackdropUrl || DEFAULT_FIELD_BACKDROP;
-  const previewMascot = draft.fieldMascotUrl || DEFAULT_MASCOT;
-  const previewPdfLogo = draft.documentLogoUrl || draft.wideLogoUrl || DEFAULT_WIDE_LOGO;
+  const previewEmblem = resolveSafeBrandAssetUrl(draft.squareEmblemUrl, DEFAULT_EMBLEM);
+  const previewWide = resolveSafeBrandAssetUrl(draft.wideLogoUrl, DEFAULT_WIDE_LOGO);
+  const previewHero = resolveSafeBrandAssetUrl(draft.heroPhotoUrl, DEFAULT_BRAND_HERO_HEADER);
+  const previewFieldBackdrop = resolveSafeBrandAssetUrl(
+    draft.fieldBackdropUrl,
+    DEFAULT_FIELD_BACKDROP
+  );
+  const previewMascot = resolveSafeBrandAssetUrl(draft.fieldMascotUrl, DEFAULT_MASCOT);
+  const previewPdfLogo = resolveSafeBrandAssetUrl(
+    draft.documentLogoUrl || draft.wideLogoUrl,
+    DEFAULT_WIDE_LOGO
+  );
   const heroObjectPos =
     draft.heroFocusPosition === 'top'
       ? 'object-top'
