@@ -19,13 +19,10 @@ import {
   ThdrCard,
   ThdrPrimaryButton,
   ThdrSecondaryButton,
-  resolveBrandLogoSrc,
-  resolveMascotSrc,
 } from '../components/CommonComponents';
 import {
   ColorHexCodec,
   DocumentType,
-  HeroMascotPosition,
   documentTypeTitle,
 } from '../types/models';
 import { DEFAULT_BRAND_HERO_HEADER } from '../domain/brandDefaults';
@@ -53,12 +50,6 @@ export const HomeScreen: React.FC = () => {
   ).length;
   const loggedHoursTotal = timeEntries.reduce((sum, t) => sum + (t.hours || 0), 0);
   const openChecklistsCount = crewChecklists.filter((c) => c.status !== 'completed').length;
-
-  const brandLogoSrc = resolveBrandLogoSrc(settings);
-  const mascotSrc = resolveMascotSrc(settings);
-  const showMascot =
-    mascotSrc != null && settings.homeMascotPosition !== HeroMascotPosition.HIDDEN;
-  const mascotLeft = settings.homeMascotPosition === HeroMascotPosition.LEFT;
 
   const hasActiveDraft =
     draft.rooms.length > 0 || draft.customer.trim() !== '' || draft.project.trim() !== '';
@@ -88,53 +79,6 @@ export const HomeScreen: React.FC = () => {
                 background: `linear-gradient(180deg, rgba(11,31,69,0) 0%, ${ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.65)} 100%)`,
               }}
             />
-          </div>
-
-          {/* Clean Suite Identity, Personalized Logo & Mascot Strip Below Banner */}
-          <div
-            className={`relative z-10 px-4 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-              mascotLeft ? 'sm:flex-row-reverse' : ''
-            }`}
-          >
-            <div className="flex flex-col sm:flex-row items-center gap-4 min-w-0 text-center sm:text-left">
-              {brandLogoSrc && (
-                <img
-                  src={brandLogoSrc}
-                  alt={settings.companyName}
-                  className="h-12 sm:h-14 w-auto max-w-[190px] object-contain bg-transparent shrink-0 drop-shadow-[0_4px_12px_rgba(22,168,255,0.3)]"
-                />
-              )}
-              <div className="min-w-0">
-                <div
-                  className="text-[11px] font-extrabold uppercase tracking-[0.2em]"
-                  style={{ color: palette.accent }}
-                >
-                  THDR EZ Estimator · Contractor Estimating Suite
-                </div>
-                <h1
-                  className="mt-0.5 text-xl sm:text-2xl font-extrabold tracking-tight font-display-thdr truncate"
-                  style={{ color: palette.headerText }}
-                >
-                  {settings.companyName.trim() || 'The House DR Home Improvement'}
-                </h1>
-                <p
-                  className="mt-0.5 text-xs sm:text-sm font-semibold"
-                  style={{ color: palette.headerMuted }}
-                >
-                  {settings.companyTagline.trim() || 'The Right Prescription for Your Home.'}
-                </p>
-              </div>
-            </div>
-
-            {showMascot && mascotSrc && (
-              <div className="shrink-0 flex justify-center">
-                <img
-                  src={mascotSrc}
-                  alt="House DR Mascot"
-                  className="h-20 w-20 sm:h-24 sm:w-24 object-contain bg-transparent drop-shadow-[0_8px_18px_rgba(7,91,255,0.35)]"
-                />
-              </div>
-            )}
           </div>
         </div>
       )}

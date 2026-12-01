@@ -457,48 +457,42 @@ export const PublicWebsiteView: React.FC = () => {
           </div>
         )}
 
-        {/* Supplied Full-Bleed House DR Illuminated Architectural Hero Header */}
+        {/* Supplied House DR Illuminated Architectural Hero Header (framed to match Field App) */}
         <section
           id="hero"
           className="relative overflow-hidden border-b border-[#244675]/80"
         >
-          {/* Full-Width Unobstructed Hero Banner Artwork */}
-          <div className="relative w-full overflow-hidden border-b border-[#244675]/70 bg-[#071329]/75">
-            <div className="relative mx-auto max-w-[1440px]">
-              <img
-                src={resolvedHeroBannerUrl}
-                alt={`${publicProfile.companyName} — ${publicProfile.tagline || 'The Right Prescription for Your Home.'}`}
-                referrerPolicy="no-referrer"
-                className={`block w-full h-auto max-h-[620px] object-cover ${heroFocusClass}`}
-              />
-              {/* Soft edge blends into the Blueprint Nightfall background */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-16 sm:h-24"
-                style={{
-                  background:
-                    'linear-gradient(180deg, rgba(7,19,41,0) 0%, rgba(7,19,41,0.48) 100%)',
-                }}
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none hidden 2xl:block absolute inset-y-0 left-0 w-24"
-                style={{
-                  background: 'linear-gradient(90deg, rgba(7,19,41,0.85) 0%, rgba(7,19,41,0) 100%)',
-                }}
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none hidden 2xl:block absolute inset-y-0 right-0 w-24"
-                style={{
-                  background: 'linear-gradient(270deg, rgba(7,19,41,0.85) 0%, rgba(7,19,41,0) 100%)',
-                }}
-              />
+          {/* Framed Hero Banner Card Matching Field App Style */}
+          <div className="relative z-10 max-w-[1360px] mx-auto px-5 md:px-8 pt-5 md:pt-7">
+            <div
+              className="thdr-top-card relative overflow-hidden rounded-2xl shadow-xl"
+              style={{
+                border: '1.5px solid #244675',
+                boxShadow:
+                  '0 0 0 1px rgba(22, 168, 255, 0.25), 0 14px 32px rgba(3, 10, 24, 0.45)',
+              }}
+            >
+              <div className="relative w-full overflow-hidden bg-[#071329]/65">
+                <img
+                  src={resolvedHeroBannerUrl}
+                  alt={`${publicProfile.companyName} — ${publicProfile.tagline || 'The Right Prescription for Your Home.'}`}
+                  referrerPolicy="no-referrer"
+                  className={`block w-full h-auto max-h-[560px] object-cover ${heroFocusClass}`}
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-14 sm:h-20"
+                  style={{
+                    background:
+                      'linear-gradient(180deg, rgba(11,31,69,0) 0%, rgba(11,31,69,0.65) 100%)',
+                  }}
+                />
+              </div>
             </div>
           </div>
 
           {/* Tagline & Primary Action Band Anchored Cleanly Below Hero Artwork */}
-          <div className="relative z-10 max-w-[1360px] mx-auto px-5 md:px-8 pt-6 pb-12 md:pt-8 md:pb-16">
+          <div className="relative z-10 max-w-[1360px] mx-auto px-5 md:px-8 pt-5 pb-12 md:pt-6 md:pb-16">
             <div className="thdr-top-card rounded-2xl px-5 py-6 sm:px-8 sm:py-7 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
               <div className="space-y-2 text-center lg:text-left">
                 <p className="font-display-thdr text-[11px] sm:text-xs font-bold uppercase tracking-[0.22em] text-[#8CCBFF]">
