@@ -18,6 +18,7 @@ import {
 import {
   deleteCustomerFromCloud,
   deleteEstimateFromCloud,
+  fetchWorkspaceSettingsFromCloud,
   firestoreDocToSavedProposal,
   updateEstimateShareTokenInCloud,
   updateEstimateStatusInCloud,
@@ -34,6 +35,7 @@ import {
   AppSettings,
   CalcResultRow,
   CategoryMeta,
+  ColorHexCodec,
   CustomColorScheme,
   Customer,
   DEFAULT_APP_SETTINGS,
@@ -122,6 +124,9 @@ export interface EstimatorContextValue {
   savedProposals: SavedProposal[];
   customers: Customer[];
   settings: AppSettings;
+  liveSettings: AppSettings;
+  isPreviewingSettings: boolean;
+  setSettingsPreview: (preview: AppSettings | null) => void;
   palette: ThdrPalette;
   draft: EstimateDraft;
   takeoff: TakeoffResult;
@@ -250,13 +255,13 @@ export interface EstimatorContextValue {
   clearCalcResults: () => void;
 
   // Settings & Customizations
-  saveSettings: (next: AppSettings) => void;
-  resetSettingsToDefaults: () => void;
-  saveCustomColorScheme: (scheme: CustomColorScheme, applyNow?: boolean) => void;
-  deleteCustomColorScheme: (schemeId: string) => void;
+  saveSettings: (next: AppSettings, options?: { silent?: boolean }) => Promise<boolean>;
+  resetSettingsToDefaults: () => Promise<boolean>;
+  saveCustomColorScheme: (scheme: CustomColorScheme, applyNow?: boolean) => Promise<boolean>;
+  deleteCustomColorScheme: (schemeId: string) => Promise<boolean>;
   exportSettingsJson: () => string;
-  importSettingsJson: (jsonStr: string) => void;
-  refreshAppState: () => void;
+  importSettingsJson: (jsonStr: string) => Promise<boolean>;
+  refreshAppState: () => Promise<void>;
 }
 
 const EstimatorContext = createContext<EstimatorContextValue | null>(null);
@@ -342,14 +347,32 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     activeTenantId,
     canEditPriceBook,
     isContractorAdmin,
+    refreshPublicProfile,
   } = useCloudPlatform();
   const [cloudSyncState, setCloudSyncState] = useState<'local' | 'syncing' | 'synced'>('local');
+  const [settingsPreview, setSettingsPreviewState] = useState<AppSettings | null>(null);
   const seedItemsRef = useRef<PriceBookItem[]>(loadSeedPriceBook().items);
   const tenantPrefix = `tme_t_${activeTenantId}_`;
+  const pendingSettingsWritesRef = useRef(0);
+  const settingsRef = useRef(settings);
+  const categoriesRef = useRef(categories);
+  const timeframesRef = useRef(timeframes);
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+  useEffect(() => {
+    categoriesRef.current = categories;
+  }, [categories]);
+  useEffect(() => {
+    timeframesRef.current = timeframes;
+  }, [timeframes]);
 
   // Hydrate tenant-scoped local slices whenever activeTenantId switches
   useEffect(() => {
-    const savedSettings = readStorage<Partial<AppSettings>>(`${tenantPrefix}settings`);
+    const savedSettings =
+      readStorage<Partial<AppSettings>>(`${tenantPrefix}settings`) ??
+      readStorage<Partial<AppSettings>>(STORAGE_KEYS.settings);
     setSettings(savedSettings ? mergeLoadedSettings(savedSettings) : DEFAULT_APP_SETTINGS);
     const savedPb = readStorage<PriceBookItem[]>(`${tenantPrefix}priceBook`);
     setPriceBook(savedPb && savedPb.length > 0 ? savedPb : loadSeedPriceBook().items);
@@ -361,8 +384,11 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setCustomers(readStorage<Customer[]>(`${tenantPrefix}customers`) ?? []);
   }, [tenantPrefix]);
 
-  // Persist slices to tenant-scoped localStorage
-  useEffect(() => writeStorage(`${tenantPrefix}settings`, settings), [tenantPrefix, settings]);
+  // Persist slices to tenant-scoped localStorage (and mirror settings to fallback key so initial load matches)
+  useEffect(() => {
+    writeStorage(`${tenantPrefix}settings`, settings);
+    writeStorage(STORAGE_KEYS.settings, settings);
+  }, [tenantPrefix, settings]);
   useEffect(() => writeStorage(`${tenantPrefix}priceBook`, priceBook), [tenantPrefix, priceBook]);
   useEffect(() => writeStorage(`${tenantPrefix}categories`, categories), [tenantPrefix, categories]);
   useEffect(() => writeStorage(`${tenantPrefix}timeframes`, timeframes), [tenantPrefix, timeframes]);
@@ -474,6 +500,8 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         doc(db, 'tenants', activeTenantId, 'workspaceSettings', 'main'),
         (snap) => {
           if (!snap.exists()) return;
+          // Do not overwrite in-flight local settings writes with an older server snapshot
+          if (pendingSettingsWritesRef.current > 0) return;
           const v = snap.data();
           if (v.settings && typeof v.settings === 'object') {
             setSettings(mergeLoadedSettings(v.settings as Partial<AppSettings>));
@@ -511,7 +539,58 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setRouteHistory((prev) => (prev.length > 1 ? prev.slice(0, -1) : ['home']));
   }, []);
 
-  const palette = useMemo(() => paletteFor(settings), [settings]);
+  const setSettingsPreview = useCallback((preview: AppSettings | null) => {
+    setSettingsPreviewState(preview);
+  }, []);
+
+  const liveSettings = settingsPreview ?? settings;
+  const isPreviewingSettings = settingsPreview !== null;
+
+  const palette = useMemo(() => paletteFor(liveSettings), [liveSettings]);
+
+  // Apply live personalization theme variables & root font scaling across both Web Admin & Field App
+  useEffect(() => {
+    const root = document.documentElement;
+    const subcardAlpha = Math.max(0.38, Math.min(0.96, palette.subCardAlpha));
+    const inputAlpha = Math.max(0.42, Math.min(0.98, palette.inputAlpha));
+    const panelAlpha = Math.max(0.55, Math.min(0.96, palette.navBarAlpha));
+    root.style.setProperty('--tme-bg', palette.bg);
+    root.style.setProperty('--tme-surface', palette.surface);
+    root.style.setProperty('--tme-surface-variant', palette.surfaceVariant);
+    root.style.setProperty('--tme-surface-high', palette.surfaceHigh);
+    root.style.setProperty('--tme-primary', palette.primary);
+    root.style.setProperty('--tme-primary-deep', palette.primaryDeep);
+    root.style.setProperty('--tme-accent', palette.accent);
+    root.style.setProperty('--tme-accent-secondary', palette.accentSecondary);
+    root.style.setProperty('--tme-brand-highlight', palette.brandHighlight);
+    root.style.setProperty('--tme-text-primary', palette.textPrimary);
+    root.style.setProperty('--tme-text-muted', palette.textMuted);
+    root.style.setProperty('--tme-outline', palette.outline);
+    root.style.setProperty('--tme-outline-subtle', palette.outlineSubtle);
+    root.style.setProperty('--tme-header-gradient', palette.headerGradientCss);
+    root.style.setProperty('--tme-card-gradient', palette.cardGradientCss);
+    root.style.setProperty('--tme-backdrop-gradient', palette.backdropGradientCss);
+    root.style.setProperty(
+      '--tme-subcard-bg',
+      ColorHexCodec.hexWithAlpha(palette.surfaceVariant, subcardAlpha)
+    );
+    root.style.setProperty(
+      '--tme-panel-bg',
+      ColorHexCodec.hexWithAlpha(palette.bg, panelAlpha)
+    );
+    root.style.setProperty(
+      '--tme-input-bg',
+      ColorHexCodec.hexWithAlpha(palette.isDark ? palette.bg : palette.surface, inputAlpha)
+    );
+    root.style.setProperty(
+      '--tme-hover-tint',
+      ColorHexCodec.hexWithAlpha(palette.accent, palette.isDark ? 0.18 : 0.12)
+    );
+    root.style.fontSize = liveSettings.largeFieldText ? '112%' : '';
+    return () => {
+      root.style.fontSize = '';
+    };
+  }, [palette, liveSettings.largeFieldText]);
 
   const takeoff = useMemo(() => {
     const discount = Math.max(0, parseFloat(draft.discountText) || 0);
@@ -1224,6 +1303,41 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [customers, saveCustomer, saveCurrentDocument, settings, showSnackbar]
   );
 
+  // Helper to sync workspaceSettings/main (settings + categories + timeframes) to Cloud
+  const syncWorkspaceSettingsDoc = useCallback(
+    async (
+      nextSettings: AppSettings,
+      nextCategories: CategoryMeta[],
+      nextTimeframes: TimeframeBenchmark[]
+    ): Promise<boolean> => {
+      if (!isContractorAdmin || !user) return true;
+      pendingSettingsWritesRef.current += 1;
+      setCloudSyncState('syncing');
+      try {
+        await upsertWorkspaceSettingsToCloud(
+          activeTenantId,
+          user.uid,
+          nextSettings,
+          nextCategories,
+          nextTimeframes
+        );
+        setCloudSyncState('synced');
+        return true;
+      } catch (err) {
+        setCloudSyncState('local');
+        const msg =
+          err instanceof Error && err.message
+            ? err.message
+            : 'Saved locally, but Cloud sync failed. Check connection or image sizes and try again.';
+        showSnackbar(msg);
+        return false;
+      } finally {
+        pendingSettingsWritesRef.current = Math.max(0, pendingSettingsWritesRef.current - 1);
+      }
+    },
+    [isContractorAdmin, user, activeTenantId, showSnackbar]
+  );
+
   // Price Book operations
   const addCategory = useCallback(
     (name: string, description: string) => {
@@ -1236,10 +1350,12 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const nextNames = sortCategoryNames([...categories.map((c) => c.name), clean]);
       const descMap = new Map(categories.map((c) => [c.name, c.description]));
       descMap.set(clean, description.trim());
-      setCategories(nextNames.map((n) => ({ name: n, description: descMap.get(n) ?? '' })));
+      const nextCats = nextNames.map((n) => ({ name: n, description: descMap.get(n) ?? '' }));
+      setCategories(nextCats);
+      void syncWorkspaceSettingsDoc(settingsRef.current, nextCats, timeframesRef.current);
       showSnackbar(`Added category "${clean}"`);
     },
-    [categories, showSnackbar]
+    [categories, showSnackbar, syncWorkspaceSettingsDoc]
   );
 
   const renameCategory = useCallback(
@@ -1249,40 +1365,44 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setPriceBook((prev) =>
         prev.map((it) => (it.category === oldName ? { ...it, category: clean } : it))
       );
-      setCategories((prev) => {
-        const descMap = new Map(prev.map((c) => [c.name, c.description]));
-        const oldDesc = descMap.get(oldName) ?? '';
-        descMap.delete(oldName);
-        descMap.set(clean, oldDesc);
-        return sortCategoryNames(Array.from(descMap.keys())).map((n) => ({
-          name: n,
-          description: descMap.get(n) ?? '',
-        }));
-      });
+      const descMap = new Map(categoriesRef.current.map((c) => [c.name, c.description]));
+      const oldDesc = descMap.get(oldName) ?? '';
+      descMap.delete(oldName);
+      descMap.set(clean, oldDesc);
+      const nextCats = sortCategoryNames(Array.from(descMap.keys())).map((n) => ({
+        name: n,
+        description: descMap.get(n) ?? '',
+      }));
+      setCategories(nextCats);
+      void syncWorkspaceSettingsDoc(settingsRef.current, nextCats, timeframesRef.current);
       if (pbCategoryFilter === oldName) setPbCategoryFilter(clean);
       showSnackbar(`Renamed category to "${clean}"`);
     },
-    [pbCategoryFilter, showSnackbar]
+    [pbCategoryFilter, showSnackbar, syncWorkspaceSettingsDoc]
   );
 
   const updateCategoryDescription = useCallback(
     (name: string, description: string) => {
-      setCategories((prev) =>
-        prev.map((c) => (c.name === name ? { ...c, description: description.trim() } : c))
+      const nextCats = categoriesRef.current.map((c) =>
+        c.name === name ? { ...c, description: description.trim() } : c
       );
+      setCategories(nextCats);
+      void syncWorkspaceSettingsDoc(settingsRef.current, nextCats, timeframesRef.current);
       showSnackbar(`Updated description for ${name}`);
     },
-    [showSnackbar]
+    [showSnackbar, syncWorkspaceSettingsDoc]
   );
 
   const deleteCategory = useCallback(
     (name: string) => {
       setPriceBook((prev) => prev.filter((it) => it.category !== name));
-      setCategories((prev) => prev.filter((c) => c.name !== name));
+      const nextCats = categoriesRef.current.filter((c) => c.name !== name);
+      setCategories(nextCats);
+      void syncWorkspaceSettingsDoc(settingsRef.current, nextCats, timeframesRef.current);
       if (pbCategoryFilter === name) setPbCategoryFilter(PriceBookConstants.FILTER_ALL);
       showSnackbar(`Removed service category "${name}"`);
     },
-    [pbCategoryFilter, showSnackbar]
+    [pbCategoryFilter, showSnackbar, syncWorkspaceSettingsDoc]
   );
 
   const bulkUpdateCategory = useCallback(
@@ -1426,27 +1546,33 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // Timeframes
   const addTimeframe = useCallback(
     (tf: Omit<TimeframeBenchmark, 'id'>) => {
-      const nextId = timeframes.reduce((m, t) => Math.max(m, t.id), 0) + 1;
-      setTimeframes((prev) => [...prev, { ...tf, id: nextId }]);
+      const nextId = timeframesRef.current.reduce((m, t) => Math.max(m, t.id), 0) + 1;
+      const nextTfs = [...timeframesRef.current, { ...tf, id: nextId }];
+      setTimeframes(nextTfs);
+      void syncWorkspaceSettingsDoc(settingsRef.current, categoriesRef.current, nextTfs);
       showSnackbar(`Added timeframe "${tf.projectType}"`);
     },
-    [timeframes, showSnackbar]
+    [showSnackbar, syncWorkspaceSettingsDoc]
   );
 
   const updateTimeframe = useCallback(
     (tf: TimeframeBenchmark) => {
-      setTimeframes((prev) => prev.map((t) => (t.id === tf.id ? tf : t)));
+      const nextTfs = timeframesRef.current.map((t) => (t.id === tf.id ? tf : t));
+      setTimeframes(nextTfs);
+      void syncWorkspaceSettingsDoc(settingsRef.current, categoriesRef.current, nextTfs);
       showSnackbar(`Updated timeframe "${tf.projectType}"`);
     },
-    [showSnackbar]
+    [showSnackbar, syncWorkspaceSettingsDoc]
   );
 
   const deleteTimeframe = useCallback(
     (id: number) => {
-      setTimeframes((prev) => prev.filter((t) => t.id !== id));
+      const nextTfs = timeframesRef.current.filter((t) => t.id !== id);
+      setTimeframes(nextTfs);
+      void syncWorkspaceSettingsDoc(settingsRef.current, categoriesRef.current, nextTfs);
       showSnackbar('Deleted timeframe benchmark');
     },
-    [showSnackbar]
+    [showSnackbar, syncWorkspaceSettingsDoc]
   );
 
   // Material Calculators
@@ -1489,41 +1615,51 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   // Settings & Customizations
   const saveSettings = useCallback(
-    (next: AppSettings) => {
+    async (next: AppSettings, options?: { silent?: boolean }): Promise<boolean> => {
       if (isVerifiedContractor && !isContractorAdmin) {
         showSnackbar('Workspace settings require Contractor Administrator permission.');
-        return;
+        return false;
       }
+      settingsRef.current = next;
       setSettings(next);
-      if (isContractorAdmin && user) {
-        void upsertWorkspaceSettingsToCloud(activeTenantId, user.uid, next, categories, timeframes);
-      }
-      showSnackbar(
-        isContractorAdmin
-          ? 'Settings & customizations synced to Cloud'
-          : 'Settings & customizations saved'
+      writeStorage(`${tenantPrefix}settings`, next);
+      writeStorage(STORAGE_KEYS.settings, next);
+
+      const synced = await syncWorkspaceSettingsDoc(
+        next,
+        categoriesRef.current,
+        timeframesRef.current
       );
+      if (synced && !options?.silent) {
+        showSnackbar(
+          isContractorAdmin && user
+            ? 'Settings & customizations saved to Cloud'
+            : 'Settings & customizations saved'
+        );
+      }
+      return synced;
     },
-    [isVerifiedContractor, isContractorAdmin, user, activeTenantId, categories, timeframes, showSnackbar]
+    [
+      isVerifiedContractor,
+      isContractorAdmin,
+      user,
+      tenantPrefix,
+      syncWorkspaceSettingsDoc,
+      showSnackbar,
+    ]
   );
 
-  const resetSettingsToDefaults = useCallback(() => {
+  const resetSettingsToDefaults = useCallback(async (): Promise<boolean> => {
     if (isVerifiedContractor && !isContractorAdmin) {
       showSnackbar('Workspace settings require Contractor Administrator permission.');
-      return;
+      return false;
     }
-    setSettings(DEFAULT_APP_SETTINGS);
-    if (isContractorAdmin && user) {
-      void upsertWorkspaceSettingsToCloud(
-        activeTenantId,
-        user.uid,
-        DEFAULT_APP_SETTINGS,
-        categories,
-        timeframes
-      );
+    const ok = await saveSettings(DEFAULT_APP_SETTINGS, { silent: true });
+    if (ok) {
+      showSnackbar('Restored default workspace settings');
     }
-    showSnackbar('Restored default workspace settings');
-  }, [isVerifiedContractor, isContractorAdmin, user, activeTenantId, categories, timeframes, showSnackbar]);
+    return ok;
+  }, [isVerifiedContractor, isContractorAdmin, saveSettings, showSnackbar]);
 
   const syncLocalDataToCloud = useCallback(async () => {
     if (!isVerifiedContractor || !user) {
@@ -1531,38 +1667,48 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return;
     }
     setCloudSyncState('syncing');
-    if (isContractorAdmin) {
-      await upsertWorkspaceSettingsToCloud(activeTenantId, user.uid, settings, categories, timeframes);
-    }
-    for (const c of customers) {
-      await upsertCustomerToCloud(activeTenantId, user.uid, c);
-    }
-    for (const p of savedProposals) {
-      try {
-        const decoded = decodeEstimateDraftJson(p.payloadJson);
-        const t = EstimatorEngine.computeTakeoff(
-          decoded.rooms,
-          priceBook,
-          decoded.manualMaterials,
-          Math.max(0, parseFloat(decoded.discountText) || 0),
-          Math.max(0, parseFloat(decoded.taxText) || 0),
-          settings
+    try {
+      if (isContractorAdmin) {
+        await upsertWorkspaceSettingsToCloud(
+          activeTenantId,
+          user.uid,
+          settingsRef.current,
+          categoriesRef.current,
+          timeframesRef.current
         );
-        await upsertEstimateToCloud(activeTenantId, user.uid, decoded, p, t);
-      } catch {
-        // skip malformed legacy payload
       }
+      for (const c of customers) {
+        await upsertCustomerToCloud(activeTenantId, user.uid, c);
+      }
+      for (const p of savedProposals) {
+        try {
+          const decoded = decodeEstimateDraftJson(p.payloadJson);
+          const t = EstimatorEngine.computeTakeoff(
+            decoded.rooms,
+            priceBook,
+            decoded.manualMaterials,
+            Math.max(0, parseFloat(decoded.discountText) || 0),
+            Math.max(0, parseFloat(decoded.taxText) || 0),
+            settingsRef.current
+          );
+          await upsertEstimateToCloud(activeTenantId, user.uid, decoded, p, t);
+        } catch {
+          // skip malformed legacy payload
+        }
+      }
+      setCloudSyncState('synced');
+      showSnackbar('Synced local estimates, customers, and settings to Firebase Cloud');
+    } catch (err) {
+      setCloudSyncState('local');
+      showSnackbar(
+        err instanceof Error ? err.message : 'Cloud sync encountered an error. Please retry.'
+      );
     }
-    setCloudSyncState('synced');
-    showSnackbar('Synced local estimates, customers, and settings to Firebase Cloud');
   }, [
     isVerifiedContractor,
     isContractorAdmin,
     user,
     activeTenantId,
-    settings,
-    categories,
-    timeframes,
     customers,
     savedProposals,
     priceBook,
@@ -1570,35 +1716,43 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   ]);
 
   const saveCustomColorScheme = useCallback(
-    (scheme: CustomColorScheme, applyNow = true) => {
+    async (scheme: CustomColorScheme, applyNow = true): Promise<boolean> => {
       const clean = sanitizeCustomColorScheme(scheme);
-      setSettings((prev) => {
-        const exists = prev.customColorSchemes.some((s) => s.id === clean.id);
-        const list = exists
-          ? prev.customColorSchemes.map((s) => (s.id === clean.id ? clean : s))
-          : [clean, ...prev.customColorSchemes];
-        return {
-          ...prev,
-          customColorSchemes: list,
-          activeCustomSchemeId: applyNow ? clean.id : prev.activeCustomSchemeId,
-        };
-      });
-      showSnackbar(`Saved color scheme "${clean.name}"`);
+      const prev = settingsRef.current;
+      const exists = prev.customColorSchemes.some((s) => s.id === clean.id);
+      const list = exists
+        ? prev.customColorSchemes.map((s) => (s.id === clean.id ? clean : s))
+        : [clean, ...prev.customColorSchemes];
+      const next: AppSettings = {
+        ...prev,
+        customColorSchemes: list,
+        activeCustomSchemeId: applyNow ? clean.id : prev.activeCustomSchemeId,
+      };
+      const ok = await saveSettings(next, { silent: true });
+      if (ok) {
+        showSnackbar(`Saved color scheme "${clean.name}"`);
+      }
+      return ok;
     },
-    [showSnackbar]
+    [saveSettings, showSnackbar]
   );
 
   const deleteCustomColorScheme = useCallback(
-    (schemeId: string) => {
-      setSettings((prev) => ({
+    async (schemeId: string): Promise<boolean> => {
+      const prev = settingsRef.current;
+      const next: AppSettings = {
         ...prev,
         customColorSchemes: prev.customColorSchemes.filter((s) => s.id !== schemeId),
         activeCustomSchemeId:
           prev.activeCustomSchemeId === schemeId ? '' : prev.activeCustomSchemeId,
-      }));
-      showSnackbar('Deleted custom color scheme');
+      };
+      const ok = await saveSettings(next, { silent: true });
+      if (ok) {
+        showSnackbar('Deleted custom color scheme');
+      }
+      return ok;
     },
-    [showSnackbar]
+    [saveSettings, showSnackbar]
   );
 
   const exportSettingsJson = useCallback(
@@ -1616,23 +1770,72 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   const importSettingsJson = useCallback(
-    (jsonStr: string) => {
+    async (jsonStr: string): Promise<boolean> => {
       const parsed = JSON.parse(jsonStr);
       const rawSettings = parsed?.settings ?? parsed;
       const merged = mergeLoadedSettings(rawSettings);
-      setSettings(merged);
-      showSnackbar('Restored settings & custom branding backup');
+      const ok = await saveSettings(merged, { silent: true });
+      if (ok) {
+        showSnackbar('Restored settings & custom branding backup');
+      }
+      return ok;
     },
-    [showSnackbar]
+    [saveSettings, showSnackbar]
   );
 
-  const refreshAppState = useCallback(() => {
+  const refreshAppState = useCallback(async () => {
     setDraft((prev) => ({
       ...prev,
       rooms: prev.rooms.map((r) => EstimatorEngine.syncRoomServiceSelections(r, priceBook)),
     }));
-    showSnackbar('Refreshed workspace & synced active rates');
-  }, [priceBook, showSnackbar]);
+
+    if (isVerifiedContractor && user) {
+      setCloudSyncState('syncing');
+      try {
+        const [cloudWorkspace] = await Promise.all([
+          fetchWorkspaceSettingsFromCloud(activeTenantId),
+          refreshPublicProfile(),
+        ]);
+        if (cloudWorkspace?.settings) {
+          const merged = mergeLoadedSettings(cloudWorkspace.settings);
+          settingsRef.current = merged;
+          setSettings(merged);
+          writeStorage(`${tenantPrefix}settings`, merged);
+          writeStorage(STORAGE_KEYS.settings, merged);
+        }
+        if (cloudWorkspace?.categories && cloudWorkspace.categories.length > 0) {
+          setCategories(cloudWorkspace.categories);
+        }
+        if (cloudWorkspace?.timeframes && cloudWorkspace.timeframes.length > 0) {
+          setTimeframes(cloudWorkspace.timeframes);
+        }
+        setCloudSyncState('synced');
+        showSnackbar('Refreshed settings, branding, and active rates from Cloud');
+        return;
+      } catch {
+        setCloudSyncState('local');
+        showSnackbar('Could not reach Cloud — refreshed local workspace & active rates');
+        return;
+      }
+    }
+
+    const localSaved =
+      readStorage<Partial<AppSettings>>(`${tenantPrefix}settings`) ??
+      readStorage<Partial<AppSettings>>(STORAGE_KEYS.settings);
+    if (localSaved) {
+      setSettings(mergeLoadedSettings(localSaved));
+    }
+    await refreshPublicProfile().catch(() => null);
+    showSnackbar('Refreshed workspace settings & synced active rates');
+  }, [
+    priceBook,
+    isVerifiedContractor,
+    user,
+    activeTenantId,
+    tenantPrefix,
+    refreshPublicProfile,
+    showSnackbar,
+  ]);
 
   const value: EstimatorContextValue = {
     route,
@@ -1644,6 +1847,9 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     savedProposals,
     customers,
     settings,
+    liveSettings,
+    isPreviewingSettings,
+    setSettingsPreview,
     palette,
     draft,
     takeoff,

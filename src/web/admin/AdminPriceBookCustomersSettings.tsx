@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Copy, Globe, Plus, Save, Search, Trash2, UserPlus } from 'lucide-react';
+import { Copy, Globe, Plus, RefreshCw, Save, Search, Trash2, UserPlus } from 'lucide-react';
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
 import { useEstimator } from '../../context/EstimatorContext';
 import { EstimatorEngine } from '../../domain/estimatorEngine';
 import { PriceBookScreen } from '../../screens/PriceBookScreen';
 import { SettingsScreen } from '../../screens/SettingsScreen';
 import { PublicProfileData } from '../../types/cloudModels';
+import { ColorHexCodec } from '../../types/models';
 import { BrandArtworkStudio } from './BrandArtworkStudio';
 import { TeamAccessPanel } from './TeamAccessPanel';
 
@@ -238,9 +239,10 @@ export const AdminCustomersSection: React.FC = () => {
 
 export const AdminSettingsSection: React.FC = () => {
   const { publicProfile, savePublicProfile, isAdmin, activeTenant } = useCloudPlatform();
-  const { showSnackbar } = useEstimator();
+  const { settings, palette, saveSettings, refreshAppState, showSnackbar } = useEstimator();
   const [form, setForm] = useState<PublicProfileData>(publicProfile);
   const [savingPublic, setSavingPublic] = useState(false);
+  const [refreshingPublic, setRefreshingPublic] = useState(false);
 
   useEffect(() => {
     setForm(publicProfile);
@@ -256,6 +258,15 @@ export const AdminSettingsSection: React.FC = () => {
       showSnackbar('Copied contractor storefront shareable link');
     } catch {
       showSnackbar('Could not copy storefront link');
+    }
+  };
+
+  const handleRefreshAll = async () => {
+    setRefreshingPublic(true);
+    try {
+      await refreshAppState();
+    } finally {
+      setRefreshingPublic(false);
     }
   };
 
@@ -277,10 +288,28 @@ export const AdminSettingsSection: React.FC = () => {
         renovationLowPerSqFt: lowPsf,
         renovationHighPerSqFt: highPsf,
       });
+      await saveSettings(
+        {
+          ...settings,
+          companyName: form.companyName || settings.companyName,
+          companyTagline: form.tagline || settings.companyTagline,
+          companyPhone: form.phoneDisplay || settings.companyPhone,
+          companyEmail: form.emailDisplay || settings.companyEmail,
+          renovationLowPerSqFt: lowPsf,
+          renovationHighPerSqFt: highPsf,
+        },
+        { silent: true }
+      );
       showSnackbar(
         isAdmin
-          ? 'Published updated Public Website copy & Renovation $/SF pricing to Cloud'
+          ? 'Saved Public Website & synced company details to Cloud'
           : 'Updated Public Website settings locally'
+      );
+    } catch (err) {
+      showSnackbar(
+        err instanceof Error
+          ? err.message
+          : 'Could not save Public Website settings. Please try again.'
       );
     } finally {
       setSavingPublic(false);
@@ -307,7 +336,16 @@ export const AdminSettingsSection: React.FC = () => {
               Public Website Storefront Settings ({storefrontDomainLabel})
             </h3>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={refreshingPublic}
+              onClick={() => void handleRefreshAll()}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-60 cursor-pointer"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshingPublic ? 'animate-spin' : ''}`} />
+              {refreshingPublic ? 'Refreshing...' : 'Refresh'}
+            </button>
             <button
               type="button"
               onClick={() => void handleCopyShareLink()}
@@ -319,7 +357,7 @@ export const AdminSettingsSection: React.FC = () => {
             <button
               type="submit"
               disabled={savingPublic}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
             >
               <Save className="h-3.5 w-3.5" />
               {savingPublic ? 'Saving...' : 'Save Website Settings'}
@@ -444,8 +482,14 @@ export const AdminSettingsSection: React.FC = () => {
       </form>
 
       {/* Full Estimator & PDF Customizations */}
-      <div className="bg-slate-950 rounded-2xl border border-slate-800 overflow-hidden">
-        <SettingsScreen />
+      <div
+        className="rounded-2xl border"
+        style={{
+          borderColor: palette.outlineSubtle,
+          backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.42),
+        }}
+      >
+        <SettingsScreen embedded />
       </div>
     </div>
   );

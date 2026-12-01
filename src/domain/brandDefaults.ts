@@ -8,3 +8,6 @@ export const DEFAULT_BRAND_EMBLEM = '/assets/aistudio/NB__2__53c432df.png';
 
 export const DEFAULT_BRAND_MASCOT =
   '/assets/aistudio/House_DR_Avatar_Transparent_7a67ed04.png';
+
+export const DEFAULT_BRAND_HERO_HEADER =
+  '/assets/aistudio/house-dr-hero-header.jpg';

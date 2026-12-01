@@ -482,13 +482,13 @@ export const APP_THEME_PRESET_META: Record<
   { label: string; description: string; isDark: boolean }
 > = {
   [AppThemePreset.HOUSE_DR_STUDIO]: {
-    label: 'House DR Studio',
-    description: 'Slate Blue, Sky Blue, Soft Gray, Clean White & Accent Orange',
-    isDark: false,
+    label: 'House DR Master v1.0',
+    description: 'Midnight Navy, Deep Blueprint, Electric Blue & Construction Orange',
+    isDark: true,
   },
   [AppThemePreset.BLUEPRINT_NAVY]: {
     label: 'Blueprint Slate Night',
-    description: 'Deep Slate Blue architectural dark mode',
+    description: 'Deep Blueprint architectural dark mode',
     isDark: true,
   },
   [AppThemePreset.MIDNIGHT_SLATE]: {
@@ -515,19 +515,19 @@ export const APP_ACCENT_COLOR_META: Record<
   { label: string; primaryHex: string; secondaryHex: string }
 > = {
   [AppAccentColor.COPPER_ORANGE]: {
-    label: 'Accent Orange',
-    primaryHex: '#F5832B',
-    secondaryHex: '#E8A460',
+    label: 'Construction Orange',
+    primaryHex: '#FF8A24',
+    secondaryHex: '#D96A16',
   },
   [AppAccentColor.ELECTRIC_CYAN]: {
-    label: 'Steel Blue',
-    primaryHex: '#2F5D8A',
-    secondaryHex: '#5E8FB9',
+    label: 'Electric Blue',
+    primaryHex: '#075BFF',
+    secondaryHex: '#16A8FF',
   },
   [AppAccentColor.EMERALD_TEAL]: {
-    label: 'Sage Green',
-    primaryHex: '#6B8A54',
-    secondaryHex: '#8FAA77',
+    label: 'Success Green',
+    primaryHex: '#26B765',
+    secondaryHex: '#4CD486',
   },
   [AppAccentColor.GOLD_AMBER]: {
     label: 'Wood & Amber',
@@ -638,31 +638,31 @@ export interface PdfThemeColors {
 
 export const PDF_COLOR_THEME_META: Record<PdfColorTheme, PdfThemeColors> = {
   [PdfColorTheme.HOUSE_DR_SLATE]: {
-    label: 'House DR Slate',
-    primaryHex: '#2F5D8A',
-    deepHex: '#22466A',
-    steelHex: '#5E8FB9',
-    skyHex: '#CDE3F5',
-    softGrayHex: '#E6E7EA',
-    accentHex: '#F5832B',
+    label: 'House DR Master Blue',
+    primaryHex: '#075BFF',
+    deepHex: '#0B1F45',
+    steelHex: '#16A8FF',
+    skyHex: '#8CCBFF',
+    softGrayHex: '#EAF2FF',
+    accentHex: '#FF8A24',
   },
   [PdfColorTheme.MATCH_ACTIVE_THEME]: {
     label: 'Match Active App Theme',
-    primaryHex: '#2F5D8A',
-    deepHex: '#22466A',
-    steelHex: '#5E8FB9',
-    skyHex: '#CDE3F5',
-    softGrayHex: '#E6E7EA',
-    accentHex: '#F5832B',
+    primaryHex: '#075BFF',
+    deepHex: '#0B1F45',
+    steelHex: '#16A8FF',
+    skyHex: '#8CCBFF',
+    softGrayHex: '#EAF2FF',
+    accentHex: '#FF8A24',
   },
   [PdfColorTheme.MATCH_APP_ACCENT]: {
     label: 'Match App Accent',
-    primaryHex: '#2F5D8A',
-    deepHex: '#22466A',
-    steelHex: '#5E8FB9',
-    skyHex: '#CDE3F5',
-    softGrayHex: '#E6E7EA',
-    accentHex: '#F5832B',
+    primaryHex: '#075BFF',
+    deepHex: '#0B1F45',
+    steelHex: '#16A8FF',
+    skyHex: '#8CCBFF',
+    softGrayHex: '#EAF2FF',
+    accentHex: '#FF8A24',
   },
   [PdfColorTheme.CLASSIC_NAVY]: {
     label: 'Executive Navy',
@@ -910,8 +910,8 @@ export interface AppSettings {
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
-  companyName: 'The Mindless Estimator',
-  companyTagline: 'HOUSE DR · INTERIOR / EXTERIOR',
+  companyName: 'The House DR Home Improvement',
+  companyTagline: 'The Right Prescription for Your Home.',
   companyPhone: '',
   companyEmail: '',
   companyAddress: '',
@@ -951,7 +951,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   customMascotPath: '',
   homeMascotPosition: HeroMascotPosition.RIGHT,
   showHomeHeroBanner: true,
-  backdropOpacityPct: 65,
+  backdropOpacityPct: 36,
   pdfColorTheme: PdfColorTheme.HOUSE_DR_SLATE,
   pdfLogoMode: PdfLogoMode.EMBLEM_AND_LOCKUP,
   customPdfLogoPath: '',
@@ -999,17 +999,17 @@ export function createStarterSchemeFromSettings(
       return {
         id: newId,
         name,
-        isDark: false,
-        primaryHex: '#2F5D8A',
-        secondaryHex: '#5E8FB9',
+        isDark: true,
+        primaryHex: '#075BFF',
+        secondaryHex: '#16A8FF',
         accentHex: accentMeta.primaryHex,
-        backgroundHex: '#E6E7EA',
-        surfaceHex: '#FFFFFF',
-        textPrimaryHex: '#1D2B3A',
-        textMutedHex: '#4A4A4A',
-        outlineHex: '#5E8FB9',
-        cardOpacityPct: 86,
-        navOpacityPct: 85,
+        backgroundHex: '#071329',
+        surfaceHex: '#142746',
+        textPrimaryHex: '#FFFFFF',
+        textMutedHex: '#EAF2FF',
+        outlineHex: '#244675',
+        cardOpacityPct: 92,
+        navOpacityPct: 94,
       };
     case AppThemePreset.BLUEPRINT_NAVY:
       return {

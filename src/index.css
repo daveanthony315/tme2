@@ -16,6 +16,32 @@
   font-display: swap;
 }
 
+/* ==========================================================================
+   THE HOUSE DR — MASTER DESIGN SYSTEM v1.0 CSS TOKENS
+   Unified across Public Website, Contractor Web Portal & THDR EZ Estimator
+   ========================================================================== */
+:root {
+  --thdr-midnight-navy: #071329;
+  --thdr-deep-blueprint: #0B1F45;
+  --thdr-electric-blue: #075BFF;
+  --thdr-neon-blue: #16A8FF;
+  --thdr-ice-blue: #8CCBFF;
+  --thdr-white: #FFFFFF;
+  --thdr-cool-white: #EAF2FF;
+  --thdr-steel-gray: #64748B;
+  --thdr-panel-slate: #142746;
+  --thdr-border-blue: #244675;
+  --thdr-orange: #FF8A24;
+  --thdr-deep-orange: #D96A16;
+  --thdr-success: #26B765;
+  --thdr-alert: #EF4444;
+
+  --thdr-glow-blue: 0 0 0 1px rgba(22, 168, 255, 0.5), 0 8px 24px rgba(7, 91, 255, 0.32);
+  --thdr-glow-orange: 0 0 0 1px rgba(255, 138, 36, 0.6), 0 8px 22px rgba(217, 106, 22, 0.34);
+  --thdr-radius-card: 16px;
+  --thdr-radius-control: 12px;
+}
+
 @layer base {
   html,
   body,
@@ -23,6 +49,8 @@
     height: 100%;
     margin: 0;
     padding: 0;
+    background-color: var(--thdr-midnight-navy);
+    color: var(--thdr-white);
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
@@ -33,20 +61,20 @@
   }
 }
 
-/* Custom sleek scrollbars */
+/* Custom sleek scrollbars aligned with Border Blue & Neon Blue */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: rgba(7, 19, 41, 0.5);
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(94, 143, 185, 0.35);
+  background: rgba(36, 70, 117, 0.72);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(94, 143, 185, 0.6);
+  background: rgba(22, 168, 255, 0.75);
 }
 
 .font-display-thdr {
@@ -55,6 +83,64 @@
 
 .font-body-thdr {
   font-family: 'Manrope', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Subtle Architectural Blueprint Grid Texture (restrained, high legibility behind forms) */
+.thdr-blueprint-grid {
+  background-image:
+    linear-gradient(to right, rgba(22, 168, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(22, 168, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(to right, rgba(140, 203, 255, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(140, 203, 255, 0.09) 1px, transparent 1px);
+  background-size: 28px 28px, 28px 28px, 140px 140px, 140px 140px;
+}
+
+/* Shared House DR Interactive Surface & Button Primitives */
+.thdr-surface-card {
+  background: linear-gradient(180deg, rgba(20, 39, 70, 0.94) 0%, rgba(11, 31, 69, 0.92) 100%);
+  border: 1.5px solid var(--thdr-border-blue);
+  box-shadow: 0 10px 28px rgba(3, 10, 24, 0.42);
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+.thdr-surface-card-hover:hover {
+  border-color: var(--thdr-neon-blue);
+  box-shadow: 0 0 0 1px rgba(22, 168, 255, 0.45), 0 12px 28px rgba(7, 91, 255, 0.24);
+}
+
+.thdr-btn-electric {
+  background: linear-gradient(180deg, #16A8FF 0%, #075BFF 100%);
+  border: 1.5px solid #16A8FF;
+  color: #FFFFFF;
+  box-shadow: 0 6px 20px rgba(7, 91, 255, 0.35);
+  transition: filter 160ms ease, box-shadow 160ms ease, transform 120ms ease;
+}
+
+.thdr-btn-electric:hover {
+  filter: brightness(1.08);
+  box-shadow: 0 0 0 1px #8CCBFF, 0 8px 26px rgba(22, 168, 255, 0.42);
+}
+
+.thdr-btn-electric:active {
+  transform: scale(0.985);
+}
+
+.thdr-btn-orange {
+  background: linear-gradient(180deg, #FF8A24 0%, #D96A16 100%);
+  border: 1.5px solid #FF8A24;
+  color: #FFFFFF;
+  box-shadow: 0 6px 20px rgba(217, 106, 22, 0.36);
+  transition: filter 160ms ease, box-shadow 160ms ease, transform 120ms ease;
+}
+
+.thdr-btn-orange:hover {
+  filter: brightness(1.07);
+  box-shadow: 0 0 0 1px #FFB36B, 0 8px 26px rgba(255, 138, 36, 0.42);
+}
+
+.thdr-btn-orange:active {
+  background: #D96A16;
+  transform: scale(0.985);
 }
 
 @keyframes thdr-marquee {
@@ -78,16 +164,15 @@
   }
 }
 
-/* Unified Smoked Blueprint Glass for floating Customer Estimator & Admin cards + inputs (zero solid white) */
+/* Unified House DR Panel Slate Glass for Customer Estimator & Proposal cards + crisp inputs */
 .blueprint-glass-canvas {
   background: linear-gradient(
     180deg,
-    rgba(24, 52, 84, 0.64) 0%,
-    rgba(34, 70, 106, 0.58) 55%,
-    rgba(74, 124, 166, 0.48) 100%
+    rgba(20, 39, 70, 0.94) 0%,
+    rgba(11, 31, 69, 0.94) 100%
   );
-  backdrop-filter: blur(5px);
-  color: #ffffff;
+  backdrop-filter: blur(8px);
+  color: var(--thdr-white);
 }
 
 .blueprint-glass-canvas .bg-white,
@@ -99,65 +184,71 @@
 .blueprint-glass-canvas .bg-\[\#F8FAFC\],
 .blueprint-glass-canvas .bg-\[\#F8FAFC\]\/90,
 .blueprint-glass-canvas .bg-\[\#F4F9FC\] {
-  background-color: rgba(16, 36, 60, 0.44);
-  backdrop-filter: blur(3px);
-  color: #ffffff;
+  background-color: rgba(11, 31, 69, 0.72);
+  backdrop-filter: blur(4px);
+  color: var(--thdr-white);
 }
 
 .blueprint-glass-canvas .bg-\[\#EFF6FC\],
 .blueprint-glass-canvas .bg-\[\#F2F7FC\] {
-  background-color: rgba(74, 124, 150, 0.46);
-  border-color: #94c1d9;
-  backdrop-filter: blur(3px);
-  color: #ffffff;
+  background-color: rgba(7, 91, 255, 0.2);
+  border-color: var(--thdr-neon-blue);
+  backdrop-filter: blur(4px);
+  color: var(--thdr-white);
 }
 
 .blueprint-glass-canvas .bg-slate-200 {
-  background-color: rgba(15, 32, 54, 0.56);
+  background-color: rgba(11, 31, 69, 0.85);
 }
 
 .blueprint-glass-canvas .border-slate-200,
 .blueprint-glass-canvas .border-slate-300,
 .blueprint-glass-canvas .border-slate-100 {
-  border-color: rgba(148, 193, 217, 0.34);
+  border-color: var(--thdr-border-blue);
 }
 
 .blueprint-glass-canvas .text-\[\#0F172A\],
 .blueprint-glass-canvas .text-\[\#293241\],
 .blueprint-glass-canvas .text-slate-900,
 .blueprint-glass-canvas .text-slate-800 {
-  color: #ffffff;
+  color: var(--thdr-white);
 }
 
 .blueprint-glass-canvas .text-slate-700,
 .blueprint-glass-canvas .text-slate-600,
 .blueprint-glass-canvas .text-slate-500 {
-  color: #cde3f5;
+  color: var(--thdr-cool-white);
 }
 
 .blueprint-glass-canvas .text-\[\#1D4E89\],
 .blueprint-glass-canvas .text-\[\#4A7C96\] {
-  color: #94c1d9;
+  color: var(--thdr-ice-blue);
 }
 
 .blueprint-glass-canvas input:not([type='checkbox']):not([type='radio']),
 .blueprint-glass-canvas textarea,
 .blueprint-glass-canvas select {
-  background-color: rgba(12, 28, 48, 0.42);
-  border-color: rgba(148, 193, 217, 0.38);
-  color: #ffffff;
-  backdrop-filter: blur(2px);
+  background-color: rgba(7, 19, 41, 0.78);
+  border-color: var(--thdr-border-blue);
+  color: var(--thdr-white);
+}
+
+.blueprint-glass-canvas input:not([type='checkbox']):not([type='radio']):focus,
+.blueprint-glass-canvas textarea:focus,
+.blueprint-glass-canvas select:focus {
+  border-color: var(--thdr-neon-blue);
+  box-shadow: 0 0 0 2px rgba(22, 168, 255, 0.25);
 }
 
 .blueprint-glass-canvas input::placeholder,
 .blueprint-glass-canvas textarea::placeholder {
-  color: rgba(205, 227, 245, 0.58);
+  color: #8BA3C4;
 }
 
 .blueprint-glass-canvas select option,
 .blueprint-glass-canvas select optgroup {
-  background-color: #0e2038;
-  color: #ffffff;
+  background-color: var(--thdr-midnight-navy);
+  color: var(--thdr-white);
 }
 
 /* Keep printed paper PDF preview iframe crisp white */
@@ -166,33 +257,30 @@
   background-color: #ffffff;
 }
 
-/* Smoked Blueprint Glass for scrolling Admin workspace panels over fixed backdrop */
+/* House DR Admin Workspace panels driven by live personalization tokens (defaulting to Master Design System v1.0) */
 .admin-translucent-canvas {
-  color: #ffffff;
+  color: var(--tme-text-primary, #FFFFFF);
 }
 
 .admin-translucent-canvas .bg-white {
-  background: linear-gradient(
-    180deg,
-    rgba(24, 52, 84, 0.64) 0%,
-    rgba(34, 70, 106, 0.58) 55%,
-    rgba(74, 124, 166, 0.48) 100%
+  background: var(
+    --tme-card-gradient,
+    linear-gradient(180deg, rgba(20, 39, 70, 0.94) 0%, rgba(11, 31, 69, 0.92) 100%)
   );
-  backdrop-filter: blur(5px);
-  color: #ffffff;
+  backdrop-filter: blur(6px);
+  color: var(--tme-text-primary, #FFFFFF);
 }
 
 .admin-translucent-canvas .bg-slate-50,
 .admin-translucent-canvas .bg-slate-100,
 .admin-translucent-canvas .bg-slate-50\/80 {
-  background-color: rgba(15, 34, 58, 0.44);
-  backdrop-filter: blur(3px);
-  color: #ffffff;
+  background-color: var(--tme-subcard-bg, rgba(11, 31, 69, 0.74));
+  backdrop-filter: blur(4px);
+  color: var(--tme-text-primary, #FFFFFF);
 }
 
 .admin-translucent-canvas .bg-slate-950 {
-  background-color: rgba(11, 22, 42, 0.72);
-  backdrop-filter: blur(6px);
+  background-color: var(--tme-panel-bg, rgba(7, 19, 41, 0.92));
 }
 
 .admin-translucent-canvas .border-slate-200,
@@ -200,44 +288,61 @@
 .admin-translucent-canvas .border-slate-100,
 .admin-translucent-canvas .divide-slate-100 > :not(:first-child),
 .admin-translucent-canvas .divide-slate-200 > :not(:first-child) {
-  border-color: rgba(148, 193, 217, 0.28);
+  border-color: var(--tme-outline-subtle, #244675);
 }
 
 .admin-translucent-canvas .text-slate-900,
 .admin-translucent-canvas .text-slate-800 {
-  color: #ffffff;
+  color: var(--tme-text-primary, #FFFFFF);
 }
 
 .admin-translucent-canvas .text-slate-700,
 .admin-translucent-canvas .text-slate-600,
 .admin-translucent-canvas .text-slate-500,
 .admin-translucent-canvas .text-slate-400 {
-  color: #cde3f5;
+  color: var(--tme-text-muted, #EAF2FF);
 }
 
 .admin-translucent-canvas input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
 .admin-translucent-canvas textarea,
 .admin-translucent-canvas select {
-  background-color: rgba(12, 28, 48, 0.42);
-  border-color: rgba(148, 193, 217, 0.36);
-  color: #ffffff;
-  backdrop-filter: blur(2px);
+  background-color: var(--tme-input-bg, rgba(7, 19, 41, 0.78));
+  border-color: var(--tme-outline-subtle, #244675);
+  color: var(--tme-text-primary, #FFFFFF);
 }
 
 .admin-translucent-canvas input::placeholder,
 .admin-translucent-canvas textarea::placeholder {
-  color: rgba(205, 227, 245, 0.55);
+  color: var(--tme-text-muted, #64748B);
+  opacity: 0.72;
 }
 
 .admin-translucent-canvas select option,
 .admin-translucent-canvas select optgroup {
-  background-color: #0e2038;
-  color: #ffffff;
+  background-color: var(--tme-bg, #071329);
+  color: var(--tme-text-primary, #FFFFFF);
 }
 
 .admin-translucent-canvas .hover\:bg-slate-50:hover,
 .admin-translucent-canvas .hover\:bg-slate-100:hover {
-  background-color: rgba(148, 193, 217, 0.16);
+  background-color: var(--tme-hover-tint, rgba(22, 168, 255, 0.14));
+}
+
+.admin-translucent-canvas .bg-orange-500 {
+  background-color: var(--tme-accent, #FF8A24);
+}
+
+.admin-translucent-canvas .hover\:bg-orange-600:hover {
+  background-color: var(--tme-accent-secondary, #D96A16);
+}
+
+.admin-translucent-canvas .text-orange-500,
+.admin-translucent-canvas .text-orange-400 {
+  color: var(--tme-accent, #FF8A24);
+}
+
+.admin-translucent-canvas .accent-orange-500 {
+  accent-color: var(--tme-accent, #FF8A24);
 }
 
 @media print {
@@ -256,6 +361,3 @@
     color: #1e293b !important;
   }
 }
-
-
-

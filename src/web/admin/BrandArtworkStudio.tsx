@@ -198,7 +198,7 @@ interface UploadMetaMap {
 
 export const BrandArtworkStudio: React.FC = () => {
   const { publicProfile, savePublicProfile, isAdmin } = useCloudPlatform();
-  const { settings, saveSettings, showSnackbar } = useEstimator();
+  const { settings, setSettingsPreview, saveSettings, showSnackbar } = useEstimator();
 
   const buildDraftFromSources = (): StudioDraftState => ({
     squareEmblemUrl:
@@ -239,7 +239,7 @@ export const BrandArtworkStudio: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const activeSlotRef = useRef<StudioSlotId>('square_emblem');
 
-  // Keep draft aligned if cloud publicProfile arrives after mount and user has no unsaved edits
+  // Keep draft aligned if cloud publicProfile or settings arrive after mount and user has no unsaved edits
   useEffect(() => {
     if (!dirty) {
       setDraft(buildDraftFromSources());
@@ -255,7 +255,63 @@ export const BrandArtworkStudio: React.FC = () => {
     publicProfile.heroBackdropMode,
     publicProfile.heroFocusPosition,
     publicProfile.heroOverlayStrength,
+    settings.customHeaderEmblemPath,
+    settings.headerEmblemChoice,
+    settings.customBrandLogoPath,
+    settings.brandLogoChoice,
+    settings.customPdfLogoPath,
+    settings.pdfLogoMode,
+    settings.customBackdropPath,
+    settings.heroBackdropChoice,
+    settings.showBlueprintBackdrop,
+    settings.backdropOpacityPct,
+    settings.customMascotPath,
+    settings.mascotChoice,
+    settings.homeMascotPosition,
   ]);
+
+  // Live in-app preview of uploaded logos, emblem, backdrop, and opacity across the live shell
+  useEffect(() => {
+    if (!dirty) return;
+    const resolvedPdfMode =
+      draft.documentLogoUrl && draft.pdfLogoMode === PdfLogoMode.CUSTOM_PDF_IMAGE
+        ? PdfLogoMode.CUSTOM_PDF_IMAGE
+        : draft.pdfLogoMode === PdfLogoMode.CUSTOM_PDF_IMAGE && !draft.documentLogoUrl
+          ? PdfLogoMode.LOCKUP_ONLY
+          : draft.pdfLogoMode;
+    setSettingsPreview({
+      ...settings,
+      customHeaderEmblemPath: draft.squareEmblemUrl,
+      headerEmblemChoice: draft.squareEmblemUrl
+        ? HeaderEmblemChoice.CUSTOM
+        : HeaderEmblemChoice.DEFAULT_EMBLEM,
+      customBrandLogoPath: draft.wideLogoUrl,
+      brandLogoChoice: draft.wideLogoUrl
+        ? BrandLogoChoice.CUSTOM
+        : BrandLogoChoice.DEFAULT_LOCKUP,
+      customPdfLogoPath: draft.documentLogoUrl,
+      pdfLogoMode: resolvedPdfMode,
+      customBackdropPath: draft.fieldBackdropUrl,
+      heroBackdropChoice: !draft.showFieldBackdrop
+        ? HeroBackdropChoice.GRADIENT_ONLY
+        : draft.fieldBackdropUrl
+          ? HeroBackdropChoice.CUSTOM
+          : HeroBackdropChoice.DEFAULT_BLUEPRINT,
+      showBlueprintBackdrop: draft.showFieldBackdrop,
+      backdropOpacityPct: Math.round(draft.fieldBackdropOpacity),
+      customMascotPath: draft.fieldMascotUrl,
+      mascotChoice: draft.fieldMascotUrl
+        ? MascotSlotChoice.CUSTOM
+        : MascotSlotChoice.STANDING_MASCOT,
+      homeMascotPosition: draft.fieldMascotPosition,
+    });
+  }, [dirty, draft, settings, setSettingsPreview]);
+
+  useEffect(() => {
+    return () => {
+      setSettingsPreview(null);
+    };
+  }, [setSettingsPreview]);
 
   const patchDraft = (patch: Partial<StudioDraftState>) => {
     setDraft((prev) => ({ ...prev, ...patch }));
@@ -438,39 +494,45 @@ export const BrandArtworkStudio: React.FC = () => {
             ? PdfLogoMode.LOCKUP_ONLY
             : draft.pdfLogoMode;
 
-      saveSettings({
-        ...settings,
-        customHeaderEmblemPath: draft.squareEmblemUrl,
-        headerEmblemChoice: draft.squareEmblemUrl
-          ? HeaderEmblemChoice.CUSTOM
-          : HeaderEmblemChoice.DEFAULT_EMBLEM,
-        customBrandLogoPath: draft.wideLogoUrl,
-        brandLogoChoice: draft.wideLogoUrl
-          ? BrandLogoChoice.CUSTOM
-          : BrandLogoChoice.DEFAULT_LOCKUP,
-        customPdfLogoPath: draft.documentLogoUrl,
-        pdfLogoMode: resolvedPdfMode,
-        customBackdropPath: draft.fieldBackdropUrl,
-        heroBackdropChoice: !draft.showFieldBackdrop
-          ? HeroBackdropChoice.GRADIENT_ONLY
-          : draft.fieldBackdropUrl
-            ? HeroBackdropChoice.CUSTOM
-            : HeroBackdropChoice.DEFAULT_BLUEPRINT,
-        showBlueprintBackdrop: draft.showFieldBackdrop,
-        backdropOpacityPct: Math.round(draft.fieldBackdropOpacity),
-        customMascotPath: draft.fieldMascotUrl,
-        mascotChoice: draft.fieldMascotUrl
-          ? MascotSlotChoice.CUSTOM
-          : MascotSlotChoice.STANDING_MASCOT,
-        homeMascotPosition: draft.fieldMascotPosition,
-      });
-
-      setDirty(false);
-      showSnackbar(
-        isAdmin
-          ? 'Published logos & artwork across Website, Admin, Field App, Proposals & PDFs'
-          : 'Saved branding changes across all local workspaces'
+      const settingsSaved = await saveSettings(
+        {
+          ...settings,
+          customHeaderEmblemPath: draft.squareEmblemUrl,
+          headerEmblemChoice: draft.squareEmblemUrl
+            ? HeaderEmblemChoice.CUSTOM
+            : HeaderEmblemChoice.DEFAULT_EMBLEM,
+          customBrandLogoPath: draft.wideLogoUrl,
+          brandLogoChoice: draft.wideLogoUrl
+            ? BrandLogoChoice.CUSTOM
+            : BrandLogoChoice.DEFAULT_LOCKUP,
+          customPdfLogoPath: draft.documentLogoUrl,
+          pdfLogoMode: resolvedPdfMode,
+          customBackdropPath: draft.fieldBackdropUrl,
+          heroBackdropChoice: !draft.showFieldBackdrop
+            ? HeroBackdropChoice.GRADIENT_ONLY
+            : draft.fieldBackdropUrl
+              ? HeroBackdropChoice.CUSTOM
+              : HeroBackdropChoice.DEFAULT_BLUEPRINT,
+          showBlueprintBackdrop: draft.showFieldBackdrop,
+          backdropOpacityPct: Math.round(draft.fieldBackdropOpacity),
+          customMascotPath: draft.fieldMascotUrl,
+          mascotChoice: draft.fieldMascotUrl
+            ? MascotSlotChoice.CUSTOM
+            : MascotSlotChoice.STANDING_MASCOT,
+          homeMascotPosition: draft.fieldMascotPosition,
+        },
+        { silent: true }
       );
+
+      setSettingsPreview(null);
+      setDirty(false);
+      if (settingsSaved) {
+        showSnackbar(
+          isAdmin
+            ? 'Published logos & artwork across Website, Admin, Field App, Proposals & PDFs'
+            : 'Saved branding changes across all local workspaces'
+        );
+      }
     } catch (err) {
       showSnackbar(
         err instanceof Error ? err.message : 'Unable to save branding right now. Please retry.'

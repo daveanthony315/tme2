@@ -117,7 +117,7 @@ const ThdrFieldAppShell: React.FC = () => {
     return (
       <BlueprintBackdrop>
         <div className="flex-1 flex items-center justify-center p-6">
-          <div className="rounded-2xl bg-[#10243E]/72 backdrop-blur-md border border-sky-200/25 px-6 py-5 text-sm font-bold text-sky-100">
+          <div className="rounded-2xl bg-[#142746]/95 backdrop-blur-md border border-[#244675] px-6 py-5 text-sm font-bold text-[#EAF2FF]">
             Verifying Field App access...
           </div>
         </div>
@@ -129,40 +129,40 @@ const ThdrFieldAppShell: React.FC = () => {
     return (
       <BlueprintBackdrop>
         <div className="flex-1 flex flex-col items-center justify-center p-5 gap-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#10243E]/82 backdrop-blur-md border border-sky-200/30 p-7 space-y-5 shadow-2xl text-white">
+          <div className="w-full max-w-md rounded-3xl bg-[#142746]/95 backdrop-blur-md border border-[#244675] p-7 space-y-5 shadow-2xl text-white">
             <div className="flex items-center gap-3.5">
               {isStandaloneFieldLaunch ? (
                 <img
                   src={fieldBrandEmblem}
                   alt={activeTenant.companyName}
-                  className="h-14 w-14 rounded-2xl object-contain bg-[#0B1E36]/75 border border-sky-200/30 p-1.5 shrink-0"
+                  className="h-14 w-14 rounded-2xl object-contain bg-[#0B1F45] border border-[#244675] p-1.5 shrink-0"
                 />
               ) : (
-                <div className="h-11 w-11 rounded-2xl bg-orange-500/20 border border-orange-400/40 flex items-center justify-center text-orange-300 shrink-0">
+                <div className="h-11 w-11 rounded-2xl bg-[#075BFF]/20 border border-[#16A8FF]/50 flex items-center justify-center text-[#16A8FF] shrink-0">
                   <Lock className="h-5 w-5" />
                 </div>
               )}
               <div className="min-w-0">
-                <div className="text-[11px] font-bold uppercase tracking-widest text-orange-300">
+                <div className="text-[11px] font-bold uppercase tracking-widest text-[#FF8A24]">
                   {isStandaloneFieldLaunch ? 'Standalone Field App' : 'Contractor Field App'}
                 </div>
                 <h1 className="text-lg font-extrabold text-white truncate">
                   {activeTenant.companyName}
                 </h1>
                 {isStandaloneFieldLaunch && (
-                  <p className="text-[11px] text-sky-200/75 truncate">
-                    The Mindless Estimator · Crew &amp; Job-Site Edition
+                  <p className="text-[11px] text-[#8CCBFF] truncate">
+                    THDR EZ Estimator · Contractor Estimating Suite
                   </p>
                 )}
               </div>
             </div>
-            <p className="text-xs text-sky-100/85 leading-relaxed">
+            <p className="text-xs text-[#EAF2FF]/85 leading-relaxed">
               Sign in with your invited Google account to access job-site estimating, room
               measurements, Crew Hub checklists &amp; messages, material calculators, and field
               shift time logging.
             </p>
             {authError && (
-              <div className="rounded-xl border border-red-400/40 bg-red-950/55 px-3.5 py-2.5 text-xs text-red-200 font-semibold">
+              <div className="rounded-xl border border-[#EF4444]/50 bg-[#EF4444]/15 px-3.5 py-2.5 text-xs text-red-100 font-semibold">
                 {authError}
               </div>
             )}
@@ -171,16 +171,16 @@ const ThdrFieldAppShell: React.FC = () => {
                 type="button"
                 disabled={authBusy}
                 onClick={() => void signIn()}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-extrabold tracking-wide cursor-pointer shadow-lg"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#FF8A24] hover:bg-[#D96A16] disabled:opacity-50 text-white text-xs font-extrabold tracking-wide cursor-pointer shadow-lg transition-colors"
               >
                 <LogIn className="h-4 w-4" />
                 {authBusy ? 'Signing In...' : 'Crew & Contractor Google Sign-In'}
               </button>
 
               {isStandaloneFieldLaunch ? (
-                <div className="flex items-center justify-between gap-2 pt-1 border-t border-sky-200/15">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] text-sky-200/75 font-semibold">
-                    <Smartphone className="h-3.5 w-3.5 text-sky-300 shrink-0" />
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#244675]">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] text-[#8CCBFF] font-semibold">
+                    <Smartphone className="h-3.5 w-3.5 text-[#16A8FF] shrink-0" />
                     Add to phone home screen
                   </span>
                   <PWAInstallButton variant="field" />
@@ -189,7 +189,7 @@ const ThdrFieldAppShell: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setMode('public_site')}
-                  className="w-full px-4 py-2.5 rounded-xl border border-sky-200/25 hover:bg-white/10 text-sky-100 text-xs font-bold cursor-pointer"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#244675] bg-[#0B1F45]/80 hover:border-[#16A8FF] text-[#EAF2FF] text-xs font-bold cursor-pointer transition-colors"
                 >
                   Back to Website
                 </button>
@@ -201,7 +201,7 @@ const ThdrFieldAppShell: React.FC = () => {
             <button
               type="button"
               onClick={() => exitStandaloneFieldMode('public_site')}
-              className="text-[11px] font-semibold text-sky-200/70 hover:text-white underline underline-offset-4 cursor-pointer"
+              className="text-[11px] font-semibold text-[#8CCBFF] hover:text-white underline underline-offset-4 cursor-pointer"
             >
               Exit standalone preview &amp; open Customer Website
             </button>
@@ -215,19 +215,19 @@ const ThdrFieldAppShell: React.FC = () => {
     return (
       <BlueprintBackdrop>
         <div className="flex-1 flex flex-col items-center justify-center p-5 gap-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#10243E]/82 backdrop-blur-md border border-sky-200/30 p-7 space-y-4 shadow-2xl text-white">
+          <div className="w-full max-w-md rounded-3xl bg-[#142746]/95 backdrop-blur-md border border-[#244675] p-7 space-y-4 shadow-2xl text-white">
             <div className="flex items-center gap-3">
-              <div className="h-11 w-11 rounded-2xl bg-amber-500/20 border border-amber-300/40 flex items-center justify-center text-amber-300 shrink-0">
+              <div className="h-11 w-11 rounded-2xl bg-[#FF8A24]/20 border border-[#FF8A24]/50 flex items-center justify-center text-[#FF8A24] shrink-0">
                 <Lock className="h-5 w-5" />
               </div>
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-widest text-amber-300">
+                <div className="text-[11px] font-bold uppercase tracking-widest text-[#FF8A24]">
                   Invitation Required
                 </div>
                 <h1 className="text-lg font-extrabold text-white">Workspace Access Pending</h1>
               </div>
             </div>
-            <p className="text-xs text-sky-100/80 leading-relaxed">
+            <p className="text-xs text-[#EAF2FF]/85 leading-relaxed">
               Signed in as <span className="font-mono font-bold text-white">{user.email}</span>.
               Ask your Contractor Admin on{' '}
               <span className="font-bold text-white">{activeTenant.companyName}</span> to invite
@@ -237,7 +237,7 @@ const ThdrFieldAppShell: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void signOut()}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF8A24] hover:bg-[#D96A16] text-white text-xs font-bold cursor-pointer transition-colors"
               >
                 <LogOut className="h-4 w-4" />
                 Switch Google Account
@@ -246,7 +246,7 @@ const ThdrFieldAppShell: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setMode('public_site')}
-                  className="px-4 py-2.5 rounded-xl border border-sky-200/25 hover:bg-white/10 text-sky-100 text-xs font-bold cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-[#244675] bg-[#0B1F45]/80 hover:border-[#16A8FF] text-[#EAF2FF] text-xs font-bold cursor-pointer transition-colors"
                 >
                   Back to Website
                 </button>
@@ -257,7 +257,7 @@ const ThdrFieldAppShell: React.FC = () => {
             <button
               type="button"
               onClick={() => exitStandaloneFieldMode('public_site')}
-              className="text-[11px] font-semibold text-sky-200/70 hover:text-white underline underline-offset-4 cursor-pointer"
+              className="text-[11px] font-semibold text-[#8CCBFF] hover:text-white underline underline-offset-4 cursor-pointer"
             >
               Exit standalone preview &amp; open Customer Website
             </button>
@@ -319,35 +319,38 @@ const ThdrFieldAppShell: React.FC = () => {
       <div
         className="w-full px-3 sm:px-4 py-1.5 border-b flex items-center justify-between gap-2 text-[11px] font-bold"
         style={{
-          backgroundColor: ColorHexCodec.darkenHex(palette.surface, 0.25),
-          borderColor: palette.outlineSubtle,
+          backgroundColor: palette.bg,
+          borderColor: palette.outline,
           color: palette.textMuted,
         }}
       >
         <div className="flex items-center gap-2 min-w-0">
-          <span className="inline-flex items-center gap-1 text-orange-400 uppercase tracking-wider shrink-0">
+          <span
+            className="inline-flex items-center gap-1 uppercase tracking-wider shrink-0"
+            style={{ color: palette.accent }}
+          >
             {isStandaloneFieldLaunch && <Smartphone className="h-3 w-3 shrink-0" />}
             {isStandaloneFieldLaunch
               ? isFieldUser
                 ? 'Crew Field App'
-                : 'Standalone Field App'
+                : 'THDR EZ Estimator'
               : isFieldUser
                 ? 'Field Crew Mode'
-                : 'Field App Mode'}
+                : 'THDR EZ Estimator'}
           </span>
-          <span className="hidden sm:inline opacity-60">·</span>
+          <span className="hidden sm:inline opacity-50">·</span>
           <span className="hidden md:inline text-white/90 truncate">
             {activeTenant.companyName}
           </span>
-          <span className="hidden sm:inline opacity-60">·</span>
-          <span className="hidden sm:inline truncate">
+          <span className="hidden sm:inline opacity-50">·</span>
+          <span className="hidden sm:inline truncate" style={{ color: palette.headerMuted }}>
             {cloudSyncState === 'syncing' ? 'Syncing with Cloud...' : 'Live Cloud Sync'}
           </span>
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <PWAInstallButton variant="field" />
-          <span className="inline-flex items-center gap-1 text-emerald-400">
+          <span className="inline-flex items-center gap-1" style={{ color: palette.success }}>
             <Cloud className="h-3 w-3" />
             <span className="hidden sm:inline">Synced</span>
           </span>
@@ -356,7 +359,7 @@ const ThdrFieldAppShell: React.FC = () => {
             <button
               type="button"
               onClick={() => setMode('platform_owner')}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-orange-500/25 border border-orange-400/45 hover:bg-orange-500/35 text-orange-200 cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#FF8A24]/20 border border-[#FF8A24]/50 hover:bg-[#FF8A24]/30 text-[#FF8A24] cursor-pointer"
               title="Open Platform Owner Console"
             >
               <Shield className="h-3 w-3" />
@@ -371,9 +374,9 @@ const ThdrFieldAppShell: React.FC = () => {
                 setAdminSection('dashboard');
                 setMode('web_admin');
               }}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#142746] border border-[#244675] hover:border-[#16A8FF] text-white cursor-pointer transition-colors"
             >
-              <LayoutDashboard className="h-3 w-3 text-orange-400" />
+              <LayoutDashboard className="h-3 w-3 text-[#16A8FF]" />
               <span>{isStandaloneFieldLaunch ? 'Admin' : 'Full Web Portal'}</span>
             </button>
           )}
@@ -382,7 +385,7 @@ const ThdrFieldAppShell: React.FC = () => {
             <button
               type="button"
               onClick={() => setMode('public_site')}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-white/10 text-slate-300 hover:text-white cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/10 text-[#8CCBFF] hover:text-white cursor-pointer transition-colors"
               title="View Public Website"
             >
               <Globe className="h-3 w-3" />
@@ -394,7 +397,7 @@ const ThdrFieldAppShell: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => exitStandaloneFieldMode('web_admin')}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-white/10 text-sky-200/80 hover:text-white cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/10 text-[#8CCBFF] hover:text-white cursor-pointer"
                   title="Exit Standalone Field App Preview"
                 >
                   <ArrowLeft className="h-3 w-3" />
@@ -404,7 +407,7 @@ const ThdrFieldAppShell: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void signOut()}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-white/10 text-sky-200/80 hover:text-white cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/10 text-[#8CCBFF] hover:text-white cursor-pointer"
                 title={`Sign out (${user.email})`}
               >
                 <LogOut className="h-3 w-3" />
@@ -418,13 +421,13 @@ const ThdrFieldAppShell: React.FC = () => {
       <ThdrHeaderBar />
 
       <div className="flex flex-1 min-h-0">
-        {/* Desktop / Tablet Navigation Rail */}
+        {/* Desktop / Tablet Navigation Rail — Electric Blue active nav */}
         <aside
           aria-label="Primary Navigation"
           className="hidden md:flex w-24 lg:w-52 shrink-0 flex-col gap-1.5 border-r p-2.5 backdrop-blur-md sticky top-[62px] h-[calc(100vh-62px)]"
           style={{
             backgroundColor: navBg,
-            borderColor: palette.outlineSubtle,
+            borderColor: palette.outline,
           }}
         >
           {desktopNav.map((item) => {
@@ -440,12 +443,15 @@ const ThdrFieldAppShell: React.FC = () => {
                 onClick={() =>
                   item.route === 'estimator' ? openEstimateWorkspace() : setRoute(item.route)
                 }
-                className="flex flex-col lg:flex-row items-center gap-1.5 lg:gap-3 rounded-xl px-2.5 py-2.5 text-xs lg:text-sm font-bold transition-all cursor-pointer backdrop-blur-[2px]"
+                className="flex flex-col lg:flex-row items-center gap-1.5 lg:gap-3 rounded-xl px-2.5 py-2.5 text-xs lg:text-sm font-bold transition-all cursor-pointer"
                 style={{
-                  backgroundColor: active
-                    ? ColorHexCodec.hexWithAlpha(palette.accent, 0.36)
-                    : ColorHexCodec.hexWithAlpha(palette.accent, 0.08),
-                  border: `1px solid ${active ? palette.accent : palette.outlineSubtle}`,
+                  background: active
+                    ? `linear-gradient(90deg, ${palette.primary} 0%, ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.9)} 100%)`
+                    : ColorHexCodec.hexWithAlpha(palette.surface, 0.52),
+                  border: `1.5px solid ${active ? palette.brandHighlight : palette.outlineSubtle}`,
+                  boxShadow: active
+                    ? `0 0 16px ${ColorHexCodec.hexWithAlpha(palette.primary, 0.42)}`
+                    : undefined,
                   color: active ? '#FFFFFF' : palette.textMuted,
                 }}
               >
@@ -460,13 +466,13 @@ const ThdrFieldAppShell: React.FC = () => {
         <main className="flex-1 min-w-0">{renderScreen()}</main>
       </div>
 
-      {/* Mobile Bottom Navigation Bar */}
+      {/* Mobile Bottom Navigation Bar — Deep Blueprint with Electric Blue active tab */}
       <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t backdrop-blur-md px-1 py-1.5"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t backdrop-blur-md px-1.5 py-1.5"
         style={{
           backgroundColor: navBg,
-          borderColor: palette.outlineSubtle,
+          borderColor: palette.outline,
         }}
       >
         {mobileNav.map((item) => {
@@ -482,13 +488,16 @@ const ThdrFieldAppShell: React.FC = () => {
               onClick={() =>
                 item.route === 'estimator' ? openEstimateWorkspace() : setRoute(item.route)
               }
-              className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-bold cursor-pointer border"
+              className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 min-h-[48px] text-[10px] font-bold cursor-pointer border transition-all"
               style={{
                 backgroundColor: active
-                  ? ColorHexCodec.hexWithAlpha(palette.accent, 0.36)
+                  ? ColorHexCodec.hexWithAlpha(palette.primary, 0.88)
                   : 'transparent',
-                borderColor: active ? palette.accent : 'transparent',
-                color: active ? '#FFFFFF' : palette.textMuted,
+                borderColor: active ? palette.brandHighlight : 'transparent',
+                boxShadow: active
+                  ? `0 0 12px ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.35)}`
+                  : undefined,
+                color: active ? '#FFFFFF' : palette.headerMuted,
               }}
             >
               <Icon className="h-5 w-5" />
@@ -508,14 +517,14 @@ const StandalonePrivacyPolicyView: React.FC = () => {
   const { setMode, publicProfile } = useCloudPlatform();
   return (
     <BlueprintBackdrop>
-      <div className="w-full px-4 py-3 border-b border-sky-200/20 bg-[#0E1F38]/75 backdrop-blur-md flex items-center justify-between gap-3">
+      <div className="w-full px-4 py-3 border-b border-[#244675] bg-[#0B1F45]/95 backdrop-blur-md flex items-center justify-between gap-3">
         <div className="text-xs font-extrabold text-white truncate">
           {publicProfile.companyName} · Privacy Policy
         </div>
         <button
           type="button"
           onClick={() => setMode('public_site')}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#075BFF] hover:bg-[#16A8FF] text-white text-xs font-bold cursor-pointer transition-colors"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Return to Website

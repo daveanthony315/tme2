@@ -5,6 +5,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
   onSnapshot,
   query,
@@ -495,6 +496,7 @@ export interface CloudPlatformContextValue {
 
   // Public Website Profile
   savePublicProfile: (next: PublicProfileData) => Promise<void>;
+  refreshPublicProfile: () => Promise<PublicProfileData | null>;
 }
 
 const CloudPlatformContext = createContext<CloudPlatformContextValue | null>(null);
@@ -705,10 +707,9 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => unsub();
   }, []);
 
-  // 3. Load active tenant's public white-label storefront branding
+  // 3. Load active tenant's public white-label storefront branding (live subscription + fallback)
   useEffect(() => {
     let active = true;
-    // Hydrate cached tenant profile immediately on switch
     const cached = readLocal<PublicProfileData | null>(
       localKey(activeTenantId, 'publicProfile'),
       null
@@ -719,29 +720,36 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       setPublicProfile(DEFAULT_PUBLIC_PROFILE);
     }
 
-    (async () => {
-      try {
-        const tenantSnap = await getDoc(
-          doc(db, 'tenants', activeTenantId, 'public', 'storefront')
-        );
-        if (active && tenantSnap.exists()) {
+    const storefrontRef = doc(db, 'tenants', activeTenantId, 'public', 'storefront');
+    const unsub = onSnapshot(
+      storefrontRef,
+      (tenantSnap) => {
+        if (!active) return;
+        if (tenantSnap.exists()) {
           setPublicProfile(mapPublicProfile(tenantSnap.data() as Record<string, unknown>));
           return;
         }
         // Backward-compatible fallback for Founding Tenant before migration runs
         if (activeTenantId === FOUNDING_TENANT_ID) {
-          const legacySnap = await getDoc(doc(db, 'publicProfile', 'house_dr_cny'));
-          if (active && legacySnap.exists()) {
-            setPublicProfile(mapPublicProfile(legacySnap.data() as Record<string, unknown>));
-          }
+          void getDoc(doc(db, 'publicProfile', 'house_dr_cny'))
+            .then((legacySnap) => {
+              if (active && legacySnap.exists()) {
+                setPublicProfile(mapPublicProfile(legacySnap.data() as Record<string, unknown>));
+              }
+            })
+            .catch(() => {
+              // ignore legacy fallback error
+            });
         }
-      } catch {
-        // Fallback to cached / default cleanly
+      },
+      () => {
+        // Fallback to cached / default cleanly if offline
       }
-    })();
+    );
 
     return () => {
       active = false;
+      unsub();
     };
   }, [activeTenantId]);
 
@@ -2970,6 +2978,12 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       if ((clean.renovationHighPerSqFt ?? 0) < (clean.renovationLowPerSqFt ?? 0)) {
         clean.renovationHighPerSqFt = clean.renovationLowPerSqFt;
       }
+      const approxBytes = new Blob([JSON.stringify(clean)]).size;
+      if (approxBytes > 920_000) {
+        throw new Error(
+          `Storefront artwork exceeds Firestore size limit (${Math.round(approxBytes / 1024)} KB / 920 KB). Please upload slightly smaller logos or hero photo.`
+        );
+      }
       setPublicProfile(clean);
       if (isContractorAdmin) {
         const path = `tenants/${activeTenantId}/public/storefront`;
@@ -2985,6 +2999,26 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     },
     [isContractorAdmin, activeTenantId]
   );
+
+  const refreshPublicProfile = useCallback(async (): Promise<PublicProfileData | null> => {
+    const storefrontRef = doc(db, 'tenants', activeTenantId, 'public', 'storefront');
+    try {
+      let snap;
+      try {
+        snap = await getDocFromServer(storefrontRef);
+      } catch {
+        snap = await getDoc(storefrontRef);
+      }
+      if (snap.exists()) {
+        const mapped = mapPublicProfile(snap.data() as Record<string, unknown>);
+        setPublicProfile(mapped);
+        return mapped;
+      }
+    } catch {
+      // Keep current profile if offline
+    }
+    return null;
+  }, [activeTenantId]);
 
   const value: CloudPlatformContextValue = {
     user,
@@ -3071,6 +3105,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     fetchSharedProposal,
     submitClientProposalResponse,
     savePublicProfile,
+    refreshPublicProfile,
   };
 
   return (

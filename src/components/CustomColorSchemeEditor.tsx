@@ -257,7 +257,7 @@ export const CustomColorSchemeEditorDialog: React.FC<{
   onSave,
   onDismiss,
 }) => {
-  const { palette } = useEstimator();
+  const { palette, setSettingsPreview } = useEstimator();
   const [draft, setDraft] = useState<CustomColorScheme>(initialScheme);
   const [selectedSlot, setSelectedSlot] = useState<SchemeColorSlot>('primaryHex');
 
@@ -271,6 +271,25 @@ export const CustomColorSchemeEditorDialog: React.FC<{
     setHexInput(activeHex);
     setHsv(ColorHexCodec.hexToHsv(activeHex));
   }, [selectedSlot, activeHex]);
+
+  // Live full-app preview as the user edits any color or opacity slider
+  useEffect(() => {
+    const exists = currentSettingsSnapshot.customColorSchemes.some((s) => s.id === draft.id);
+    const previewSchemes = exists
+      ? currentSettingsSnapshot.customColorSchemes.map((s) => (s.id === draft.id ? draft : s))
+      : [draft, ...currentSettingsSnapshot.customColorSchemes];
+    setSettingsPreview({
+      ...currentSettingsSnapshot,
+      customColorSchemes: previewSchemes,
+      activeCustomSchemeId: draft.id,
+    });
+  }, [draft, currentSettingsSnapshot, setSettingsPreview]);
+
+  useEffect(() => {
+    return () => {
+      setSettingsPreview(null);
+    };
+  }, [setSettingsPreview]);
 
   const applyHsv = (h: number, s: number, v: number) => {
     setHsv([h, s, v]);

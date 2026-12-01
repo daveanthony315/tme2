@@ -179,24 +179,42 @@ export const RoomCard: React.FC<{ room: EstimateRoom }> = ({ room }) => {
             <div
               className="mt-3 grid grid-cols-2 sm:grid-cols-5 gap-2 rounded-xl border p-2.5 text-center"
               style={{
-                backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.72),
-                borderColor: palette.outlineSubtle,
+                backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.85),
+                borderColor: palette.outline,
               }}
             >
               {[
-                { label: isExterior ? 'Footprint' : 'Floor', val: `${dims.floor.toFixed(1)} SF` },
-                { label: 'Walls', val: `${dims.wall.toFixed(1)} SF` },
-                { label: 'Ceiling', val: `${dims.ceiling.toFixed(1)} SF` },
-                { label: 'Perimeter', val: `${dims.perim.toFixed(1)} LF` },
-                { label: 'Squares', val: `${dims.squares.toFixed(2)} SQ` },
+                {
+                  label: isExterior ? 'Footprint' : 'Floor Area',
+                  val: `${dims.floor.toFixed(1)} SF`,
+                  highlight: true,
+                },
+                { label: 'Walls', val: `${dims.wall.toFixed(1)} SF`, highlight: false },
+                { label: 'Ceiling', val: `${dims.ceiling.toFixed(1)} SF`, highlight: false },
+                { label: 'Perimeter', val: `${dims.perim.toFixed(1)} LF`, highlight: false },
+                { label: 'Squares', val: `${dims.squares.toFixed(2)} SQ`, highlight: false },
               ].map((m) => (
-                <div key={m.label}>
-                  <div className="text-[10px] font-bold uppercase" style={{ color: palette.textMuted }}>
+                <div
+                  key={m.label}
+                  className="rounded-lg px-2 py-1.5"
+                  style={
+                    m.highlight
+                      ? {
+                          backgroundColor: ColorHexCodec.hexWithAlpha(palette.primary, 0.28),
+                          border: `1px solid ${palette.brandHighlight}`,
+                        }
+                      : undefined
+                  }
+                >
+                  <div
+                    className="text-[10px] font-bold uppercase"
+                    style={{ color: m.highlight ? '#FFFFFF' : palette.headerMuted }}
+                  >
                     {m.label}
                   </div>
                   <div
                     className="text-xs font-extrabold font-mono-num"
-                    style={{ color: palette.brandHighlight }}
+                    style={{ color: m.highlight ? '#FFFFFF' : palette.brandHighlight }}
                   >
                     {m.val}
                   </div>

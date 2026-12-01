@@ -525,12 +525,13 @@ export const EstimatorScreen: React.FC<{
         </ThdrCard>
       )}
 
-      {/* Estimate / Proposal Summary Gradient Box */}
+      {/* Estimate / Proposal Summary Card */}
       <div
-        className="rounded-2xl p-5 shadow-md"
+        className="rounded-2xl p-5 shadow-xl"
         style={{
           background: palette.headerGradientCss,
-          border: `1.5px solid ${palette.accent}`,
+          border: `1.5px solid ${palette.outline}`,
+          boxShadow: `0 0 0 1px ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.28)}, 0 12px 30px rgba(3, 10, 24, 0.55)`,
           color: palette.headerText,
         }}
       >
@@ -542,7 +543,10 @@ export const EstimatorScreen: React.FC<{
             >
               {documentTypeTitle(effectiveDocType)} Grand Total
             </div>
-            <div className="mt-1 text-3xl sm:text-4xl font-extrabold font-mono-num">
+            <div
+              className="mt-1 text-3xl sm:text-4xl font-extrabold font-mono-num"
+              style={{ color: palette.accent }}
+            >
               {EstimatorEngine.formatMoney(takeoff.grandTotal, settings.currencySymbol)}
             </div>
             {isProposal && (
@@ -555,9 +559,9 @@ export const EstimatorScreen: React.FC<{
             )}
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2.5">
             <ThdrPrimaryButton
-              orangeAccent
+              orangeAccent={isProposal}
               onClick={() =>
                 saveCurrentDocument(
                   draft.docType === effectiveDocType
@@ -578,7 +582,11 @@ export const EstimatorScreen: React.FC<{
                     : { ...draft, docType: effectiveDocType }
                 )
               }
-              className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-white/40 bg-white/15 px-4 py-2 text-sm font-bold text-white hover:bg-white/25 cursor-pointer"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold text-white transition-all hover:border-[#16A8FF] cursor-pointer"
+              style={{
+                backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.9),
+                borderColor: palette.outline,
+              }}
             >
               <Printer className="h-4 w-4" />
               <span>Print / Save PDF</span>
@@ -588,57 +596,75 @@ export const EstimatorScreen: React.FC<{
 
         {/* Discount & Tax Controls */}
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="rounded-xl bg-[#0B1E36]/25 border border-white/15 p-3">
+          <div
+            className="rounded-xl border p-3"
+            style={{
+              backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.72),
+              borderColor: palette.outlineSubtle,
+            }}
+          >
             <ThdrTextField
               label={`Discount (${settings.currencySymbol})`}
               type="number"
               value={draft.discountText}
               onChange={(v) => setDraftField({ discountText: v })}
               placeholder="0"
-              className="[&_span]:!text-white/90"
             />
           </div>
-          <div className="rounded-xl bg-[#0B1E36]/25 border border-white/15 p-3">
+          <div
+            className="rounded-xl border p-3"
+            style={{
+              backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.72),
+              borderColor: palette.outlineSubtle,
+            }}
+          >
             <ThdrTextField
               label="Tax (%)"
               type="number"
               value={draft.taxText}
               onChange={(v) => setDraftField({ taxText: v })}
               placeholder="0"
-              className="[&_span]:!text-white/90"
             />
           </div>
         </div>
 
         {/* Totals & Service Breakdown */}
         <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs sm:text-sm">
-          <div className="rounded-xl bg-black/20 p-3.5 space-y-1.5">
+          <div
+            className="rounded-xl border p-3.5 space-y-1.5"
+            style={{
+              backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.78),
+              borderColor: palette.outlineSubtle,
+            }}
+          >
             <div className="flex justify-between">
-              <span className="opacity-85">Services Subtotal</span>
-              <span className="font-bold font-mono-num">
+              <span style={{ color: palette.textMuted }}>Services Subtotal</span>
+              <span className="font-bold font-mono-num text-white">
                 {EstimatorEngine.formatMoney(takeoff.serviceTotal, settings.currencySymbol)}
               </span>
             </div>
             {discountNum > 0 && (
               <div className="flex justify-between">
-                <span className="opacity-85">Discount</span>
-                <span className="font-bold font-mono-num">
+                <span style={{ color: palette.textMuted }}>Discount</span>
+                <span className="font-bold font-mono-num text-white">
                   -{EstimatorEngine.formatMoney(discountNum, settings.currencySymbol)}
                 </span>
               </div>
             )}
             <div className="flex justify-between">
-              <span className="opacity-85">Tax ({EstimatorEngine.formatQty(taxPct)}%)</span>
-              <span className="font-bold font-mono-num">
+              <span style={{ color: palette.textMuted }}>
+                Tax ({EstimatorEngine.formatQty(taxPct)}%)
+              </span>
+              <span className="font-bold font-mono-num text-white">
                 {EstimatorEngine.formatMoney(taxAmt, settings.currencySymbol)}
               </span>
             </div>
             {settings.showInternalCostProfit && !isFieldUser && (
               <>
-                <div className="my-1.5 border-t border-white/20" />
-                <div className="flex justify-between text-xs opacity-90">
-                  <span>Internal Job Cost</span>
-                  <span className="font-mono-num font-bold">
+                <div className="my-1.5 border-t" style={{ borderColor: palette.outlineSubtle }} />
+                <div className="flex justify-between text-xs">
+                  <span style={{ color: palette.textMuted }}>Internal Job Cost</span>
+                  <span className="font-mono-num font-bold text-white">
                     {EstimatorEngine.formatMoney(takeoff.jobCost, settings.currencySymbol)}
                   </span>
                 </div>
@@ -646,7 +672,7 @@ export const EstimatorScreen: React.FC<{
                   <span className="font-bold">Gross Profit</span>
                   <span
                     className="font-mono-num font-extrabold"
-                    style={{ color: '#A9F5B8' }}
+                    style={{ color: palette.success }}
                   >
                     {EstimatorEngine.formatMoney(takeoff.grossProfit, settings.currencySymbol)}
                   </span>
@@ -655,18 +681,29 @@ export const EstimatorScreen: React.FC<{
             )}
           </div>
 
-          <div className="rounded-xl bg-black/20 p-3.5">
-            <div className="mb-1.5 text-xs font-extrabold uppercase tracking-wider opacity-85">
+          <div
+            className="rounded-xl border p-3.5"
+            style={{
+              backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.78),
+              borderColor: palette.outlineSubtle,
+            }}
+          >
+            <div
+              className="mb-1.5 text-xs font-extrabold uppercase tracking-wider"
+              style={{ color: palette.headerMuted }}
+            >
               Service Breakdown
             </div>
             {breakdownEntries.length === 0 ? (
-              <div className="text-xs opacity-75">No billable services selected yet.</div>
+              <div className="text-xs" style={{ color: '#64748B' }}>
+                No billable services selected yet.
+              </div>
             ) : (
               <div className="space-y-1">
                 {breakdownEntries.map(([svc, amt]) => (
                   <div key={svc} className="flex justify-between text-xs">
-                    <span className="truncate pr-2">{svc}</span>
-                    <span className="font-bold font-mono-num">
+                    <span className="truncate pr-2 text-[#EAF2FF]">{svc}</span>
+                    <span className="font-bold font-mono-num text-white">
                       {EstimatorEngine.formatMoney(amt, settings.currencySymbol)}
                     </span>
                   </div>

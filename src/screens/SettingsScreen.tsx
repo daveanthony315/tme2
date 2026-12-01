@@ -45,10 +45,11 @@ import {
   sanitizeCustomColorScheme,
 } from '../domain/codec';
 
-export const SettingsScreen: React.FC = () => {
+export const SettingsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const {
     settings,
     palette,
+    setSettingsPreview,
     saveSettings,
     resetSettingsToDefaults,
     exportSettingsJson,
@@ -59,6 +60,8 @@ export const SettingsScreen: React.FC = () => {
   } = useEstimator();
 
   const [draft, setDraft] = useState<AppSettings>(settings);
+  const [saving, setSaving] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [editingScheme, setEditingScheme] = useState<{
     scheme: CustomColorScheme;
     isExisting: boolean;
@@ -67,6 +70,7 @@ export const SettingsScreen: React.FC = () => {
 
   const settingsImportRef = useRef<HTMLInputElement | null>(null);
   const schemeImportRef = useRef<HTMLInputElement | null>(null);
+  const ownsPreviewRef = useRef(false);
 
   useEffect(() => {
     setDraft(settings);
@@ -77,16 +81,71 @@ export const SettingsScreen: React.FC = () => {
     [draft, settings]
   );
 
+  // Live in-app preview for every change (colors, themes, logos, backdrop, opacity, text scale, etc.)
+  useEffect(() => {
+    if (editingScheme) return;
+    if (hasUnsaved) {
+      ownsPreviewRef.current = true;
+      setSettingsPreview(draft);
+    } else if (ownsPreviewRef.current) {
+      ownsPreviewRef.current = false;
+      setSettingsPreview(null);
+    }
+  }, [draft, hasUnsaved, editingScheme, setSettingsPreview]);
+
+  useEffect(() => {
+    return () => {
+      if (ownsPreviewRef.current) {
+        ownsPreviewRef.current = false;
+        setSettingsPreview(null);
+      }
+    };
+  }, [setSettingsPreview]);
+
   const patch = (next: Partial<AppSettings>) =>
     setDraft((prev) => ({ ...prev, ...next }));
 
-  const handleSave = () => {
-    saveSettings(draft);
+  // Apply live immediately AND persist to local + Cloud for one-click personalization toggles/picks
+  const applyAndSave = async (nextPatch: Partial<AppSettings>) => {
+    const merged: AppSettings = { ...draft, ...nextPatch };
+    setDraft(merged);
+    setSaving(true);
+    try {
+      const ok = await saveSettings(merged);
+      if (ok) {
+        setSettingsPreview(null);
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const ok = await saveSettings(draft);
+      if (ok) {
+        setSettingsPreview(null);
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      setSettingsPreview(null);
+      await refreshAppState();
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const handleDiscard = () => {
     setDraft(settings);
-    showSnackbar('Discarded unsaved changes');
+    setSettingsPreview(null);
+    showSnackbar('Discarded unsaved changes & restored saved preview');
   };
 
   const handleExportSettings = () => {
@@ -101,7 +160,7 @@ export const SettingsScreen: React.FC = () => {
     if (!file) return;
     try {
       const text = await readFileAsText(file);
-      importSettingsJson(text);
+      await importSettingsJson(text);
     } catch {
       showSnackbar('Invalid Settings backup JSON file.');
     }
@@ -122,37 +181,65 @@ export const SettingsScreen: React.FC = () => {
         activeCustomSchemeId: clean.id,
       };
       setDraft(nextSettings);
-      saveSettings(nextSettings);
-      showSnackbar(`Imported & applied scheme "${clean.name}"`);
+      const ok = await saveSettings(nextSettings, { silent: true });
+      if (ok) {
+        showSnackbar(`Imported & applied scheme "${clean.name}"`);
+      }
     } catch {
       showSnackbar('Could not parse custom color scheme JSON.');
     }
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 sm:px-5 pb-32 md:pb-24">
-      {/* Header + Backup/Restore */}
+    <div
+      className={`mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 sm:px-5 ${
+        embedded ? 'pb-8' : 'pb-32 md:pb-24'
+      }`}
+    >
+      {/* Header + Save / Refresh / Backup / Restore */}
       <ThdrCard>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <Settings className="h-6 w-6" style={{ color: palette.brandHighlight }} />
+            <Settings className="h-6 w-6 shrink-0" style={{ color: palette.brandHighlight }} />
             <div>
               <h1 className="text-xl sm:text-2xl font-extrabold">
-                Settings &amp; Customizations
+                Settings &amp; Personalization
               </h1>
               <p className="text-xs sm:text-sm" style={{ color: palette.textMuted }}>
-                Brand identity, logos, themes, custom color schemes, PDF layout, waste
-                defaults, and proposal terms.
+                All color, theme, logo, backdrop, and layout changes preview live across the app.
               </p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <ThdrSecondaryButton onClick={handleExportSettings}>
-              <Download className="h-4 w-4" />
+            <ThdrSecondaryButton
+              className="!min-h-[38px] !px-3 !text-xs"
+              disabled={refreshing}
+              onClick={() => void handleRefresh()}
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
+            </ThdrSecondaryButton>
+            <ThdrPrimaryButton
+              orangeAccent
+              className="!min-h-[38px] !px-4 !text-xs"
+              disabled={saving}
+              onClick={() => void handleSave()}
+            >
+              <Save className="h-3.5 w-3.5" />
+              <span>{saving ? 'Saving...' : 'Save Settings'}</span>
+            </ThdrPrimaryButton>
+            <ThdrSecondaryButton
+              className="!min-h-[38px] !px-3 !text-xs"
+              onClick={handleExportSettings}
+            >
+              <Download className="h-3.5 w-3.5" />
               <span>Export Backup</span>
             </ThdrSecondaryButton>
-            <ThdrSecondaryButton onClick={() => settingsImportRef.current?.click()}>
-              <Upload className="h-4 w-4" />
+            <ThdrSecondaryButton
+              className="!min-h-[38px] !px-3 !text-xs"
+              onClick={() => settingsImportRef.current?.click()}
+            >
+              <Upload className="h-3.5 w-3.5" />
               <span>Restore Backup</span>
             </ThdrSecondaryButton>
             <input
@@ -234,9 +321,7 @@ export const SettingsScreen: React.FC = () => {
             }
             onImportScheme={() => schemeImportRef.current?.click()}
             onApplyScheme={(scheme) => {
-              const next = { ...draft, activeCustomSchemeId: scheme.id };
-              setDraft(next);
-              saveSettings(next);
+              void applyAndSave({ activeCustomSchemeId: scheme.id });
             }}
             onEditScheme={(scheme) =>
               setEditingScheme({ scheme, isExisting: true })
@@ -252,8 +337,9 @@ export const SettingsScreen: React.FC = () => {
                 customColorSchemes: [copy, ...draft.customColorSchemes],
               };
               setDraft(next);
-              saveSettings(next);
-              showSnackbar(`Duplicated "${scheme.name}"`);
+              void saveSettings(next, { silent: true }).then((ok) => {
+                if (ok) showSnackbar(`Duplicated "${scheme.name}"`);
+              });
             }}
             onExportScheme={(scheme) => {
               downloadTextFile(
@@ -274,8 +360,9 @@ export const SettingsScreen: React.FC = () => {
                     : draft.activeCustomSchemeId,
               };
               setDraft(next);
-              saveSettings(next);
-              showSnackbar(`Deleted "${scheme.name}"`);
+              void saveSettings(next, { silent: true }).then((ok) => {
+                if (ok) showSnackbar(`Deleted "${scheme.name}"`);
+              });
             }}
           />
 
@@ -294,12 +381,12 @@ export const SettingsScreen: React.FC = () => {
                     key={preset}
                     type="button"
                     onClick={() =>
-                      patch({ themePreset: preset, activeCustomSchemeId: '' })
+                      void applyAndSave({ themePreset: preset, activeCustomSchemeId: '' })
                     }
                     className="rounded-xl p-3 text-left transition-all cursor-pointer"
                     style={{
                       backgroundColor: isSelected
-                        ? ColorHexCodec.hexWithAlpha(palette.primary, 0.2)
+                        ? ColorHexCodec.hexWithAlpha(palette.primary, 0.24)
                         : ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.8),
                       border: `${isSelected ? '2px' : '1px'} solid ${
                         isSelected ? palette.accent : palette.outlineSubtle
@@ -308,7 +395,11 @@ export const SettingsScreen: React.FC = () => {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-extrabold">{meta.label}</span>
-                      <span className="text-[10px] font-bold uppercase" style={{ color: palette.brandHighlight }}>
+                      <span
+                        className="text-[10px] font-bold uppercase"
+                        style={{ color: palette.brandHighlight }}
+                      >
+                        {isSelected ? 'ACTIVE · ' : ''}
                         {meta.isDark ? 'Dark' : 'Light'}
                       </span>
                     </div>
@@ -336,7 +427,7 @@ export const SettingsScreen: React.FC = () => {
                     selected={!draft.activeCustomSchemeId && draft.accentColor === acc}
                     accentWhenSelected
                     onClick={() =>
-                      patch({ accentColor: acc, activeCustomSchemeId: '' })
+                      void applyAndSave({ accentColor: acc, activeCustomSchemeId: '' })
                     }
                   />
                 );
@@ -350,19 +441,19 @@ export const SettingsScreen: React.FC = () => {
               label="Show Blueprint Backdrop"
               description="Render architectural blueprint artwork behind workspace cards."
               checked={draft.showBlueprintBackdrop}
-              onChange={(v) => patch({ showBlueprintBackdrop: v })}
+              onChange={(v) => void applyAndSave({ showBlueprintBackdrop: v })}
             />
             <ThdrSwitchRow
               label="Large Field Text (1.12×)"
               description="Increase text scale for outdoor / jobsite readability."
               checked={draft.largeFieldText}
-              onChange={(v) => patch({ largeFieldText: v })}
+              onChange={(v) => void applyAndSave({ largeFieldText: v })}
             />
             <ThdrSwitchRow
               label="Show Internal Cost & Gross Profit"
               description="Display estimated labor job cost and profit in Estimator summary."
               checked={draft.showInternalCostProfit}
-              onChange={(v) => patch({ showInternalCostProfit: v })}
+              onChange={(v) => void applyAndSave({ showInternalCostProfit: v })}
             />
           </div>
         </div>
@@ -532,8 +623,14 @@ export const SettingsScreen: React.FC = () => {
         </div>
       </ThdrCard>
 
-      {/* Sticky Bottom Action Bar */}
-      <div className="fixed bottom-16 md:bottom-4 left-0 right-0 z-30 px-3 sm:px-6 pointer-events-none">
+      {/* Sticky / Floating Bottom Action Bar */}
+      <div
+        className={
+          embedded
+            ? 'sticky bottom-3 z-30 pt-2'
+            : 'fixed bottom-16 md:bottom-4 left-0 right-0 z-30 px-3 sm:px-6 pointer-events-none'
+        }
+      >
         <div
           className="pointer-events-auto mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-2.5 shadow-xl backdrop-blur-md"
           style={{
@@ -543,7 +640,9 @@ export const SettingsScreen: React.FC = () => {
         >
           <div className="text-xs font-extrabold">
             {hasUnsaved ? (
-              <span style={{ color: palette.accent }}>Unsaved customization changes</span>
+              <span style={{ color: palette.accent }}>
+                Live Preview Active · Unsaved changes
+              </span>
             ) : (
               <span style={{ color: palette.textMuted }}>All settings saved</span>
             )}
@@ -551,10 +650,11 @@ export const SettingsScreen: React.FC = () => {
           <div className="flex flex-wrap gap-2">
             <ThdrSecondaryButton
               className="!min-h-[36px] !px-3 !text-xs"
-              onClick={refreshAppState}
+              disabled={refreshing}
+              onClick={() => void handleRefresh()}
             >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>Refresh</span>
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
             </ThdrSecondaryButton>
             {hasUnsaved && (
               <ThdrSecondaryButton
@@ -567,10 +667,11 @@ export const SettingsScreen: React.FC = () => {
             <ThdrPrimaryButton
               orangeAccent
               className="!min-h-[36px] !px-4 !text-xs"
-              onClick={handleSave}
+              disabled={saving}
+              onClick={() => void handleSave()}
             >
               <Save className="h-3.5 w-3.5" />
-              <span>Save Settings</span>
+              <span>{saving ? 'Saving...' : 'Save Settings'}</span>
             </ThdrPrimaryButton>
           </div>
         </div>
@@ -593,8 +694,13 @@ export const SettingsScreen: React.FC = () => {
               activeCustomSchemeId: saved.id,
             };
             setDraft(next);
-            saveSettings(next);
             setEditingScheme(null);
+            void saveSettings(next, { silent: true }).then((ok) => {
+              if (ok) {
+                setSettingsPreview(null);
+                showSnackbar(`Saved & applied color scheme "${saved.name}"`);
+              }
+            });
           }}
           onDismiss={() => setEditingScheme(null)}
         />
@@ -605,7 +711,10 @@ export const SettingsScreen: React.FC = () => {
           title="Reset Settings to Defaults?"
           message="Restore all House DR branding, theme, waste, and PDF settings back to factory defaults?"
           confirmText="Reset Defaults"
-          onConfirm={resetSettingsToDefaults}
+          onConfirm={() => {
+            setSettingsPreview(null);
+            void resetSettingsToDefaults();
+          }}
           onDismiss={() => setConfirmReset(false)}
         />
       )}

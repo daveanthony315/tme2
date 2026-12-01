@@ -79,9 +79,9 @@ export const ClientProposalView: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0B1630] flex items-center justify-center p-6">
-        <div className="max-w-md w-full blueprint-glass-canvas border border-sky-200/35 rounded-2xl p-8 text-center space-y-3">
-          <div className="h-8 w-8 rounded-full border-2 border-sky-200 border-t-transparent animate-spin mx-auto" />
+      <div className="min-h-screen bg-[#071329] flex items-center justify-center p-6">
+        <div className="max-w-md w-full thdr-surface-card rounded-2xl p-8 text-center space-y-3">
+          <div className="h-8 w-8 rounded-full border-2 border-[#16A8FF] border-t-transparent animate-spin mx-auto" />
           <p className="text-sm font-semibold text-white">Loading proposal document...</p>
         </div>
       </div>
@@ -90,16 +90,16 @@ export const ClientProposalView: React.FC = () => {
 
   if (!proposal) {
     return (
-      <div className="min-h-screen bg-[#0B1630] flex items-center justify-center p-6">
-        <div className="max-w-md w-full blueprint-glass-canvas border border-sky-200/35 rounded-2xl p-8 space-y-4">
+      <div className="min-h-screen bg-[#071329] flex items-center justify-center p-6">
+        <div className="max-w-md w-full thdr-surface-card rounded-2xl p-8 space-y-4">
           <h1 className="text-xl font-bold text-white">Proposal Not Found</h1>
-          <p className="text-sm text-sky-100/85">
+          <p className="text-sm text-[#EAF2FF]/85">
             This share link may have expired or been removed by the contractor.
           </p>
           <button
             type="button"
             onClick={() => setMode('public_site')}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F5832B] hover:bg-[#e5731c] text-white text-sm font-bold cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF8A24] hover:bg-[#D96A16] text-white text-sm font-bold cursor-pointer transition-colors"
           >
             <ArrowLeft className="h-4 w-4" />
             Return to Website
@@ -119,7 +119,7 @@ export const ClientProposalView: React.FC = () => {
   const proposalBackdropSrc = publicProfile.heroPhotoUrl || DEFAULT_BRAND_BACKGROUND;
 
   return (
-    <div className="relative min-h-screen bg-[#0B1630] print:bg-white text-slate-900 pb-16">
+    <div className="relative min-h-screen bg-[#071329] print:bg-white text-white pb-16">
       {/* Fixed Preferred Background behind scrolling proposal sheet (hidden on print) */}
       <div
         aria-hidden="true"
@@ -128,24 +128,24 @@ export const ClientProposalView: React.FC = () => {
         <img
           src={proposalBackdropSrc}
           alt=""
-          className="w-full h-full object-cover object-center"
+          className="w-full h-full object-cover object-center opacity-35"
         />
         <div
-          className="absolute inset-0"
+          className="absolute inset-0 thdr-blueprint-grid"
           style={{
             background:
-              'linear-gradient(180deg, rgba(11,22,48,0.16) 0%, rgba(11,22,48,0.08) 55%, rgba(11,22,48,0.22) 100%)',
+              'linear-gradient(180deg, rgba(7,19,41,0.72) 0%, rgba(11,31,69,0.68) 55%, rgba(7,19,41,0.88) 100%)',
           }}
         />
       </div>
 
       {/* Top Action Bar */}
-      <header className="relative z-30 bg-[#142C4A]/68 backdrop-blur-md border-b border-sky-200/20 sticky top-0 print:hidden">
+      <header className="relative z-30 bg-[#0B1F45]/92 backdrop-blur-md border-b border-[#244675] sticky top-0 print:hidden">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <button
             type="button"
             onClick={() => setMode(isContractorAdmin ? 'web_admin' : 'public_site')}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-100 hover:text-white cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#8CCBFF] hover:text-white cursor-pointer transition-colors"
           >
             <ArrowLeft className="h-4 w-4" />
             {isContractorAdmin ? 'Back to Admin Portal' : 'Back to Website'}
@@ -154,7 +154,7 @@ export const ClientProposalView: React.FC = () => {
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-200/35 bg-[#102642]/55 hover:bg-[#1A395E]/70 text-xs font-bold text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#075BFF] hover:bg-[#16A8FF] border border-[#16A8FF] text-xs font-bold text-white cursor-pointer transition-colors"
             >
               <Printer className="h-3.5 w-3.5" />
               Print Copy
@@ -165,9 +165,9 @@ export const ClientProposalView: React.FC = () => {
 
       <main className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 pt-8 space-y-6">
         {/* Main Document Sheet */}
-        <div className="blueprint-glass-canvas print:bg-white border border-sky-200/35 print:border-slate-200 rounded-2xl overflow-hidden shadow-lg print:shadow-none">
+        <div className="blueprint-glass-canvas print:bg-white border border-[#244675] print:border-slate-200 rounded-2xl overflow-hidden shadow-xl print:shadow-none">
           {/* Header Banner */}
-          <div className="bg-slate-900/82 backdrop-blur-md print:bg-slate-900 text-white px-6 sm:px-8 py-7 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+          <div className="bg-[#0B1F45] print:bg-slate-900 text-white px-6 sm:px-8 py-7 border-b border-[#244675] flex flex-col sm:flex-row sm:items-center justify-between gap-6">
             <div className="space-y-2">
               <img
                 src={
@@ -179,18 +179,18 @@ export const ClientProposalView: React.FC = () => {
                 alt={proposal.companyName}
                 className="h-14 w-auto max-w-[240px] object-contain object-bottom bg-transparent"
               />
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-orange-400">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#FF8A24]">
                 <FileText className="h-4 w-4" />
                 <span>
                   {proposal.docType === 'proposal' ? 'Client Proposal' : 'Project Estimate'} #
                   {proposal.estimateNumericId}
                 </span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight font-display-thdr">
                 {proposal.companyName}
               </h1>
               {proposal.companyTagline && (
-                <p className="text-xs text-slate-300">{proposal.companyTagline}</p>
+                <p className="text-xs text-[#8CCBFF]">{proposal.companyTagline}</p>
               )}
             </div>
 
@@ -346,40 +346,40 @@ export const ClientProposalView: React.FC = () => {
         </div>
 
         {/* Client Approval / Revision Panel */}
-        <div className="blueprint-glass-canvas border border-sky-200/35 rounded-2xl p-6 sm:p-8 space-y-4 print:hidden">
+        <div className="blueprint-glass-canvas border border-[#244675] rounded-2xl p-6 sm:p-8 space-y-4 print:hidden">
           {errorMsg && (
-            <div className="rounded-xl bg-red-950/60 border border-red-400/40 px-4 py-3 text-xs font-semibold text-red-100">
+            <div className="rounded-xl bg-[#EF4444]/15 border border-[#EF4444] px-4 py-3 text-xs font-semibold text-red-100">
               {errorMsg}
             </div>
           )}
 
           {proposal.clientStatus === 'approved' ? (
-            <div className="flex items-start gap-3 text-emerald-700">
+            <div className="flex items-start gap-3 text-[#26B765]">
               <CheckCircle2 className="h-6 w-6 shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <h3 className="text-base font-bold text-slate-900">Proposal Approved</h3>
-                <p className="text-sm text-slate-600">
+                <h3 className="text-base font-bold text-white">Proposal Approved</h3>
+                <p className="text-sm text-[#EAF2FF]/85">
                   This proposal has been formally approved and locked. {proposal.companyName} has
                   been notified to finalize scheduling and deposit details.
                 </p>
                 {proposal.clientResponseNote && (
-                  <p className="text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-lg p-3 mt-2">
+                  <p className="text-xs text-[#EAF2FF] bg-[#071329]/75 border border-[#244675] rounded-lg p-3 mt-2">
                     Your note: "{proposal.clientResponseNote}"
                   </p>
                 )}
               </div>
             </div>
           ) : proposal.clientStatus === 'revision_requested' ? (
-            <div className="flex items-start gap-3 text-amber-700">
+            <div className="flex items-start gap-3 text-[#FF8A24]">
               <Clock className="h-6 w-6 shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <h3 className="text-base font-bold text-slate-900">Revision Requested</h3>
-                <p className="text-sm text-slate-600">
+                <h3 className="text-base font-bold text-white">Revision Requested</h3>
+                <p className="text-sm text-[#EAF2FF]/85">
                   Your feedback has been sent directly to {proposal.companyName}. Once updated, the
                   revised proposal will appear at this same link.
                 </p>
                 {proposal.clientResponseNote && (
-                  <p className="text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-lg p-3 mt-2">
+                  <p className="text-xs text-[#EAF2FF] bg-[#071329]/75 border border-[#244675] rounded-lg p-3 mt-2">
                     Your requested change: "{proposal.clientResponseNote}"
                   </p>
                 )}
@@ -388,10 +388,10 @@ export const ClientProposalView: React.FC = () => {
           ) : (
             <>
               <div className="flex items-center gap-2">
-                <MessageSquare className="h-4 w-4 text-orange-500" />
-                <h3 className="text-base font-bold text-slate-900">Respond to This Proposal</h3>
+                <MessageSquare className="h-4 w-4 text-[#FF8A24]" />
+                <h3 className="text-base font-bold text-white">Respond to This Proposal</h3>
               </div>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-[#EAF2FF]/85">
                 Add any scheduling preferences or requested scope adjustments, then approve or
                 request a revision below.
               </p>
@@ -400,14 +400,14 @@ export const ClientProposalView: React.FC = () => {
                 value={responseNote}
                 onChange={(e) => setResponseNote(e.target.value)}
                 placeholder="Optional note for your contractor (e.g., preferred start week or material finish choice)..."
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-slate-900"
+                className="w-full rounded-xl border border-[#244675] bg-[#071329]/85 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#16A8FF]"
               />
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
                   disabled={submitting}
                   onClick={() => void handleRespond('approved')}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-bold cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#26B765] hover:brightness-110 disabled:opacity-60 text-white text-sm font-bold cursor-pointer transition-all"
                 >
                   <CheckCircle2 className="h-4 w-4" />
                   {submitting ? 'Submitting...' : 'Approve Proposal'}
@@ -416,7 +416,7 @@ export const ClientProposalView: React.FC = () => {
                   type="button"
                   disabled={submitting}
                   onClick={() => void handleRespond('revision_requested')}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-800 text-sm font-bold cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-[#244675] bg-[#0B1F45] hover:border-[#16A8FF] disabled:opacity-60 text-white text-sm font-bold cursor-pointer transition-colors"
                 >
                   Request Revision
                 </button>

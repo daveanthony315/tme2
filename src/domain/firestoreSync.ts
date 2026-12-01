@@ -2,6 +2,7 @@ import {
   doc,
   deleteDoc,
   getDoc,
+  getDocFromServer,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -314,6 +315,8 @@ export async function upsertPriceBookOverrideToCloud(
   }
 }
 
+const MAX_FIRESTORE_SETTINGS_BYTES = 920_000;
+
 export async function upsertWorkspaceSettingsToCloud(
   tenantId: string,
   uid: string,
@@ -324,16 +327,43 @@ export async function upsertWorkspaceSettingsToCloud(
   const safeTenant = tenantId || FOUNDING_TENANT_ID;
   const path = `tenants/${safeTenant}/workspaceSettings/main`;
   const ref = doc(db, 'tenants', safeTenant, 'workspaceSettings', 'main');
+  const cleanSettings = stripUndefined(settings);
+  const cleanCategories = stripUndefined(categories.slice(0, 100));
+  const cleanTimeframes = stripUndefined(timeframes.slice(0, 100));
+
+  const approxBytes = new Blob([
+    JSON.stringify({
+      settings: cleanSettings,
+      categories: cleanCategories,
+      timeframes: cleanTimeframes,
+    }),
+  ]).size;
+
+  if (approxBytes > MAX_FIRESTORE_SETTINGS_BYTES) {
+    throw new Error(
+      `Settings payload is too large for Cloud sync (${Math.round(approxBytes / 1024)} KB / 920 KB limit). Please use smaller custom logo or backdrop images.`
+    );
+  }
+
   const mutableFields = {
-    settings: stripUndefined(settings),
-    categories: stripUndefined(categories.slice(0, 100)),
-    timeframes: stripUndefined(timeframes.slice(0, 100)),
+    settings: cleanSettings,
+    categories: cleanCategories,
+    timeframes: cleanTimeframes,
     updatedAt: serverTimestamp(),
   };
   try {
     const snap = await getDoc(ref);
     if (snap.exists()) {
-      await updateDoc(ref, mutableFields);
+      const existingData = snap.data();
+      if (existingData?.createdAt && existingData?.ownerId) {
+        await updateDoc(ref, mutableFields);
+      } else {
+        await setDoc(ref, {
+          ownerId: String(existingData?.ownerId || uid),
+          ...mutableFields,
+          createdAt: existingData?.createdAt ?? serverTimestamp(),
+        });
+      }
     } else {
       await setDoc(ref, {
         ownerId: uid,
@@ -343,5 +373,32 @@ export async function upsertWorkspaceSettingsToCloud(
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function fetchWorkspaceSettingsFromCloud(tenantId: string): Promise<{
+  settings?: Partial<AppSettings>;
+  categories?: CategoryMeta[];
+  timeframes?: TimeframeBenchmark[];
+} | null> {
+  const safeTenant = tenantId || FOUNDING_TENANT_ID;
+  const path = `tenants/${safeTenant}/workspaceSettings/main`;
+  const ref = doc(db, 'tenants', safeTenant, 'workspaceSettings', 'main');
+  try {
+    let snap;
+    try {
+      snap = await getDocFromServer(ref);
+    } catch {
+      snap = await getDoc(ref);
+    }
+    if (!snap.exists()) return null;
+    const v = snap.data();
+    return {
+      settings: v.settings && typeof v.settings === 'object' ? (v.settings as Partial<AppSettings>) : undefined,
+      categories: Array.isArray(v.categories) ? (v.categories as CategoryMeta[]) : undefined,
+      timeframes: Array.isArray(v.timeframes) ? (v.timeframes as TimeframeBenchmark[]) : undefined,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
   }
 }

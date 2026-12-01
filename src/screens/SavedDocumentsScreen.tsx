@@ -202,10 +202,10 @@ export const SavedDocumentsScreen: React.FC<{ docType: DocumentType }> = ({ docT
                     <span>Print / PDF</span>
                   </ThdrSecondaryButton>
                   {!isProposal && (
-                    <ThdrSecondaryButton onClick={() => convertEstimateToProposal(doc)}>
+                    <ThdrPrimaryButton orangeAccent onClick={() => convertEstimateToProposal(doc)}>
                       <ArrowRightLeft className="h-4 w-4" />
                       <span>Convert to Proposal</span>
-                    </ThdrSecondaryButton>
+                    </ThdrPrimaryButton>
                   )}
                   <ThdrDangerButton
                     className="ml-auto"
