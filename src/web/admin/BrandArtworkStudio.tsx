@@ -233,7 +233,9 @@ export const BrandArtworkStudio: React.FC = () => {
 
   const [draft, setDraft] = useState<StudioDraftState>(buildDraftFromSources);
   const [uploadMeta, setUploadMeta] = useState<UploadMetaMap>({});
-  const [guideOpen, setGuideOpen] = useState(true);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(true);
+  const [previewFocus, setPreviewFocus] = useState<'all' | 'website' | 'admin' | 'field' | 'pdf'>('all');
   const [draggingSlot, setDraggingSlot] = useState<StudioSlotId | null>(null);
   const [busySlot, setBusySlot] = useState<StudioSlotId | null>(null);
   const [saving, setSaving] = useState(false);
@@ -567,7 +569,7 @@ export const BrandArtworkStudio: React.FC = () => {
   const scrimAlpha = Math.max(0.4, Math.min(0.85, draft.heroOverlayStrength / 100));
 
   return (
-    <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+    <section className="bg-white border border-slate-200 rounded-xl overflow-clip">
       <input
         ref={fileInputRef}
         type="file"
@@ -619,19 +621,62 @@ export const BrandArtworkStudio: React.FC = () => {
         </div>
       </div>
 
-      {/* Live 4-Surface Frameless Preview Strip */}
-      <div className="px-6 py-5 bg-slate-50 border-b border-slate-200 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
-            Live 4-Surface Frameless Preview
-          </span>
-          <span className="text-[11px] text-slate-500">
-            Transparent PNGs float directly on each surface · No borders or boxes
-          </span>
+      {/* Sticky Live 4-Surface Frameless Preview Strip */}
+      <div className="sticky top-0 z-20 px-4 sm:px-6 py-3.5 bg-slate-50/95 backdrop-blur-md border-b border-slate-200 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex h-2 w-2 rounded-full bg-orange-500 animate-pulse" />
+            <span className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+              Live Preview Screenshot
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: 'all', label: 'All 4' },
+                { id: 'website', label: 'Website' },
+                { id: 'field', label: 'Field App' },
+                { id: 'pdf', label: 'PDF' },
+                { id: 'admin', label: 'Admin' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  setPreviewFocus(opt.id);
+                  setPreviewOpen(true);
+                }}
+                className={`px-2 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                  previewFocus === opt.id && previewOpen
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-white border border-slate-300 text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setPreviewOpen((v) => !v)}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-300 bg-white text-[10px] font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+            >
+              {previewOpen ? 'Hide' : 'Show'}
+              {previewOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+            </button>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
+        {previewOpen && (
+        <div
+          className={`grid gap-3 ${
+            previewFocus === 'all'
+              ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-4'
+              : 'grid-cols-1 max-w-md'
+          }`}
+        >
           {/* Surface 1: Public Website Header & Hero */}
+          {(previewFocus === 'all' || previewFocus === 'website') && (
           <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
             <div className="px-3 py-1.5 bg-white border-b border-slate-200 flex items-center justify-between text-[11px]">
               <span className="font-bold text-slate-800">1. Public Website</span>
@@ -694,8 +739,10 @@ export const BrandArtworkStudio: React.FC = () => {
               </div>
             </div>
           </div>
+          )}
 
           {/* Surface 2: Web Admin Sidebar */}
+          {(previewFocus === 'all' || previewFocus === 'admin') && (
           <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
             <div className="px-3 py-1.5 bg-white border-b border-slate-200 flex items-center justify-between text-[11px]">
               <span className="font-bold text-slate-800">2. Web Admin Portal</span>
@@ -721,8 +768,10 @@ export const BrandArtworkStudio: React.FC = () => {
               </div>
             </div>
           </div>
+          )}
 
           {/* Surface 3: Field App Bar & Banner */}
+          {(previewFocus === 'all' || previewFocus === 'field') && (
           <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
             <div className="px-3 py-1.5 bg-white border-b border-slate-200 flex items-center justify-between text-[11px]">
               <span className="font-bold text-slate-800">3. Contractor Field App</span>
@@ -767,8 +816,10 @@ export const BrandArtworkStudio: React.FC = () => {
               </div>
             </div>
           </div>
+          )}
 
           {/* Surface 4: Printable PDF & Shared Proposal */}
+          {(previewFocus === 'all' || previewFocus === 'pdf') && (
           <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
             <div className="px-3 py-1.5 bg-white border-b border-slate-200 flex items-center justify-between text-[11px]">
               <span className="font-bold text-slate-800">4. Proposals &amp; PDFs</span>
@@ -805,7 +856,9 @@ export const BrandArtworkStudio: React.FC = () => {
               </div>
             </div>
           </div>
+          )}
         </div>
+        )}
       </div>
 
       {/* Collapsible Size & Placement Reference Guide */}

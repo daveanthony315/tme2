@@ -36,6 +36,8 @@ import {
   ExpenseRecord,
   FOUNDING_TENANT_DOMAIN,
   FOUNDING_TENANT_ID,
+  GalleryPhotoRecord,
+  GalleryPhotoSide,
   hostnameToDocId,
   LegacyMigrationReport,
   LicensePlanTier,
@@ -374,6 +376,7 @@ export interface CloudPlatformContextValue {
   sharedProposals: SharedProposalSnapshot[];
   crewChecklists: CrewChecklistRecord[];
   crewMessages: CrewMessageRecord[];
+  galleryPhotos: GalleryPhotoRecord[];
   publicProfile: PublicProfileData;
   loadingCloudData: boolean;
 
@@ -494,9 +497,17 @@ export interface CloudPlatformContextValue {
     note: string
   ) => Promise<void>;
 
-  // Public Website Profile
+  // Public Website Profile & Service Photo Gallery Folders
   savePublicProfile: (next: PublicProfileData) => Promise<void>;
   refreshPublicProfile: () => Promise<PublicProfileData | null>;
+  addGalleryPhoto: (input: {
+    folderId: string;
+    side: GalleryPhotoSide;
+    title: string;
+    caption: string;
+    imageUrl: string;
+  }) => Promise<GalleryPhotoRecord>;
+  deleteGalleryPhoto: (photoId: string) => Promise<void>;
 }
 
 const CloudPlatformContext = createContext<CloudPlatformContextValue | null>(null);
@@ -572,6 +583,9 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
   const [crewMessages, setCrewMessages] = useState<CrewMessageRecord[]>(() =>
     readLocal<CrewMessageRecord[]>(localKey(FOUNDING_TENANT_ID, 'crewMessages'), [])
   );
+  const [galleryPhotos, setGalleryPhotos] = useState<GalleryPhotoRecord[]>(() =>
+    readLocal<GalleryPhotoRecord[]>(localKey(FOUNDING_TENANT_ID, 'galleryPhotos'), [])
+  );
   const [publicProfile, setPublicProfile] = useState<PublicProfileData>(() =>
     readLocal<PublicProfileData>(
       localKey(FOUNDING_TENANT_ID, 'publicProfile'),
@@ -638,6 +652,10 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(
     () => writeLocal(localKey(activeTenantId, 'crewMessages'), crewMessages),
     [activeTenantId, crewMessages]
+  );
+  useEffect(
+    () => writeLocal(localKey(activeTenantId, 'galleryPhotos'), galleryPhotos),
+    [activeTenantId, galleryPhotos]
   );
   useEffect(
     () => writeLocal(localKey(activeTenantId, 'publicProfile'), publicProfile),
@@ -752,6 +770,54 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       unsub();
     };
   }, [activeTenantId]);
+
+  // 3b. Load active tenant's public service folder photo gallery (published for visitors; all for admins)
+  useEffect(() => {
+    let active = true;
+    const cached = readLocal<GalleryPhotoRecord[]>(
+      localKey(activeTenantId, 'galleryPhotos'),
+      []
+    );
+    setGalleryPhotos(cached);
+
+    const galleryRef = collection(db, 'tenants', activeTenantId, 'galleryPhotos');
+    const galleryQ = isContractorAdmin
+      ? galleryRef
+      : query(galleryRef, where('published', '==', true));
+
+    const unsub = onSnapshot(
+      galleryQ,
+      (snap) => {
+        if (!active) return;
+        const rows: GalleryPhotoRecord[] = snap.docs.map((d) => {
+          const v = d.data();
+          const createdTs = v.createdAt?.toDate ? v.createdAt.toDate() : null;
+          return {
+            id: d.id,
+            ownerId: String(v.ownerId ?? ''),
+            folderId: String(v.folderId ?? ''),
+            side: v.side === 'exterior' ? 'exterior' : 'interior',
+            title: String(v.title ?? 'Project Photo'),
+            caption: String(v.caption ?? ''),
+            imageUrl: String(v.imageUrl ?? ''),
+            sortOrder: Number(v.sortOrder ?? 0),
+            published: Boolean(v.published ?? true),
+            createdAtLabel: createdTs ? createdTs.toLocaleDateString() : '',
+          };
+        });
+        rows.sort((a, b) => a.sortOrder - b.sortOrder || b.id.localeCompare(a.id));
+        setGalleryPhotos(rows);
+      },
+      () => {
+        // Keep local cache cleanly if offline or before first upload
+      }
+    );
+
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [activeTenantId, isContractorAdmin]);
 
   // Dynamic browser tab title for white-label storefront & standalone Field App
   useEffect(() => {
@@ -3020,6 +3086,85 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     return null;
   }, [activeTenantId]);
 
+  const addGalleryPhoto = useCallback(
+    async (input: {
+      folderId: string;
+      side: GalleryPhotoSide;
+      title: string;
+      caption: string;
+      imageUrl: string;
+    }): Promise<GalleryPhotoRecord> => {
+      const photoId = makeSafeDocId('gal');
+      const ownerId = user?.uid || 'local_admin';
+      const cleanFolderId = input.folderId
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, '-')
+        .slice(0, 64) || 'kitchens';
+      const cleanSide: GalleryPhotoSide = input.side === 'exterior' ? 'exterior' : 'interior';
+      const cleanTitle = clampStr(input.title, 120) || 'Project Showcase';
+      const cleanCaption = clampStr(input.caption, 320);
+      const cleanImageUrl = clampStr(input.imageUrl, 275000);
+      if (!cleanImageUrl) {
+        throw new Error('Please choose a valid photo to upload.');
+      }
+
+      const sortOrder = galleryPhotos.filter((p) => p.folderId === cleanFolderId).length;
+      const record: GalleryPhotoRecord = {
+        id: photoId,
+        ownerId,
+        folderId: cleanFolderId,
+        side: cleanSide,
+        title: cleanTitle,
+        caption: cleanCaption,
+        imageUrl: cleanImageUrl,
+        sortOrder,
+        published: true,
+        createdAtLabel: new Date().toLocaleDateString(),
+      };
+
+      setGalleryPhotos((prev) => [record, ...prev]);
+
+      if (isContractorAdmin && user) {
+        const path = `tenants/${activeTenantId}/galleryPhotos/${photoId}`;
+        try {
+          await setDoc(doc(db, 'tenants', activeTenantId, 'galleryPhotos', photoId), {
+            ownerId: user.uid,
+            folderId: cleanFolderId,
+            side: cleanSide,
+            title: cleanTitle,
+            caption: cleanCaption,
+            imageUrl: cleanImageUrl,
+            sortOrder,
+            published: true,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } catch (error) {
+          handleFirestoreError(error, OperationType.CREATE, path);
+        }
+      }
+
+      return record;
+    },
+    [user, isContractorAdmin, activeTenantId, galleryPhotos]
+  );
+
+  const deleteGalleryPhoto = useCallback(
+    async (photoId: string): Promise<void> => {
+      setGalleryPhotos((prev) => prev.filter((p) => p.id !== photoId));
+      if (isContractorAdmin && user) {
+        const path = `tenants/${activeTenantId}/galleryPhotos/${photoId}`;
+        try {
+          await deleteDoc(doc(db, 'tenants', activeTenantId, 'galleryPhotos', photoId));
+        } catch (error) {
+          handleFirestoreError(error, OperationType.DELETE, path);
+        }
+      }
+    },
+    [user, isContractorAdmin, activeTenantId]
+  );
+
   const value: CloudPlatformContextValue = {
     user,
     authReady,
@@ -3081,6 +3226,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     sharedProposals,
     crewChecklists,
     crewMessages,
+    galleryPhotos,
     publicProfile,
     loadingCloudData,
     addEmployee,
@@ -3106,6 +3252,8 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     submitClientProposalResponse,
     savePublicProfile,
     refreshPublicProfile,
+    addGalleryPhoto,
+    deleteGalleryPhoto,
   };
 
   return (

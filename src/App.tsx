@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -9,7 +9,6 @@ import {
   FileCheck2,
   FileText,
   Globe,
-  Home,
   LayoutDashboard,
   Lock,
   LogIn,
@@ -51,7 +50,7 @@ const ADMIN_DESKTOP_NAV: {
   label: string;
   icon: React.FC<{ className?: string }>;
 }[] = [
-  { route: 'home', label: 'Home', icon: Home },
+  { route: 'home', label: 'Dashboard', icon: LayoutDashboard },
   { route: 'estimator', label: 'Estimate', icon: Ruler },
   { route: 'proposals', label: 'Proposals', icon: FileCheck2 },
   { route: 'google_workspace', label: 'Forms & Docs', icon: FileText },
@@ -78,7 +77,7 @@ const FIELD_USER_NAV: {
   label: string;
   icon: React.FC<{ className?: string }>;
 }[] = [
-  { route: 'home', label: 'Home', icon: Home },
+  { route: 'home', label: 'Dashboard', icon: LayoutDashboard },
   { route: 'estimator', label: 'Estimate', icon: Ruler },
   { route: 'crew_hub', label: 'Crew Hub', icon: ClipboardCheck },
   { route: 'materials', label: 'Materials', icon: Calculator },
@@ -106,6 +105,20 @@ const ThdrFieldAppShell: React.FC = () => {
     isLockedStandaloneFieldHost,
     exitStandaloneFieldMode,
   } = useCloudPlatform();
+
+  // Always open the Field App into the Business Dashboard unless an explicit ?tab= shortcut was requested
+  useEffect(() => {
+    try {
+      const tabParam = new URLSearchParams(window.location.search).get('tab');
+      if (!tabParam) {
+        setRoute('home');
+      }
+    } catch {
+      setRoute('home');
+    }
+    // Run once when the Field App shell opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const fieldBrandEmblem =
     publicProfile.squareEmblemUrl ||

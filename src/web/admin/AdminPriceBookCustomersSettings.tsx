@@ -1,5 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Copy, Globe, Plus, RefreshCw, Save, Search, Trash2, UserPlus } from 'lucide-react';
+import {
+  Copy,
+  Globe,
+  Images,
+  Palette,
+  Plus,
+  RefreshCw,
+  Save,
+  Search,
+  Settings,
+  Trash2,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
 import { useEstimator } from '../../context/EstimatorContext';
 import { EstimatorEngine } from '../../domain/estimatorEngine';
@@ -8,6 +21,7 @@ import { SettingsScreen } from '../../screens/SettingsScreen';
 import { PublicProfileData } from '../../types/cloudModels';
 import { ColorHexCodec } from '../../types/models';
 import { BrandArtworkStudio } from './BrandArtworkStudio';
+import { ServiceGalleryManager } from './ServiceGalleryManager';
 import { TeamAccessPanel } from './TeamAccessPanel';
 
 export const AdminPriceBookSection: React.FC = () => {
@@ -237,9 +251,15 @@ export const AdminCustomersSection: React.FC = () => {
   );
 };
 
-export const AdminSettingsSection: React.FC = () => {
+type WebsiteSettingsTab = 'artwork' | 'galleries' | 'storefront' | 'team' | 'app_settings';
+
+export const AdminSettingsSection: React.FC<{
+  hideTeamAccess?: boolean;
+  hideAppSettings?: boolean;
+}> = ({ hideTeamAccess = false, hideAppSettings = false }) => {
   const { publicProfile, savePublicProfile, isAdmin, activeTenant } = useCloudPlatform();
   const { settings, palette, saveSettings, refreshAppState, showSnackbar } = useEstimator();
+  const [activeTab, setActiveTab] = useState<WebsiteSettingsTab>('artwork');
   const [form, setForm] = useState<PublicProfileData>(publicProfile);
   const [savingPublic, setSavingPublic] = useState(false);
   const [refreshingPublic, setRefreshingPublic] = useState(false);
@@ -247,6 +267,25 @@ export const AdminSettingsSection: React.FC = () => {
   useEffect(() => {
     setForm(publicProfile);
   }, [publicProfile]);
+
+  const settingsTabs = useMemo(() => {
+    const tabs: Array<{
+      id: WebsiteSettingsTab;
+      label: string;
+      icon: React.ComponentType<{ className?: string }>;
+    }> = [
+      { id: 'artwork', label: 'Logos & Artwork', icon: Palette },
+      { id: 'galleries', label: 'Photo Galleries', icon: Images },
+      { id: 'storefront', label: 'Website Copy & Rates', icon: Globe },
+    ];
+    if (!hideTeamAccess) {
+      tabs.push({ id: 'team', label: 'Team Access', icon: Users });
+    }
+    if (!hideAppSettings) {
+      tabs.push({ id: 'app_settings', label: 'App & PDF Settings', icon: Settings });
+    }
+    return tabs;
+  }, [hideTeamAccess, hideAppSettings]);
 
   const storefrontDomainLabel =
     activeTenant.primaryDomain || `${activeTenant.slug} (shareable link)`;
@@ -317,14 +356,52 @@ export const AdminSettingsSection: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
+      {/* Clean Sub-Navigation Bar for Website & Branding Controls */}
+      <div
+        className="rounded-2xl p-2 backdrop-blur-md"
+        style={{
+          backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.85),
+          border: `1px solid ${palette.outlineSubtle}`,
+        }}
+      >
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5">
+          {settingsTabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className="inline-flex items-center justify-center sm:justify-start gap-2 rounded-xl px-3.5 py-2 text-xs font-extrabold transition-all cursor-pointer"
+                style={{
+                  backgroundColor: active
+                    ? palette.primary
+                    : ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.7),
+                  color: active ? '#FFFFFF' : palette.textMuted,
+                  border: `1px solid ${active ? palette.accent : palette.outlineSubtle}`,
+                }}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Contractor Team Access & Field User Permissions */}
-      <TeamAccessPanel variant="glass" />
+      {!hideTeamAccess && activeTab === 'team' && <TeamAccessPanel variant="glass" />}
 
       {/* Unified Brand & Artwork Studio (Website, Admin, Field App, Proposals & PDFs) */}
-      <BrandArtworkStudio />
+      {activeTab === 'artwork' && <BrandArtworkStudio />}
+
+      {/* Website Service Photo Gallery Folders Uploader */}
+      {activeTab === 'galleries' && <ServiceGalleryManager />}
 
       {/* Public Website Storefront Copy & Customer Renovation Pricing Controls */}
+      {activeTab === 'storefront' && (
       <form
         onSubmit={(e) => void handleSavePublic(e)}
         className="bg-white border border-slate-200 rounded-xl p-6 space-y-4"
@@ -480,17 +557,20 @@ export const AdminSettingsSection: React.FC = () => {
           />
         </div>
       </form>
+      )}
 
       {/* Full Estimator & PDF Customizations */}
-      <div
-        className="rounded-2xl border"
-        style={{
-          borderColor: palette.outlineSubtle,
-          backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.42),
-        }}
-      >
-        <SettingsScreen embedded />
-      </div>
+      {!hideAppSettings && activeTab === 'app_settings' && (
+        <div
+          className="rounded-2xl border"
+          style={{
+            borderColor: palette.outlineSubtle,
+            backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.42),
+          }}
+        >
+          <SettingsScreen embedded />
+        </div>
+      )}
     </div>
   );
 };

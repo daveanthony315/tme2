@@ -411,6 +411,21 @@ export interface PublicProfileData {
   renovationHighPerSqFt?: number;
 }
 
+export type GalleryPhotoSide = 'interior' | 'exterior';
+
+export interface GalleryPhotoRecord {
+  id: string;
+  ownerId: string;
+  folderId: string;
+  side: GalleryPhotoSide;
+  title: string;
+  caption: string;
+  imageUrl: string;
+  sortOrder: number;
+  published: boolean;
+  createdAtLabel?: string;
+}
+
 export const DEFAULT_PUBLIC_PROFILE: PublicProfileData = {
   companyName: 'The House DR CNY',
   tagline: 'Residential Remodeling & Precision Contracting',

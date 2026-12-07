@@ -142,7 +142,7 @@ export const ThdrHeaderBar: React.FC = () => {
           type="button"
           onClick={() => setRoute('home')}
           className="flex min-w-0 items-center gap-2.5 rounded-xl px-1.5 py-1 text-left transition-opacity hover:opacity-90 cursor-pointer"
-          title="Return to Home"
+          title="Return to Dashboard"
         >
           {emblemSrc && (
             <img
@@ -179,29 +179,31 @@ export const ThdrHeaderBar: React.FC = () => {
             {headerStatus}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setRoute('customers')}
-            aria-label="Customers"
-            title="Customers"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border transition-all active:scale-95 hover:brightness-110 cursor-pointer"
-            style={{
-              backgroundColor:
-                route === 'customers'
-                  ? palette.primary
-                  : ColorHexCodec.hexWithAlpha(palette.surface, 0.85),
-              borderColor: route === 'customers' ? palette.brandHighlight : palette.outline,
-              boxShadow:
-                route === 'customers'
-                  ? `0 0 14px ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.35)}`
-                  : undefined,
-              color: '#FFFFFF',
-            }}
-          >
-            <Users className="h-5 w-5" />
-          </button>
+          {route !== 'home' && (
+            <button
+              type="button"
+              onClick={() => setRoute('customers')}
+              aria-label="Customers"
+              title="Customers"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border transition-all active:scale-95 hover:brightness-110 cursor-pointer"
+              style={{
+                backgroundColor:
+                  route === 'customers'
+                    ? palette.primary
+                    : ColorHexCodec.hexWithAlpha(palette.surface, 0.85),
+                borderColor: route === 'customers' ? palette.brandHighlight : palette.outline,
+                boxShadow:
+                  route === 'customers'
+                    ? `0 0 14px ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.35)}`
+                    : undefined,
+                color: '#FFFFFF',
+              }}
+            >
+              <Users className="h-5 w-5" />
+            </button>
+          )}
 
-          {!isFieldUser && (
+          {!isFieldUser && route !== 'home' && (
             <button
               type="button"
               onClick={() => setRoute('settings')}

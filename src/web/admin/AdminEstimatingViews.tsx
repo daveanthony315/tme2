@@ -700,7 +700,9 @@ export const AdminDocumentsTableSection: React.FC<{ docType: DocumentType }> = (
   );
 };
 
-export const AdminLeadsSection: React.FC = () => {
+export const AdminLeadsSection: React.FC<{ onConvertNavigate?: () => void }> = ({
+  onConvertNavigate,
+}) => {
   const {
     quoteRequests,
     updateLeadStatus,
@@ -734,7 +736,11 @@ export const AdminLeadsSection: React.FC = () => {
       isPreliminaryEstimate: lead.isPreliminaryEstimate,
     });
     await updateLeadStatus(lead.id, 'converted', savedRecord.id);
-    setAdminSection('estimate_builder');
+    if (onConvertNavigate) {
+      onConvertNavigate();
+    } else {
+      setAdminSection('estimate_builder');
+    }
   };
 
   return (

@@ -758,6 +758,48 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "GalleryPhotoRecord": {
+      "title": "GalleryPhotoRecord",
+      "description": "Tenant-isolated public portfolio showcase photo assigned to an Interior or Exterior service folder.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "folderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "side": {
+          "type": "string",
+          "enum": ["interior", "exterior"]
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "caption": { "type": "string", "maxLength": 320 },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 280000 },
+        "sortOrder": { "type": "number" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "folderId",
+        "side",
+        "title",
+        "caption",
+        "imageUrl",
+        "sortOrder",
+        "published",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -780,6 +822,10 @@
     "/tenants/{tenantId}/public/{docId}": {
       "schema": { "$ref": "#/entities/PublicProfile" },
       "description": "Publicly readable non-PII white-label storefront branding for a contractor."
+    },
+    "/tenants/{tenantId}/galleryPhotos/{photoId}": {
+      "schema": { "$ref": "#/entities/GalleryPhotoRecord" },
+      "description": "Publicly readable non-PII service folder showcase photos uploaded by the contractor admin."
     },
     "/tenants/{tenantId}/members/{memberUid}": {
       "schema": { "$ref": "#/entities/TenantMemberRecord" },

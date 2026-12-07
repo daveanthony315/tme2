@@ -33,11 +33,14 @@ import {
 import { compressImageFileToDataUrl } from '../domain/codec';
 import { resolvePdfPalette } from '../domain/printHelper';
 import { DEFAULT_BRAND_PDF_HEADER } from '../domain/brandDefaults';
+import type { PreviewHighlightSlot } from './LiveSettingsPreviewCard';
 
 export const BrandingImagesStudioSection: React.FC<{
   draft: AppSettings;
   onChange: (patch: Partial<AppSettings>) => void;
-}> = ({ draft, onChange }) => {
+  hideInlinePreview?: boolean;
+  onHighlightSlot?: (slot: PreviewHighlightSlot) => void;
+}> = ({ draft, onChange, hideInlinePreview = false, onHighlightSlot }) => {
   const { palette, showSnackbar } = useEstimator();
   const slotRef = useRef<BrandingSlot>(BrandingSlot.HEADER_EMBLEM);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -105,11 +108,11 @@ export const BrandingImagesStudioSection: React.FC<{
     <ThdrCard>
       <div className="flex items-center gap-2">
         <ImageIcon className="h-5 w-5" style={{ color: palette.brandHighlight }} />
-        <h2 className="text-base font-extrabold">2. Pre-Positioned Images &amp; Logos</h2>
+        <h2 className="text-base font-extrabold">Pre-Positioned Images &amp; Logos</h2>
       </div>
       <p className="mt-0.5 text-xs" style={{ color: palette.textMuted }}>
         Pick built-in House DR art or upload your own logo, emblem, mascot, and blueprint
-        backdrop.
+        backdrop. Numbered slots match the Live Preview Screenshot.
       </p>
 
       <input
@@ -120,203 +123,286 @@ export const BrandingImagesStudioSection: React.FC<{
         onChange={handleFileSelected}
       />
 
-      {/* Live Mini Header/Hero Preview */}
-      <div
-        className="mt-3 rounded-xl p-3.5 text-white"
-        style={{ background: palette.headerGradientCss, border: `1px solid ${palette.accent}` }}
-      >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            {emblemSrc && (
-              <img
-                src={emblemSrc}
-                alt="Header Emblem Preview"
-                className="h-9 w-9 object-contain bg-transparent"
-              />
-            )}
-            <div className="min-w-0">
-              <div className="truncate text-sm font-extrabold">
-                {draft.companyName.trim() || 'The Mindless Estimator'}
-              </div>
-              <div className="truncate text-[10px] opacity-85">
-                {draft.companyTagline.trim() || 'HOUSE DR · INTERIOR / EXTERIOR'}
+      {/* Optional Inline Mini Preview (hidden when sticky LiveSettingsPreviewCard is active) */}
+      {!hideInlinePreview && (
+        <div
+          className="mt-3 rounded-xl p-3.5 text-white"
+          style={{ background: palette.headerGradientCss, border: `1px solid ${palette.accent}` }}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {emblemSrc && (
+                <img
+                  src={emblemSrc}
+                  alt="Header Emblem Preview"
+                  className="h-9 w-9 object-contain bg-transparent"
+                />
+              )}
+              <div className="min-w-0">
+                <div className="truncate text-sm font-extrabold">
+                  {draft.companyName.trim() || 'The Mindless Estimator'}
+                </div>
+                <div className="truncate text-[10px] opacity-85">
+                  {draft.companyTagline.trim() || 'HOUSE DR · INTERIOR / EXTERIOR'}
+                </div>
               </div>
             </div>
+            {brandSrc && (
+              <img
+                src={brandSrc}
+                alt="Brand Lockup Preview"
+                className="h-9 max-w-[120px] object-contain bg-transparent"
+              />
+            )}
+            {mascotSrc && draft.homeMascotPosition !== HeroMascotPosition.HIDDEN && (
+              <img
+                src={mascotSrc}
+                alt="Mascot Preview"
+                className="h-11 w-11 object-contain bg-transparent"
+              />
+            )}
           </div>
-          {brandSrc && (
-            <img
-              src={brandSrc}
-              alt="Brand Lockup Preview"
-              className="h-9 max-w-[120px] object-contain bg-transparent"
-            />
-          )}
-          {mascotSrc && draft.homeMascotPosition !== HeroMascotPosition.HIDDEN && (
-            <img
-              src={mascotSrc}
-              alt="Mascot Preview"
-              className="h-11 w-11 object-contain bg-transparent"
-            />
-          )}
         </div>
-      </div>
+      )}
 
       <div className="mt-3 flex flex-col gap-3">
-        {/* Header Emblem */}
+        {/* 1. Header Emblem */}
         <ThdrSubCard>
-          <div className="text-xs font-extrabold mb-1.5">Top Header Emblem</div>
-          <div className="flex flex-wrap gap-1.5">
-            {Object.values(HeaderEmblemChoice).map((c) => (
-              <SelectablePill
-                key={c}
-                text={HEADER_EMBLEM_LABELS[c]}
-                selected={draft.headerEmblemChoice === c}
-                onClick={() => onChange({ headerEmblemChoice: c })}
-              />
-            ))}
-          </div>
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            <ThdrSecondaryButton
-              className="!min-h-[36px] !px-3 !text-xs"
-              onClick={() => triggerUpload(BrandingSlot.HEADER_EMBLEM)}
-            >
-              <Upload className="h-3.5 w-3.5" />
-              <span>Upload Custom Emblem</span>
-            </ThdrSecondaryButton>
-            {draft.customHeaderEmblemPath && (
-              <ThdrSecondaryButton
-                className="!min-h-[36px] !px-3 !text-xs"
-                onClick={() =>
-                  onChange({
-                    customHeaderEmblemPath: '',
-                    headerEmblemChoice: HeaderEmblemChoice.DEFAULT_EMBLEM,
-                  })
-                }
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>Clear Upload</span>
-              </ThdrSecondaryButton>
-            )}
-          </div>
-        </ThdrSubCard>
-
-        {/* Home Brand Lockup */}
-        <ThdrSubCard>
-          <div className="text-xs font-extrabold mb-1.5">Home Hero Brand Logo</div>
-          <div className="flex flex-wrap gap-1.5">
-            {Object.values(BrandLogoChoice).map((c) => (
-              <SelectablePill
-                key={c}
-                text={BRAND_LOGO_LABELS[c]}
-                selected={draft.brandLogoChoice === c}
-                onClick={() => onChange({ brandLogoChoice: c })}
-              />
-            ))}
-          </div>
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            <ThdrSecondaryButton
-              className="!min-h-[36px] !px-3 !text-xs"
-              onClick={() => triggerUpload(BrandingSlot.BRAND_LOCKUP)}
-            >
-              <Upload className="h-3.5 w-3.5" />
-              <span>Upload Brand Logo</span>
-            </ThdrSecondaryButton>
-            {draft.customBrandLogoPath && (
-              <ThdrSecondaryButton
-                className="!min-h-[36px] !px-3 !text-xs"
-                onClick={() =>
-                  onChange({
-                    customBrandLogoPath: '',
-                    brandLogoChoice: BrandLogoChoice.DEFAULT_LOCKUP,
-                  })
-                }
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>Clear Upload</span>
-              </ThdrSecondaryButton>
-            )}
-          </div>
-        </ThdrSubCard>
-
-        {/* Home Mascot & Position */}
-        <ThdrSubCard>
-          <div className="text-xs font-extrabold mb-1.5">Mascot Artwork &amp; Placement</div>
-          <div className="flex flex-wrap gap-1.5">
-            {Object.values(MascotSlotChoice).map((c) => (
-              <SelectablePill
-                key={c}
-                text={MASCOT_SLOT_LABELS[c]}
-                selected={draft.mascotChoice === c}
-                onClick={() => onChange({ mascotChoice: c })}
-              />
-            ))}
-          </div>
-          <div className="mt-2.5 text-[11px] font-bold" style={{ color: palette.textMuted }}>
-            Hero Mascot Position
-          </div>
-          <div className="mt-1 flex flex-wrap gap-1.5">
-            {Object.values(HeroMascotPosition).map((pos) => (
-              <SelectablePill
-                key={pos}
-                text={HERO_MASCOT_POSITION_LABELS[pos]}
-                selected={draft.homeMascotPosition === pos}
-                accentWhenSelected
-                onClick={() => onChange({ homeMascotPosition: pos })}
-              />
-            ))}
-          </div>
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            <ThdrSecondaryButton
-              className="!min-h-[36px] !px-3 !text-xs"
-              onClick={() => triggerUpload(BrandingSlot.HOME_MASCOT)}
-            >
-              <Upload className="h-3.5 w-3.5" />
-              <span>Upload Custom Mascot</span>
-            </ThdrSecondaryButton>
-          </div>
-        </ThdrSubCard>
-
-        {/* Backdrop Art & Opacity */}
-        <ThdrSubCard>
-          <div className="text-xs font-extrabold mb-1.5">Blueprint / Background Scene</div>
-          <div className="flex flex-wrap gap-1.5">
-            {Object.values(HeroBackdropChoice).map((c) => (
-              <SelectablePill
-                key={c}
-                text={HERO_BACKDROP_LABELS[c]}
-                selected={draft.heroBackdropChoice === c}
-                onClick={() => onChange({ heroBackdropChoice: c })}
-              />
-            ))}
-          </div>
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            <ThdrSecondaryButton
-              className="!min-h-[36px] !px-3 !text-xs"
-              onClick={() => triggerUpload(BrandingSlot.HERO_BACKDROP)}
-            >
-              <Upload className="h-3.5 w-3.5" />
-              <span>Upload Backdrop Photo</span>
-            </ThdrSecondaryButton>
-          </div>
-          <div className="mt-3 text-xs">
-            <div className="font-bold">
-              Backdrop Artwork Opacity: {draft.backdropOpacityPct}%
+          <div
+            onClick={() => onHighlightSlot?.('header_emblem')}
+            className="cursor-pointer"
+          >
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-orange-500/20 text-[10px] font-black text-orange-400">
+                1
+              </span>
+              <div className="text-xs font-extrabold">Top Header Emblem</div>
+              <span className="text-[10px]" style={{ color: palette.textMuted }}>
+                · Top-left bar icon
+              </span>
             </div>
-            <input
-              type="range"
-              min={5}
-              max={90}
-              value={draft.backdropOpacityPct}
-              onChange={(e) => onChange({ backdropOpacityPct: Number(e.target.value) })}
-              className="mt-1 w-full accent-orange-500"
-            />
+            <div className="flex flex-wrap gap-1.5">
+              {Object.values(HeaderEmblemChoice).map((c) => (
+                <SelectablePill
+                  key={c}
+                  text={HEADER_EMBLEM_LABELS[c]}
+                  selected={draft.headerEmblemChoice === c}
+                  onClick={() => {
+                    onHighlightSlot?.('header_emblem');
+                    onChange({ headerEmblemChoice: c });
+                  }}
+                />
+              ))}
+            </div>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <ThdrSecondaryButton
+                className="!min-h-[36px] !px-3 !text-xs"
+                onClick={() => {
+                  onHighlightSlot?.('header_emblem');
+                  triggerUpload(BrandingSlot.HEADER_EMBLEM);
+                }}
+              >
+                <Upload className="h-3.5 w-3.5" />
+                <span>Upload Custom Emblem</span>
+              </ThdrSecondaryButton>
+              {draft.customHeaderEmblemPath && (
+                <ThdrSecondaryButton
+                  className="!min-h-[36px] !px-3 !text-xs"
+                  onClick={() => {
+                    onHighlightSlot?.('header_emblem');
+                    onChange({
+                      customHeaderEmblemPath: '',
+                      headerEmblemChoice: HeaderEmblemChoice.DEFAULT_EMBLEM,
+                    });
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Clear Upload</span>
+                </ThdrSecondaryButton>
+              )}
+            </div>
           </div>
-          <div className="mt-2">
-            <ThdrSwitchRow
-              label="Show Home Hero Banner"
-              description="Display the branded hero welcome banner at the top of Home."
-              checked={draft.showHomeHeroBanner}
-              onChange={(v) => onChange({ showHomeHeroBanner: v })}
-            />
+        </ThdrSubCard>
+
+        {/* 2. Home Brand Lockup */}
+        <ThdrSubCard>
+          <div
+            onClick={() => onHighlightSlot?.('brand_logo')}
+            className="cursor-pointer"
+          >
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-orange-500/20 text-[10px] font-black text-orange-400">
+                2
+              </span>
+              <div className="text-xs font-extrabold">Home Hero Brand Logo</div>
+              <span className="text-[10px]" style={{ color: palette.textMuted }}>
+                · Main dashboard banner
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {Object.values(BrandLogoChoice).map((c) => (
+                <SelectablePill
+                  key={c}
+                  text={BRAND_LOGO_LABELS[c]}
+                  selected={draft.brandLogoChoice === c}
+                  onClick={() => {
+                    onHighlightSlot?.('brand_logo');
+                    onChange({ brandLogoChoice: c });
+                  }}
+                />
+              ))}
+            </div>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <ThdrSecondaryButton
+                className="!min-h-[36px] !px-3 !text-xs"
+                onClick={() => {
+                  onHighlightSlot?.('brand_logo');
+                  triggerUpload(BrandingSlot.BRAND_LOCKUP);
+                }}
+              >
+                <Upload className="h-3.5 w-3.5" />
+                <span>Upload Brand Logo</span>
+              </ThdrSecondaryButton>
+              {draft.customBrandLogoPath && (
+                <ThdrSecondaryButton
+                  className="!min-h-[36px] !px-3 !text-xs"
+                  onClick={() => {
+                    onHighlightSlot?.('brand_logo');
+                    onChange({
+                      customBrandLogoPath: '',
+                      brandLogoChoice: BrandLogoChoice.DEFAULT_LOCKUP,
+                    });
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Clear Upload</span>
+                </ThdrSecondaryButton>
+              )}
+            </div>
+          </div>
+        </ThdrSubCard>
+
+        {/* 3. Home Mascot & Position */}
+        <ThdrSubCard>
+          <div
+            onClick={() => onHighlightSlot?.('mascot')}
+            className="cursor-pointer"
+          >
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-orange-500/20 text-[10px] font-black text-orange-400">
+                3
+              </span>
+              <div className="text-xs font-extrabold">Mascot Artwork &amp; Placement</div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {Object.values(MascotSlotChoice).map((c) => (
+                <SelectablePill
+                  key={c}
+                  text={MASCOT_SLOT_LABELS[c]}
+                  selected={draft.mascotChoice === c}
+                  onClick={() => {
+                    onHighlightSlot?.('mascot');
+                    onChange({ mascotChoice: c });
+                  }}
+                />
+              ))}
+            </div>
+            <div className="mt-2.5 text-[11px] font-bold" style={{ color: palette.textMuted }}>
+              Hero Mascot Position
+            </div>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {Object.values(HeroMascotPosition).map((pos) => (
+                <SelectablePill
+                  key={pos}
+                  text={HERO_MASCOT_POSITION_LABELS[pos]}
+                  selected={draft.homeMascotPosition === pos}
+                  accentWhenSelected
+                  onClick={() => {
+                    onHighlightSlot?.('mascot');
+                    onChange({ homeMascotPosition: pos });
+                  }}
+                />
+              ))}
+            </div>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <ThdrSecondaryButton
+                className="!min-h-[36px] !px-3 !text-xs"
+                onClick={() => {
+                  onHighlightSlot?.('mascot');
+                  triggerUpload(BrandingSlot.HOME_MASCOT);
+                }}
+              >
+                <Upload className="h-3.5 w-3.5" />
+                <span>Upload Custom Mascot</span>
+              </ThdrSecondaryButton>
+            </div>
+          </div>
+        </ThdrSubCard>
+
+        {/* 4. Backdrop Art & Opacity */}
+        <ThdrSubCard>
+          <div
+            onClick={() => onHighlightSlot?.('backdrop')}
+            className="cursor-pointer"
+          >
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-orange-500/20 text-[10px] font-black text-orange-400">
+                4
+              </span>
+              <div className="text-xs font-extrabold">Blueprint / Background Scene</div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {Object.values(HeroBackdropChoice).map((c) => (
+                <SelectablePill
+                  key={c}
+                  text={HERO_BACKDROP_LABELS[c]}
+                  selected={draft.heroBackdropChoice === c}
+                  onClick={() => {
+                    onHighlightSlot?.('backdrop');
+                    onChange({ heroBackdropChoice: c });
+                  }}
+                />
+              ))}
+            </div>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <ThdrSecondaryButton
+                className="!min-h-[36px] !px-3 !text-xs"
+                onClick={() => {
+                  onHighlightSlot?.('backdrop');
+                  triggerUpload(BrandingSlot.HERO_BACKDROP);
+                }}
+              >
+                <Upload className="h-3.5 w-3.5" />
+                <span>Upload Backdrop Photo</span>
+              </ThdrSecondaryButton>
+            </div>
+            <div className="mt-3 text-xs">
+              <div className="font-bold">
+                Backdrop Artwork Opacity: {draft.backdropOpacityPct}%
+              </div>
+              <input
+                type="range"
+                min={5}
+                max={90}
+                value={draft.backdropOpacityPct}
+                onChange={(e) => {
+                  onHighlightSlot?.('backdrop');
+                  onChange({ backdropOpacityPct: Number(e.target.value) });
+                }}
+                className="mt-1 w-full accent-orange-500"
+              />
+            </div>
+            <div className="mt-2">
+              <ThdrSwitchRow
+                label="Show Home Hero Banner"
+                description="Display the branded hero welcome banner at the top of Home."
+                checked={draft.showHomeHeroBanner}
+                onChange={(v) => {
+                  onHighlightSlot?.('brand_logo');
+                  onChange({ showHomeHeroBanner: v });
+                }}
+              />
+            </div>
           </div>
         </ThdrSubCard>
       </div>
@@ -327,7 +413,9 @@ export const BrandingImagesStudioSection: React.FC<{
 export const PdfCustomizerSection: React.FC<{
   draft: AppSettings;
   onChange: (patch: Partial<AppSettings>) => void;
-}> = ({ draft, onChange }) => {
+  hideInlinePreview?: boolean;
+  onHighlightSlot?: (slot: PreviewHighlightSlot) => void;
+}> = ({ draft, onChange, hideInlinePreview = false, onHighlightSlot }) => {
   const { palette, showSnackbar } = useEstimator();
   const pdfLogoRef = useRef<HTMLInputElement | null>(null);
   const pdfPal = resolvePdfPalette(draft);
@@ -338,6 +426,7 @@ export const PdfCustomizerSection: React.FC<{
     if (!file) return;
     try {
       const dataUrl = await compressImageFileToDataUrl(file, 800);
+      onHighlightSlot?.('pdf_header');
       onChange({
         customPdfLogoPath: dataUrl,
         pdfLogoMode: PdfLogoMode.CUSTOM_PDF_IMAGE,
@@ -352,7 +441,7 @@ export const PdfCustomizerSection: React.FC<{
     <ThdrCard>
       <div className="flex items-center gap-2">
         <FileText className="h-5 w-5" style={{ color: palette.brandHighlight }} />
-        <h2 className="text-base font-extrabold">4. Complete PDF Customizer</h2>
+        <h2 className="text-base font-extrabold">Complete PDF Customizer</h2>
       </div>
       <p className="mt-0.5 text-xs" style={{ color: palette.textMuted }}>
         Control PDF color theme, header logo mode, split backdrop, corner pattern, section
@@ -367,9 +456,10 @@ export const PdfCustomizerSection: React.FC<{
         onChange={handlePdfLogoUpload}
       />
 
-      {/* Live Mini PDF Preview */}
-      <div
-        className="mt-3 overflow-hidden rounded-xl border p-3"
+      {/* Optional Inline Mini PDF Preview */}
+      {!hideInlinePreview && (
+        <div
+          className="mt-3 overflow-hidden rounded-xl border p-3"
         style={{
           background: draft.pdfShowSplitBackdrop
             ? `linear-gradient(to bottom, #F8FBFF 0%, #F8FBFF 58%, ${pdfPal.softGrayHex} 58%, ${pdfPal.softGrayHex} 100%)`
@@ -444,6 +534,7 @@ export const PdfCustomizerSection: React.FC<{
           </div>
         </div>
       </div>
+      )}
 
       {/* PDF Color Theme */}
       <div className="mt-3 flex flex-col gap-3">
@@ -458,7 +549,10 @@ export const PdfCustomizerSection: React.FC<{
                 text={PDF_COLOR_THEME_META[theme].label}
                 selected={draft.pdfColorTheme === theme}
                 accentWhenSelected
-                onClick={() => onChange({ pdfColorTheme: theme })}
+                onClick={() => {
+                  onHighlightSlot?.('pdf_theme');
+                  onChange({ pdfColorTheme: theme });
+                }}
               />
             ))}
           </div>
@@ -475,14 +569,20 @@ export const PdfCustomizerSection: React.FC<{
                 key={mode}
                 text={PDF_LOGO_MODE_LABELS[mode]}
                 selected={draft.pdfLogoMode === mode}
-                onClick={() => onChange({ pdfLogoMode: mode })}
+                onClick={() => {
+                  onHighlightSlot?.('pdf_header');
+                  onChange({ pdfLogoMode: mode });
+                }}
               />
             ))}
           </div>
           <div className="mt-2">
             <ThdrSecondaryButton
               className="!min-h-[36px] !px-3 !text-xs"
-              onClick={() => pdfLogoRef.current?.click()}
+              onClick={() => {
+                onHighlightSlot?.('pdf_header');
+                pdfLogoRef.current?.click();
+              }}
             >
               <Upload className="h-3.5 w-3.5" />
               <span>Upload Custom PDF Logo</span>
@@ -495,32 +595,50 @@ export const PdfCustomizerSection: React.FC<{
           <ThdrSwitchRow
             label="Show Brand Badge"
             checked={draft.pdfShowBrandBadge}
-            onChange={(v) => onChange({ pdfShowBrandBadge: v })}
+            onChange={(v) => {
+              onHighlightSlot?.('pdf_header');
+              onChange({ pdfShowBrandBadge: v });
+            }}
           />
           <ThdrSwitchRow
             label="Show Corner Pattern"
             checked={draft.pdfShowCornerPattern}
-            onChange={(v) => onChange({ pdfShowCornerPattern: v })}
+            onChange={(v) => {
+              onHighlightSlot?.('pdf_theme');
+              onChange({ pdfShowCornerPattern: v });
+            }}
           />
           <ThdrSwitchRow
             label="Split Two-Tone Backdrop"
             checked={draft.pdfShowSplitBackdrop}
-            onChange={(v) => onChange({ pdfShowSplitBackdrop: v })}
+            onChange={(v) => {
+              onHighlightSlot?.('pdf_theme');
+              onChange({ pdfShowSplitBackdrop: v });
+            }}
           />
           <ThdrSwitchRow
             label="Show Materials Table on PDF"
             checked={draft.pdfShowMaterialsTable}
-            onChange={(v) => onChange({ pdfShowMaterialsTable: v })}
+            onChange={(v) => {
+              onHighlightSlot?.('pdf_sections');
+              onChange({ pdfShowMaterialsTable: v });
+            }}
           />
           <ThdrSwitchRow
             label="Signature Block on Estimates"
             checked={draft.includeSignatureBlockOnEstimate}
-            onChange={(v) => onChange({ includeSignatureBlockOnEstimate: v })}
+            onChange={(v) => {
+              onHighlightSlot?.('pdf_sections');
+              onChange({ includeSignatureBlockOnEstimate: v });
+            }}
           />
           <ThdrSwitchRow
             label="Show Contact Us Footer"
             checked={draft.pdfShowContactSection}
-            onChange={(v) => onChange({ pdfShowContactSection: v })}
+            onChange={(v) => {
+              onHighlightSlot?.('pdf_sections');
+              onChange({ pdfShowContactSection: v });
+            }}
           />
         </div>
 

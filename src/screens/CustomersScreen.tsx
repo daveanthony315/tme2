@@ -43,7 +43,7 @@ const EMPTY_FORM: CustomerFormState = {
   notes: '',
 };
 
-export const CustomersScreen: React.FC = () => {
+export const CustomersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const {
     customers,
     savedProposals,
@@ -86,7 +86,13 @@ export const CustomersScreen: React.FC = () => {
   }, [savedProposals]);
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 sm:px-5 pb-24 md:pb-8">
+    <div
+      className={
+        embedded
+          ? 'flex w-full flex-col gap-4'
+          : 'mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 sm:px-5 pb-24 md:pb-8'
+      }
+    >
       <ThdrCard>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>

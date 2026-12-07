@@ -33,6 +33,13 @@ export default defineConfig(() => {
           scope: '/',
           shortcuts: [
             {
+              name: 'Field Dashboard',
+              short_name: 'Dashboard',
+              description: 'Open business dashboard, employees, customers, and website settings',
+              url: '/?mode=field&standalone=1&tab=home',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
               name: 'New Field Estimate',
               short_name: 'Estimate',
               description: 'Open room measurements and field estimate builder',
