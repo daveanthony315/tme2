@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -28,6 +28,7 @@ import {
   ThdrHeaderBar,
 } from './components/CommonComponents';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+import { FieldAppLoadingScreen } from './components/FieldAppLoadingScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { EstimatorScreen } from './screens/EstimatorScreen';
 import { SavedDocumentsScreen } from './screens/SavedDocumentsScreen';
@@ -106,6 +107,38 @@ const ThdrFieldAppShell: React.FC = () => {
     exitStandaloneFieldMode,
   } = useCloudPlatform();
 
+  const [showSplash, setShowSplash] = useState(true);
+  const [splashFading, setSplashFading] = useState(false);
+  const [gifReady, setGifReady] = useState(false);
+
+  const handleGifReady = useCallback(() => {
+    setGifReady(true);
+  }, []);
+
+  const dismissSplash = useCallback(() => {
+    setSplashFading(true);
+    window.setTimeout(() => {
+      setShowSplash(false);
+    }, 350);
+  }, []);
+
+  // Play one full 3-second GIF cycle once loaded (and authReady), with a safe fallback timeout
+  useEffect(() => {
+    if (!showSplash || !authReady) return;
+    const durationMs = gifReady ? 3000 : 4200;
+    const fadeTimer = window.setTimeout(() => {
+      setSplashFading(true);
+    }, durationMs);
+    const hideTimer = window.setTimeout(() => {
+      setShowSplash(false);
+    }, durationMs + 350);
+
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(hideTimer);
+    };
+  }, [showSplash, authReady, gifReady]);
+
   // Always open the Field App into the Business Dashboard unless an explicit ?tab= shortcut was requested
   useEffect(() => {
     try {
@@ -125,23 +158,17 @@ const ThdrFieldAppShell: React.FC = () => {
     settings.customHeaderEmblemPath ||
     DEFAULT_BRAND_EMBLEM;
 
-  // Enforce verified contractor authentication before exposing internal Field App tools or rates
-  if (!authReady) {
-    return (
-      <BlueprintBackdrop>
-        <div className="flex-1 flex items-center justify-center p-6">
-          <div className="rounded-2xl bg-[#142746]/78 backdrop-blur-md border border-[#244675] px-6 py-5 text-sm font-bold text-[#EAF2FF]">
-            Verifying Field App access...
-          </div>
-        </div>
-      </BlueprintBackdrop>
-    );
-  }
+  const showLoadingOverlay = !authReady || showSplash;
 
-  if (!user) {
-    return (
-      <BlueprintBackdrop>
-        <div className="flex-1 flex flex-col items-center justify-center p-5 gap-4">
+  const renderAuthGate = (): React.ReactNode => {
+    if (!authReady) {
+      return null;
+    }
+
+    if (!user) {
+      return (
+        <BlueprintBackdrop>
+          <div className="flex-1 flex flex-col items-center justify-center p-5 gap-4">
           <div className="w-full max-w-md rounded-3xl bg-[#142746]/78 backdrop-blur-md border border-[#244675] p-7 space-y-5 shadow-2xl text-white">
             <div className="flex items-center gap-3.5">
               {isStandaloneFieldLaunch ? (
@@ -280,6 +307,28 @@ const ThdrFieldAppShell: React.FC = () => {
     );
   }
 
+    return undefined;
+  };
+
+  const authGateView = renderAuthGate();
+  if (authGateView !== undefined) {
+    return (
+      <>
+        {authGateView}
+        {showLoadingOverlay && (
+          <FieldAppLoadingScreen
+            companyName={activeTenant.companyName}
+            statusLabel={!authReady ? 'Verifying Field App access...' : 'Opening Field App...'}
+            canSkip={authReady}
+            fadingOut={authReady && splashFading}
+            onGifReady={handleGifReady}
+            onSkip={dismissSplash}
+          />
+        )}
+      </>
+    );
+  }
+
   const desktopNav = isFieldUser ? FIELD_USER_NAV : ADMIN_DESKTOP_NAV;
   const mobileNav = isFieldUser ? FIELD_USER_NAV : ADMIN_MOBILE_NAV;
 
@@ -327,123 +376,169 @@ const ThdrFieldAppShell: React.FC = () => {
   const navBg = ColorHexCodec.hexWithAlpha(palette.surfaceVariant, palette.navBarAlpha);
 
   return (
-    <BlueprintBackdrop>
-      {/* Compact App Status / Bridge Bar */}
-      <div
-        className="w-full px-3 sm:px-4 py-1.5 border-b flex items-center justify-between gap-2 text-[11px] font-bold"
-        style={{
-          backgroundColor: palette.bg,
-          borderColor: palette.outline,
-          color: palette.textMuted,
-        }}
-      >
-        <div className="flex items-center gap-2 min-w-0">
-          <span
-            className="inline-flex items-center gap-1 uppercase tracking-wider shrink-0"
-            style={{ color: palette.accent }}
-          >
-            {isStandaloneFieldLaunch && <Smartphone className="h-3 w-3 shrink-0" />}
-            {isStandaloneFieldLaunch
-              ? isFieldUser
-                ? 'Crew Field App'
-                : 'THDR EZ Estimator'
-              : isFieldUser
-                ? 'Field Crew Mode'
-                : 'THDR EZ Estimator'}
-          </span>
-          <span className="hidden sm:inline opacity-50">·</span>
-          <span className="hidden md:inline text-white/90 truncate">
-            {activeTenant.companyName}
-          </span>
-          <span className="hidden sm:inline opacity-50">·</span>
-          <span className="hidden sm:inline truncate" style={{ color: palette.headerMuted }}>
-            {cloudSyncState === 'syncing' ? 'Syncing with Cloud...' : 'Live Cloud Sync'}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <PWAInstallButton variant="field" />
-          <span className="inline-flex items-center gap-1" style={{ color: palette.success }}>
-            <Cloud className="h-3 w-3" />
-            <span className="hidden sm:inline">Synced</span>
-          </span>
-
-          {isPlatformOwner && (
-            <button
-              type="button"
-              onClick={() => setMode('platform_owner')}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#FF8A24]/20 border border-[#FF8A24]/50 hover:bg-[#FF8A24]/30 text-[#FF8A24] cursor-pointer"
-              title="Open Platform Owner Console"
+    <>
+      <BlueprintBackdrop>
+        {/* Compact App Status / Bridge Bar */}
+        <div
+          className="w-full px-3 sm:px-4 py-1.5 border-b flex items-center justify-between gap-2 text-[11px] font-bold"
+          style={{
+            backgroundColor: palette.bg,
+            borderColor: palette.outline,
+            color: palette.textMuted,
+          }}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className="inline-flex items-center gap-1 uppercase tracking-wider shrink-0"
+              style={{ color: palette.accent }}
             >
-              <Shield className="h-3 w-3" />
-              <span className="hidden sm:inline">Owner</span>
-            </button>
-          )}
+              {isStandaloneFieldLaunch && <Smartphone className="h-3 w-3 shrink-0" />}
+              {isStandaloneFieldLaunch
+                ? isFieldUser
+                  ? 'Crew Field App'
+                  : 'THDR EZ Estimator'
+                : isFieldUser
+                  ? 'Field Crew Mode'
+                  : 'THDR EZ Estimator'}
+            </span>
+            <span className="hidden sm:inline opacity-50">·</span>
+            <span className="hidden md:inline text-white/90 truncate">
+              {activeTenant.companyName}
+            </span>
+            <span className="hidden sm:inline opacity-50">·</span>
+            <span className="hidden sm:inline truncate" style={{ color: palette.headerMuted }}>
+              {cloudSyncState === 'syncing' ? 'Syncing with Cloud...' : 'Live Cloud Sync'}
+            </span>
+          </div>
 
-          {!isFieldUser && (
-            <button
-              type="button"
-              onClick={() => {
-                setAdminSection('dashboard');
-                setMode('web_admin');
-              }}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#142746] border border-[#244675] hover:border-[#16A8FF] text-white cursor-pointer transition-colors"
-            >
-              <LayoutDashboard className="h-3 w-3 text-[#16A8FF]" />
-              <span>{isStandaloneFieldLaunch ? 'Admin' : 'Full Web Portal'}</span>
-            </button>
-          )}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <PWAInstallButton variant="field" />
+            <span className="inline-flex items-center gap-1" style={{ color: palette.success }}>
+              <Cloud className="h-3 w-3" />
+              <span className="hidden sm:inline">Synced</span>
+            </span>
 
-          {!isStandaloneFieldLaunch ? (
-            <button
-              type="button"
-              onClick={() => setMode('public_site')}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/10 text-[#8CCBFF] hover:text-white cursor-pointer transition-colors"
-              title="View Public Website"
-            >
-              <Globe className="h-3 w-3" />
-              <span className="hidden sm:inline">Website</span>
-            </button>
-          ) : (
-            <>
-              {!isFieldUser && !isLockedStandaloneFieldHost && (
-                <button
-                  type="button"
-                  onClick={() => exitStandaloneFieldMode('web_admin')}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/10 text-[#8CCBFF] hover:text-white cursor-pointer"
-                  title="Exit Standalone Field App Preview"
-                >
-                  <ArrowLeft className="h-3 w-3" />
-                  <span className="hidden sm:inline">Exit Preview</span>
-                </button>
-              )}
+            {isPlatformOwner && (
               <button
                 type="button"
-                onClick={() => void signOut()}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/10 text-[#8CCBFF] hover:text-white cursor-pointer"
-                title={`Sign out (${user.email})`}
+                onClick={() => setMode('platform_owner')}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#FF8A24]/20 border border-[#FF8A24]/50 hover:bg-[#FF8A24]/30 text-[#FF8A24] cursor-pointer"
+                title="Open Platform Owner Console"
               >
-                <LogOut className="h-3 w-3" />
-                <span className="hidden sm:inline">Sign Out</span>
+                <Shield className="h-3 w-3" />
+                <span className="hidden sm:inline">Owner</span>
               </button>
-            </>
-          )}
+            )}
+
+            {!isFieldUser && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAdminSection('dashboard');
+                  setMode('web_admin');
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#142746] border border-[#244675] hover:border-[#16A8FF] text-white cursor-pointer transition-colors"
+              >
+                <LayoutDashboard className="h-3 w-3 text-[#16A8FF]" />
+                <span>{isStandaloneFieldLaunch ? 'Admin' : 'Full Web Portal'}</span>
+              </button>
+            )}
+
+            {!isStandaloneFieldLaunch ? (
+              <button
+                type="button"
+                onClick={() => setMode('public_site')}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/10 text-[#8CCBFF] hover:text-white cursor-pointer transition-colors"
+                title="View Public Website"
+              >
+                <Globe className="h-3 w-3" />
+                <span className="hidden sm:inline">Website</span>
+              </button>
+            ) : (
+              <>
+                {!isFieldUser && !isLockedStandaloneFieldHost && (
+                  <button
+                    type="button"
+                    onClick={() => exitStandaloneFieldMode('web_admin')}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/10 text-[#8CCBFF] hover:text-white cursor-pointer"
+                    title="Exit Standalone Field App Preview"
+                  >
+                    <ArrowLeft className="h-3 w-3" />
+                    <span className="hidden sm:inline">Exit Preview</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void signOut()}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/10 text-[#8CCBFF] hover:text-white cursor-pointer"
+                  title={`Sign out (${user?.email ?? ''})`}
+                >
+                  <LogOut className="h-3 w-3" />
+                  <span className="hidden sm:inline">Sign Out</span>
+                </button>
+              </>
+            )}
+          </div>
         </div>
-      </div>
 
-      <ThdrHeaderBar />
+        <ThdrHeaderBar />
 
-      <div className="flex flex-1 min-h-0">
-        {/* Desktop / Tablet Navigation Rail — Electric Blue active nav */}
-        <aside
-          aria-label="Primary Navigation"
-          className="hidden md:flex w-24 lg:w-52 shrink-0 flex-col gap-1.5 border-r p-2.5 backdrop-blur-md sticky top-[62px] h-[calc(100vh-62px)]"
+        <div className="flex flex-1 min-h-0">
+          {/* Desktop / Tablet Navigation Rail — Electric Blue active nav */}
+          <aside
+            aria-label="Primary Navigation"
+            className="hidden md:flex w-24 lg:w-52 shrink-0 flex-col gap-1.5 border-r p-2.5 backdrop-blur-md sticky top-[62px] h-[calc(100vh-62px)]"
+            style={{
+              backgroundColor: navBg,
+              borderColor: palette.outline,
+            }}
+          >
+            {desktopNav.map((item) => {
+              const Icon = item.icon;
+              const active =
+                route === item.route ||
+                (item.route === 'estimator' && route === 'saved_estimates') ||
+                (item.route === 'proposals' && route === 'proposal_builder');
+              return (
+                <button
+                  key={item.route}
+                  type="button"
+                  onClick={() =>
+                    item.route === 'estimator' ? openEstimateWorkspace() : setRoute(item.route)
+                  }
+                  className="flex flex-col lg:flex-row items-center gap-1.5 lg:gap-3 rounded-xl px-2.5 py-2.5 text-xs lg:text-sm font-bold transition-all cursor-pointer"
+                  style={{
+                    background: active
+                      ? `linear-gradient(90deg, ${palette.primary} 0%, ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.9)} 100%)`
+                      : ColorHexCodec.hexWithAlpha(palette.surface, 0.52),
+                    border: `1.5px solid ${active ? palette.brandHighlight : palette.outlineSubtle}`,
+                    boxShadow: active
+                      ? `0 0 16px ${ColorHexCodec.hexWithAlpha(palette.primary, 0.42)}`
+                      : undefined,
+                    color: active ? '#FFFFFF' : palette.textMuted,
+                  }}
+                >
+                  <Icon className="h-5 w-5 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </aside>
+
+          {/* Main Scroll Content */}
+          <main className="thdr-safe-main flex-1 min-w-0 pb-16 md:pb-0">{renderScreen()}</main>
+        </div>
+
+        {/* Mobile Bottom Navigation Bar — Deep Blueprint with Electric Blue active tab */}
+        <nav
+          aria-label="Mobile Navigation"
+          className="thdr-safe-bottom-nav md:hidden fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t backdrop-blur-md px-1.5 py-1.5"
           style={{
             backgroundColor: navBg,
             borderColor: palette.outline,
           }}
         >
-          {desktopNav.map((item) => {
+          {mobileNav.map((item) => {
             const Icon = item.icon;
             const active =
               route === item.route ||
@@ -456,73 +551,39 @@ const ThdrFieldAppShell: React.FC = () => {
                 onClick={() =>
                   item.route === 'estimator' ? openEstimateWorkspace() : setRoute(item.route)
                 }
-                className="flex flex-col lg:flex-row items-center gap-1.5 lg:gap-3 rounded-xl px-2.5 py-2.5 text-xs lg:text-sm font-bold transition-all cursor-pointer"
+                className="thdr-mobile-nav-btn flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 min-h-[48px] text-[10px] font-bold cursor-pointer border transition-all"
                 style={{
-                  background: active
-                    ? `linear-gradient(90deg, ${palette.primary} 0%, ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.9)} 100%)`
-                    : ColorHexCodec.hexWithAlpha(palette.surface, 0.52),
-                  border: `1.5px solid ${active ? palette.brandHighlight : palette.outlineSubtle}`,
+                  backgroundColor: active
+                    ? ColorHexCodec.hexWithAlpha(palette.primary, 0.88)
+                    : 'transparent',
+                  borderColor: active ? palette.brandHighlight : 'transparent',
                   boxShadow: active
-                    ? `0 0 16px ${ColorHexCodec.hexWithAlpha(palette.primary, 0.42)}`
+                    ? `0 0 12px ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.35)}`
                     : undefined,
-                  color: active ? '#FFFFFF' : palette.textMuted,
+                  color: active ? '#FFFFFF' : palette.headerMuted,
                 }}
               >
-                <Icon className="h-5 w-5 shrink-0" />
-                <span className="truncate">{item.label}</span>
+                <Icon className="h-5 w-5" />
+                <span>{item.label}</span>
               </button>
             );
           })}
-        </aside>
+        </nav>
 
-        {/* Main Scroll Content */}
-        <main className="thdr-safe-main flex-1 min-w-0 pb-16 md:pb-0">{renderScreen()}</main>
-      </div>
-
-      {/* Mobile Bottom Navigation Bar — Deep Blueprint with Electric Blue active tab */}
-      <nav
-        aria-label="Mobile Navigation"
-        className="thdr-safe-bottom-nav md:hidden fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t backdrop-blur-md px-1.5 py-1.5"
-        style={{
-          backgroundColor: navBg,
-          borderColor: palette.outline,
-        }}
-      >
-        {mobileNav.map((item) => {
-          const Icon = item.icon;
-          const active =
-            route === item.route ||
-            (item.route === 'estimator' && route === 'saved_estimates') ||
-            (item.route === 'proposals' && route === 'proposal_builder');
-          return (
-            <button
-              key={item.route}
-              type="button"
-              onClick={() =>
-                item.route === 'estimator' ? openEstimateWorkspace() : setRoute(item.route)
-              }
-              className="thdr-mobile-nav-btn flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 min-h-[48px] text-[10px] font-bold cursor-pointer border transition-all"
-              style={{
-                backgroundColor: active
-                  ? ColorHexCodec.hexWithAlpha(palette.primary, 0.88)
-                  : 'transparent',
-                borderColor: active ? palette.brandHighlight : 'transparent',
-                boxShadow: active
-                  ? `0 0 12px ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.35)}`
-                  : undefined,
-                color: active ? '#FFFFFF' : palette.headerMuted,
-              }}
-            >
-              <Icon className="h-5 w-5" />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
-
-      <PdfPreviewModal />
-      <SnackbarToast />
-    </BlueprintBackdrop>
+        <PdfPreviewModal />
+        <SnackbarToast />
+      </BlueprintBackdrop>
+      {showLoadingOverlay && (
+        <FieldAppLoadingScreen
+          companyName={activeTenant.companyName}
+          statusLabel="Loading Field App..."
+          canSkip
+          fadingOut={splashFading}
+          onGifReady={handleGifReady}
+          onSkip={dismissSplash}
+        />
+      )}
+    </>
   );
 };
 

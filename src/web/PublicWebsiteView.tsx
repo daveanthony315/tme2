@@ -38,8 +38,8 @@ import {
   CustomerEstimateSummaryPayload,
   CustomerRegisteredContact,
   CustomerSelfEstimatorCard,
+  EstimatorStep1Trigger,
 } from './CustomerSelfEstimatorCard';
-import { QuickCalculatorLiteModal } from './QuickCalculatorLiteModal';
 import {
   ContactUsHeroBanner,
   DivisionServicesPage,
@@ -113,9 +113,9 @@ export const PublicWebsiteView: React.FC = () => {
   const [attachedEstimate, setAttachedEstimate] =
     useState<CustomerEstimateSummaryPayload | null>(null);
 
-  // Quick Calculator (EZ Estimator Lite) Popup Modal State
-  const [quickCalcOpen, setQuickCalcOpen] = useState(false);
-  const [quickCalcFolderId, setQuickCalcFolderId] = useState<string | null>(null);
+  // Unified Estimator Step 1 Trigger (AI Guide | Manual | Quick Ballpark — no separate duplicate modal)
+  const [estimatorStep1Trigger, setEstimatorStep1Trigger] =
+    useState<EstimatorStep1Trigger | null>(null);
 
   // Quote Request Form State
   const [leadName, setLeadName] = useState('');
@@ -204,8 +204,14 @@ export const PublicWebsiteView: React.FC = () => {
 
   const openQuickCalculator = (folderId?: string | null) => {
     setMobileMenuOpen(false);
-    setQuickCalcFolderId(folderId ?? null);
-    setQuickCalcOpen(true);
+    setEstimatorStep1Trigger({ tab: 'quick', folderId: folderId ?? null, nonce: Date.now() });
+    navigateHomeAndScroll('self-estimator', 'services');
+  };
+
+  const openAiEstimator = () => {
+    setMobileMenuOpen(false);
+    setEstimatorStep1Trigger({ tab: 'ai', folderId: null, nonce: Date.now() });
+    navigateHomeAndScroll('self-estimator', 'contact');
   };
 
   const launchServiceInFullEstimator = (estimatorCategoryId: string) => {
@@ -713,7 +719,7 @@ export const PublicWebsiteView: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => navigateHomeAndScroll('self-estimator', 'contact')}
+                onClick={openAiEstimator}
                 className="hidden sm:inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl thdr-btn-orange font-display-thdr font-extrabold text-xs uppercase tracking-[0.1em] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <CalendarCheck className="h-4 w-4 shrink-0" />
@@ -792,7 +798,7 @@ export const PublicWebsiteView: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => navigateHomeAndScroll('self-estimator', 'contact')}
+                  onClick={openAiEstimator}
                   className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl thdr-btn-orange font-display-thdr font-extrabold text-sm uppercase tracking-wider cursor-pointer"
                 >
                   <CalendarCheck className="h-4 w-4" />
@@ -928,7 +934,7 @@ export const PublicWebsiteView: React.FC = () => {
 
                         <button
                           type="button"
-                          onClick={() => navigateHomeAndScroll('self-estimator', 'contact')}
+                          onClick={openAiEstimator}
                           className="inline-flex min-h-[48px] items-center justify-center gap-2 px-5 py-3 rounded-xl thdr-btn-orange font-display-thdr font-extrabold text-xs uppercase tracking-[0.11em] whitespace-nowrap cursor-pointer"
                         >
                           <CalendarCheck className="h-4 w-4 shrink-0" />
@@ -1111,37 +1117,27 @@ export const PublicWebsiteView: React.FC = () => {
                 </div>
               </section>
 
-              {/* Unified Full Customer Self-Service Estimator */}
+              {/* Unified Full Customer Self-Service & AI Estimator */}
               <section
                 id="self-estimator"
                 className="scroll-mt-20 py-16 md:py-24 bg-[#071329]/48 thdr-blueprint-grid border-b border-[#244675]"
               >
                 <div className="max-w-[1160px] mx-auto px-4 sm:px-6 md:px-8 space-y-8">
-                  <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-                    <div className="space-y-2.5">
-                      <p className="font-display-thdr text-xs font-bold text-[#16A8FF] uppercase tracking-[0.2em]">
-                        Guided Homeowner Estimator
-                      </p>
-                      <h2
-                        className="font-display-thdr font-extrabold text-white uppercase leading-[0.98] tracking-tight [text-wrap:balance]"
-                        style={{ fontSize: 'clamp(1.9rem, 4vw, 3.25rem)' }}
-                      >
-                        What Will Your <span className="text-[#FF8A24]">Project Cost?</span>
-                      </h2>
-                      <p className="text-sm sm:text-base text-[#EAF2FF]/90 font-medium max-w-2xl">
-                        Build a multi-room estimate below, or launch our 30-second EZ Estimator
-                        Lite quick calculator anytime.
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => openQuickCalculator()}
-                      className="inline-flex min-h-[44px] items-center gap-2 self-start md:self-auto px-5 py-2.5 rounded-xl thdr-btn-electric font-display-thdr font-extrabold text-xs uppercase tracking-wider cursor-pointer shrink-0"
+                  <div className="space-y-2.5">
+                    <p className="font-display-thdr text-xs font-bold text-[#16A8FF] uppercase tracking-[0.2em]">
+                      AI &amp; Self-Service Estimator
+                    </p>
+                    <h2
+                      className="font-display-thdr font-extrabold text-white uppercase leading-[0.98] tracking-tight [text-wrap:balance]"
+                      style={{ fontSize: 'clamp(1.9rem, 4vw, 3.25rem)' }}
                     >
-                      <Calculator className="h-4 w-4" />
-                      <span>Open EZ Estimator Lite</span>
-                    </button>
+                      What Will Your <span className="text-[#FF8A24]">Project Cost?</span>
+                    </h2>
+                    <p className="text-sm sm:text-base text-[#EAF2FF]/90 font-medium max-w-2xl">
+                      Describe your project to our AI Project Guide for a pre-filled editable
+                      estimate, enter measurements manually, or run a quick ballpark across our
+                      entire Price Book.
+                    </p>
                   </div>
 
                   <CustomerSelfEstimatorCard
@@ -1149,6 +1145,7 @@ export const PublicWebsiteView: React.FC = () => {
                     currencySymbol={settings.currencySymbol}
                     publicProfile={publicProfile}
                     externalCategoryTrigger={externalCategoryTrigger}
+                    externalStep1Trigger={estimatorStep1Trigger}
                     onSendToQuote={handleSendEstimateToQuote}
                     onCustomerRegistered={(contact: CustomerRegisteredContact) => {
                       if (!leadName) setLeadName(contact.name);
@@ -1611,19 +1608,6 @@ export const PublicWebsiteView: React.FC = () => {
           </div>
         </footer>
       </div>
-
-      {/* Focused Popup Card: EZ Estimator Lite Quick Calculator */}
-      <QuickCalculatorLiteModal
-        open={quickCalcOpen}
-        onClose={() => setQuickCalcOpen(false)}
-        folders={serviceFolders}
-        priceBook={priceBook}
-        currencySymbol={settings.currencySymbol}
-        publicProfile={publicProfile}
-        initialFolderId={quickCalcFolderId}
-        onSendToQuote={handleSendEstimateToQuote}
-        onOpenFullEstimator={launchServiceInFullEstimator}
-      />
     </div>
   );
 };

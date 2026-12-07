@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Copy, Download, Edit, Palette, Trash2, Upload } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Copy, Download, Edit, Palette, Trash2, Upload, X } from 'lucide-react';
 import { useEstimator } from '../context/EstimatorContext';
+import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import {
   ConfirmActionDialog,
   SelectablePill,
@@ -298,30 +300,137 @@ export const CustomColorSchemeEditorDialog: React.FC<{
     setDraft((prev) => ({ ...prev, [selectedSlot]: nextHex }));
   };
 
+  useLockBodyScroll(true);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onDismiss();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onDismiss]);
+
   const cardAlpha = Math.max(55, Math.min(100, draft.cardOpacityPct)) / 100;
   const navAlpha = Math.max(55, Math.min(100, draft.navOpacityPct)) / 100;
   const headerTextColor =
     ColorHexCodec.relativeLuminance(draft.primaryHex) > 0.68 ? '#1D2B3A' : '#FFFFFF';
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 sm:p-4 backdrop-blur-xs">
+  const modalContent = (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={isEditingExisting ? 'Edit Color Scheme' : 'Create Custom Color Scheme'}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onDismiss();
+        }
+      }}
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/65 p-3 sm:p-4 backdrop-blur-xs overscroll-none"
+    >
       <div
-        className="flex max-h-[90vh] w-full max-w-xl flex-col rounded-2xl p-5 shadow-2xl"
+        className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl p-4 sm:p-5 shadow-2xl overscroll-contain"
         style={{
           backgroundColor: palette.surface,
           border: `1.5px solid ${palette.outline}`,
           color: palette.textPrimary,
         }}
       >
-        <h2 className="text-lg font-extrabold">
-          {isEditingExisting ? 'Edit Color Scheme' : 'Create Custom Color Scheme'}
-        </h2>
-        <p className="mt-0.5 text-xs" style={{ color: palette.textMuted }}>
-          Name your scheme, pick Light or Dark contrast, and tune every surface, accent, text,
-          and translucency level.
-        </p>
+        <div className="flex items-start justify-between gap-3 shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-base sm:text-lg font-extrabold">
+              {isEditingExisting ? 'Edit Color Scheme' : 'Create Custom Color Scheme'}
+            </h2>
+            <p className="mt-0.5 text-xs" style={{ color: palette.textMuted }}>
+              Preview stays pinned below while you tune colors, contrast, and opacity.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label="Close color scheme editor"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors hover:bg-white/10 cursor-pointer"
+            style={{
+              borderColor: palette.outlineSubtle,
+              color: palette.textMuted,
+            }}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
 
-        <div className="mt-3 flex-1 overflow-y-auto pr-1 flex flex-col gap-3.5">
+        {/* Pinned Live Mini App Preview (always visible while scrolling controls) */}
+        <div
+          className="mt-3 shrink-0 overflow-hidden rounded-xl border"
+          style={{ backgroundColor: draft.backgroundHex, borderColor: draft.outlineHex }}
+        >
+          <div
+            className="flex items-center justify-between px-3 py-1.5"
+            style={{
+              background: `linear-gradient(90deg, ${ColorHexCodec.hexWithAlpha(
+                draft.primaryHex,
+                Math.min(0.96, navAlpha + 0.05)
+              )}, ${ColorHexCodec.hexWithAlpha(draft.secondaryHex, navAlpha)})`,
+              color: headerTextColor,
+            }}
+          >
+            <span className="truncate text-xs font-extrabold">
+              {draft.name.trim() || 'Custom Color Scheme'}
+            </span>
+            <span className="text-[10px] font-bold opacity-85">
+              {draft.isDark ? 'DARK' : 'LIGHT'}
+            </span>
+          </div>
+          <div className="p-2">
+            <div
+              className="rounded-lg border p-2"
+              style={{
+                backgroundColor: ColorHexCodec.hexWithAlpha(draft.surfaceHex, cardAlpha),
+                borderColor: ColorHexCodec.hexWithAlpha(draft.outlineHex, 0.7),
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold truncate" style={{ color: draft.textPrimaryHex }}>
+                    Live Card Surface Preview
+                  </div>
+                  <div className="mt-0.5 text-[11px] truncate" style={{ color: draft.textMutedHex }}>
+                    Muted subtitle &amp; line-item preview text
+                  </div>
+                </div>
+                <div className="flex shrink-0 gap-1.5">
+                  <span
+                    className="rounded-md px-2 py-1 text-[10px] font-bold text-white"
+                    style={{ backgroundColor: draft.primaryHex }}
+                  >
+                    Primary
+                  </span>
+                  <span
+                    className="rounded-md px-2 py-1 text-[10px] font-bold text-white"
+                    style={{ backgroundColor: draft.accentHex }}
+                  >
+                    Accent
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div
+            className="flex justify-between border-t px-3 py-1 text-[10px] font-bold"
+            style={{
+              backgroundColor: ColorHexCodec.hexWithAlpha(draft.surfaceHex, navAlpha),
+              borderColor: ColorHexCodec.hexWithAlpha(draft.outlineHex, 0.4),
+            }}
+          >
+            <span style={{ color: draft.primaryHex }}>Home</span>
+            <span style={{ color: draft.textMutedHex }}>Estimate</span>
+            <span style={{ color: draft.textMutedHex }}>Proposals</span>
+            <span style={{ color: draft.textMutedHex }}>Price Book</span>
+          </div>
+        </div>
+
+        <div className="mt-3 flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y pr-1 flex flex-col gap-3.5">
           <ThdrTextField
             label="Color Scheme Name"
             value={draft.name}
@@ -398,72 +507,6 @@ export const CustomColorSchemeEditorDialog: React.FC<{
                   })
                 }
               />
-            </div>
-          </div>
-
-          {/* Live Mini App Preview */}
-          <div
-            className="overflow-hidden rounded-xl border"
-            style={{ backgroundColor: draft.backgroundHex, borderColor: draft.outlineHex }}
-          >
-            <div
-              className="flex items-center justify-between px-3 py-2"
-              style={{
-                background: `linear-gradient(90deg, ${ColorHexCodec.hexWithAlpha(
-                  draft.primaryHex,
-                  Math.min(0.96, navAlpha + 0.05)
-                )}, ${ColorHexCodec.hexWithAlpha(draft.secondaryHex, navAlpha)})`,
-                color: headerTextColor,
-              }}
-            >
-              <span className="truncate text-xs font-extrabold">
-                {draft.name.trim() || 'Custom Color Scheme'}
-              </span>
-              <span className="text-[10px] font-bold opacity-85">
-                {draft.isDark ? 'DARK' : 'LIGHT'}
-              </span>
-            </div>
-            <div className="p-2.5">
-              <div
-                className="rounded-lg border p-2.5"
-                style={{
-                  backgroundColor: ColorHexCodec.hexWithAlpha(draft.surfaceHex, cardAlpha),
-                  borderColor: ColorHexCodec.hexWithAlpha(draft.outlineHex, 0.7),
-                }}
-              >
-                <div className="text-xs font-extrabold" style={{ color: draft.textPrimaryHex }}>
-                  Live Card Surface Preview
-                </div>
-                <div className="mt-0.5 text-[11px]" style={{ color: draft.textMutedHex }}>
-                  Muted subtitle and line-item preview text on your card surface.
-                </div>
-                <div className="mt-2 flex gap-2">
-                  <span
-                    className="rounded-md px-2.5 py-1 text-[10px] font-bold text-white"
-                    style={{ backgroundColor: draft.primaryHex }}
-                  >
-                    Primary
-                  </span>
-                  <span
-                    className="rounded-md px-2.5 py-1 text-[10px] font-bold text-white"
-                    style={{ backgroundColor: draft.accentHex }}
-                  >
-                    Accent CTA
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div
-              className="flex justify-between border-t px-3 py-1.5 text-[10px] font-bold"
-              style={{
-                backgroundColor: ColorHexCodec.hexWithAlpha(draft.surfaceHex, navAlpha),
-                borderColor: ColorHexCodec.hexWithAlpha(draft.outlineHex, 0.4),
-              }}
-            >
-              <span style={{ color: draft.primaryHex }}>Home</span>
-              <span style={{ color: draft.textMutedHex }}>Estimate</span>
-              <span style={{ color: draft.textMutedHex }}>Proposals</span>
-              <span style={{ color: draft.textMutedHex }}>Price Book</span>
             </div>
           </div>
 
@@ -546,7 +589,7 @@ export const CustomColorSchemeEditorDialog: React.FC<{
                   max={360}
                   value={hsv[0]}
                   onChange={(e) => applyHsv(Number(e.target.value), hsv[1], hsv[2])}
-                  className="w-full accent-orange-500"
+                  className="w-full accent-orange-500 touch-pan-x"
                 />
               </label>
               <label className="block">
@@ -559,7 +602,7 @@ export const CustomColorSchemeEditorDialog: React.FC<{
                   max={100}
                   value={Math.round(hsv[1] * 100)}
                   onChange={(e) => applyHsv(hsv[0], Number(e.target.value) / 100, hsv[2])}
-                  className="w-full accent-orange-500"
+                  className="w-full accent-orange-500 touch-pan-x"
                 />
               </label>
               <label className="block">
@@ -572,7 +615,7 @@ export const CustomColorSchemeEditorDialog: React.FC<{
                   max={100}
                   value={Math.round(hsv[2] * 100)}
                   onChange={(e) => applyHsv(hsv[0], hsv[1], Number(e.target.value) / 100)}
-                  className="w-full accent-orange-500"
+                  className="w-full accent-orange-500 touch-pan-x"
                 />
               </label>
             </div>
@@ -608,7 +651,7 @@ export const CustomColorSchemeEditorDialog: React.FC<{
                   onChange={(e) =>
                     setDraft({ ...draft, cardOpacityPct: Number(e.target.value) })
                   }
-                  className="mt-1 w-full accent-orange-500"
+                  className="mt-1 w-full accent-orange-500 touch-pan-x"
                 />
               </label>
               <label className="block">
@@ -623,14 +666,14 @@ export const CustomColorSchemeEditorDialog: React.FC<{
                   onChange={(e) =>
                     setDraft({ ...draft, navOpacityPct: Number(e.target.value) })
                   }
-                  className="mt-1 w-full accent-orange-500"
+                  className="mt-1 w-full accent-orange-500 touch-pan-x"
                 />
               </label>
             </div>
           </ThdrSubCard>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2.5 pt-2 border-t" style={{ borderColor: palette.outlineSubtle }}>
+        <div className="mt-3 shrink-0 grid grid-cols-2 gap-2.5 pt-2.5 border-t" style={{ borderColor: palette.outlineSubtle }}>
           <ThdrSecondaryButton onClick={onDismiss}>Cancel</ThdrSecondaryButton>
           <ThdrPrimaryButton
             orangeAccent
@@ -647,4 +690,7 @@ export const CustomColorSchemeEditorDialog: React.FC<{
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return modalContent;
+  return createPortal(modalContent, document.body);
 };

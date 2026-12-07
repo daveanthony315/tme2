@@ -389,7 +389,7 @@ export const BrandingImagesStudioSection: React.FC<{
                   onHighlightSlot?.('backdrop');
                   onChange({ backdropOpacityPct: Number(e.target.value) });
                 }}
-                className="mt-1 w-full accent-orange-500"
+                className="mt-1 w-full accent-orange-500 touch-pan-x"
               />
             </div>
             <div className="mt-2">

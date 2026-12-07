@@ -622,7 +622,7 @@ export const BrandArtworkStudio: React.FC = () => {
       </div>
 
       {/* Sticky Live 4-Surface Frameless Preview Strip */}
-      <div className="sticky top-0 z-20 px-4 sm:px-6 py-3.5 bg-slate-50/95 backdrop-blur-md border-b border-slate-200 shadow-sm space-y-3">
+      <div className="lg:sticky lg:top-16 z-20 px-4 sm:px-6 py-3.5 bg-slate-50/95 backdrop-blur-md border-b border-slate-200 shadow-sm space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="inline-flex h-2 w-2 rounded-full bg-orange-500 animate-pulse" />

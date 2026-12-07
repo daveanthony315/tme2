@@ -326,15 +326,26 @@ export const ServicePricingCard: React.FC<{
           {scopeOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </button>
 
-        {scopeOpen && (
+        {scopeOpen && (() => {
+          const catalogSubs = serviceDef?.subcategories ?? [];
+          const seenSubs = new Set(catalogSubs.map((s) => s.toLowerCase()));
+          const extraPbSubs = pbItems
+            .map((it) => it.item.trim())
+            .filter((name) => {
+              if (!name || seenSubs.has(name.toLowerCase())) return false;
+              seenSubs.add(name.toLowerCase());
+              return true;
+            });
+          const allSubs = [...catalogSubs, ...extraPbSubs];
+          return (
           <div className="mt-3 flex flex-col gap-3">
-            {serviceDef && serviceDef.subcategories.length > 0 && (
+            {allSubs.length > 0 && (
               <div>
                 <div className="mb-1.5 text-xs font-bold" style={{ color: palette.textMuted }}>
                   Subcategories
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {serviceDef.subcategories.map((sub) => (
+                  {allSubs.map((sub) => (
                     <SelectablePill
                       key={sub}
                       text={sub}
@@ -387,7 +398,8 @@ export const ServicePricingCard: React.FC<{
               rows={2}
             />
           </div>
-        )}
+          );
+        })()}
       </div>
     </ThdrSubCard>
   );

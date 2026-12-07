@@ -121,7 +121,7 @@ const qty3Formatter = new Intl.NumberFormat('en-US', {
 
 export type CustomerSide = 'interior' | 'exterior';
 
-export type CustomerCategoryId =
+export type CoreCustomerCategoryId =
   | 'drywall'
   | 'painting'
   | 'flooring'
@@ -132,6 +132,8 @@ export type CustomerCategoryId =
   | 'fencing'
   | 'siding'
   | 'roofing';
+
+export type CustomerCategoryId = CoreCustomerCategoryId | (string & {});
 
 export type CustomerMeasurementMode =
   | 'room_lwh'
@@ -144,7 +146,8 @@ export type CustomerMeasurementMode =
   | 'deck_lw'
   | 'siding_walls_gables'
   | 'roof_sections'
-  | 'renovation_areas';
+  | 'renovation_areas'
+  | 'unit_count';
 
 export interface CustomerSubcategoryDef {
   id: string;
@@ -685,11 +688,158 @@ export interface CustomerEstimateInput {
   linearRunsFt: number[];
   // Roofing sections
   roofSections: RoofSectionInput[];
+  // Optional count for EA/JOB/HR Price Book items
+  unitCount?: number;
   // Full Renovation / Remodel metadata
   renovationProjectType: string;
   projectDescription: string;
   projectCondition: string;
   additionalNotes: string;
+}
+
+const CORE_COVERED_PRICEBOOK_CATEGORIES = new Set([
+  'drywall',
+  'painting',
+  'interior painting',
+  'flooring',
+  'tile',
+  'doors & windows',
+  'windows & doors',
+  'decks',
+  'decks & porches',
+  'fencing',
+  'siding',
+  'roofing',
+]);
+
+function inferPriceBookCategorySide(categoryName: string, items: PriceBookItem[]): CustomerSide {
+  const lower = categoryName.toLowerCase();
+  if (
+    /exterior|gutter|concrete|masonry|driveway|patio|porch|stucco|fascia|soffit|landscap|excavat|foundation/.test(
+      lower
+    )
+  ) {
+    return 'exterior';
+  }
+  const hasExteriorSection = items.some((it) =>
+    (it.marketSection || '').toLowerCase().includes('exterior')
+  );
+  const hasInteriorSection = items.some((it) =>
+    (it.marketSection || '').toLowerCase().includes('interior')
+  );
+  if (hasExteriorSection && !hasInteriorSection) {
+    return 'exterior';
+  }
+  return 'interior';
+}
+
+function slugifyCategory(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
+
+/**
+ * Returns the unified customer estimator catalog anchored by all 10 core ME-CALC-001
+ * categories (exact formulas & fees preserved) PLUS every additional unique category
+ * from the contractor's live Price Book without duplicating any service.
+ */
+export function buildUnifiedCustomerCategories(
+  priceBook: PriceBookItem[]
+): CustomerCategoryDef[] {
+  const result: CustomerCategoryDef[] = [...CUSTOMER_CATEGORIES];
+  if (!priceBook || priceBook.length === 0) return result;
+
+  const grouped = new Map<string, PriceBookItem[]>();
+  for (const item of priceBook) {
+    const rawCat = (item.category || '').trim();
+    if (!rawCat) continue;
+    const key = rawCat.toLowerCase();
+    if (CORE_COVERED_PRICEBOOK_CATEGORIES.has(key)) continue;
+    const list = grouped.get(rawCat) ?? [];
+    list.push(item);
+    grouped.set(rawCat, list);
+  }
+
+  for (const [catName, items] of grouped.entries()) {
+    const slug = slugifyCategory(catName);
+    if (!slug) continue;
+    const side = inferPriceBookCategorySide(catName, items);
+
+    // Deduplicate subcategories by item name within the Price Book category
+    const seenSubNames = new Set<string>();
+    const subcategories: CustomerSubcategoryDef[] = [];
+
+    for (const item of items) {
+      const label = (item.item || '').trim();
+      if (!label) continue;
+      const subKey = label.toLowerCase();
+      if (seenSubNames.has(subKey)) continue;
+      seenSubNames.add(subKey);
+
+      const u = (item.unit || 'SF').trim().toUpperCase();
+      const baseBench = item.benchmarkUnitPrice > 0 ? item.benchmarkUnitPrice : 0;
+      const lowRate =
+        item.lowUnitPrice > 0 ? item.lowUnitPrice : baseBench > 0 ? baseBench * 0.85 : 25;
+      const highRate =
+        item.highUnitPrice > 0
+          ? Math.max(lowRate, item.highUnitPrice)
+          : baseBench > 0
+            ? Math.max(lowRate, baseBench * 1.15)
+            : lowRate * 1.5;
+
+      let measurementMode: CustomerMeasurementMode = 'unit_count';
+      let primaryUnit: CustomerSubcategoryDef['primaryUnit'] = 'EA';
+      let helper = `Enter quantity (${item.unit || 'EA'}) based on your Price Book rate.`;
+
+      if (u === 'SF' || u === 'SQFT' || u === 'SQ FT') {
+        measurementMode = 'multi_room_lw';
+        primaryUnit = 'SF';
+        helper = 'Add one or more measured areas (Length × Width in feet).';
+      } else if (u === 'LF' || u === 'LIN FT') {
+        measurementMode = 'linear_runs';
+        primaryUnit = 'LF';
+        helper = 'Enter measured linear run(s) in feet (LF).';
+      } else if (u === 'SQ') {
+        measurementMode = 'siding_walls_gables';
+        primaryUnit = 'SIDING_SQ';
+        helper = 'Measure wall elevations in feet (100 SF = 1 Square).';
+      }
+
+      subcategories.push({
+        id: `pb_${slug}_${slugifyCategory(label)}`,
+        label,
+        helper,
+        measurementMode,
+        primaryUnit,
+        priceBookTerms: [catName],
+        priceBookItemPattern: new RegExp(
+          label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+          'i'
+        ),
+        fallbackLowRate: ConstructionMaterialCalculator.round2(lowRate),
+        fallbackHighRate: ConstructionMaterialCalculator.round2(highRate),
+      });
+    }
+
+    if (subcategories.length === 0) continue;
+
+    const previewNames = subcategories
+      .slice(0, 3)
+      .map((s) => s.label)
+      .join(', ');
+
+    result.push({
+      id: `pb_${slug}`,
+      side,
+      label: catName,
+      shortDesc: `${previewNames}${subcategories.length > 3 ? ` & ${subcategories.length - 3} more` : ''}.`,
+      subcategories,
+    });
+  }
+
+  return result;
 }
 
 export interface CustomerCalculatedUnitLine {
@@ -783,8 +933,9 @@ export function computeCustomerEstimate(
   renovationLowPerSqFt = DEFAULT_APP_SETTINGS.renovationLowPerSqFt,
   renovationHighPerSqFt = DEFAULT_APP_SETTINGS.renovationHighPerSqFt
 ): CustomerEstimateResult {
+  const allCategories = buildUnifiedCustomerCategories(priceBook);
   const category =
-    CUSTOMER_CATEGORIES.find((c) => c.id === input.categoryId) ?? CUSTOMER_CATEGORIES[0];
+    allCategories.find((c) => c.id === input.categoryId) ?? allCategories[0];
 
   let totalSqFt = 0;
   let totalLinearFt = 0;
@@ -1208,6 +1359,23 @@ export function computeCustomerEstimate(
       const pricingQty = sub.primaryUnit === 'ROOF_SQ' ? totalRoofingSquares : totalSqFt;
       lowEstimate += pricingQty * rates.lowRate;
       highEstimate += pricingQty * rates.highRate;
+      break;
+    }
+
+    case 'unit_count': {
+      const qty = Math.max(0, input.unitCount ?? 1);
+      totalOpeningsCount = qty;
+      if (qty > 0) {
+        summaryParts.push(`Quantity: ${qtyFormatter.format(qty)} EA`);
+        unitLines.push({
+          label: 'Estimated Quantity',
+          value: qty,
+          unit: 'EA',
+          formatted: `${qtyFormatter.format(qty)} EA`,
+        });
+      }
+      lowEstimate += qty * rates.lowRate;
+      highEstimate += qty * rates.highRate;
       break;
     }
   }

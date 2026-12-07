@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ChevronDown,
   Printer,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useCloudPlatform } from '../context/CloudPlatformContext';
 import { useEstimator } from '../context/EstimatorContext';
+import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import {
   AppSettings,
   BrandLogoChoice,
@@ -634,10 +636,32 @@ export const ConfirmActionDialog: React.FC<{
   onDismiss,
 }) => {
   const { palette } = useEstimator();
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#071329]/75 p-4 backdrop-blur-xs">
+  useLockBodyScroll(true);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onDismiss();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onDismiss]);
+
+  const dialog = (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onDismiss();
+        }
+      }}
+      className="fixed inset-0 z-[95] flex items-center justify-center bg-[#071329]/75 p-4 backdrop-blur-xs overscroll-none"
+    >
       <div
-        className="w-full max-w-md rounded-2xl p-5 shadow-2xl backdrop-blur-md"
+        className="w-full max-w-md rounded-2xl p-5 shadow-2xl backdrop-blur-md overscroll-contain"
         style={{
           backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.96),
           border: `1.5px solid ${palette.outline}`,
@@ -686,6 +710,9 @@ export const ConfirmActionDialog: React.FC<{
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return dialog;
+  return createPortal(dialog, document.body);
 };
 
 export const US_LETTER_WIDTH_PX = 816; // 8.5in at 96 DPI
@@ -725,7 +752,7 @@ export const LockedPdfDocumentFrame: React.FC<{
   };
 
   return (
-    <div className="flex-1 overflow-auto bg-[#071329] p-4 sm:p-6">
+    <div className="flex-1 overflow-auto overscroll-contain bg-[#071329] p-4 sm:p-6">
       <div className="mx-auto w-[816px]">
         <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#8CCBFF]">
           <span>US Letter · 8.5&quot; × 11&quot; Print Layout</span>
@@ -768,19 +795,43 @@ export const LockedPdfDocumentFrame: React.FC<{
 
 export const PdfPreviewModal: React.FC = () => {
   const { pdfPreviewHtml, pdfPreviewTitle, closePdfPreview, palette } = useEstimator();
+  const isOpen = Boolean(pdfPreviewHtml);
+  useLockBodyScroll(isOpen);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closePdfPreview();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, closePdfPreview]);
+
   if (!pdfPreviewHtml) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#071329]/85 p-2 sm:p-5 backdrop-blur-xs">
+  const modal = (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Print / Save PDF Preview"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          closePdfPreview();
+        }
+      }}
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-[#071329]/85 p-2 sm:p-5 backdrop-blur-xs overscroll-none"
+    >
       <div
-        className="flex h-[94vh] w-full max-w-[876px] flex-col overflow-hidden rounded-2xl shadow-2xl"
+        className="flex h-[94dvh] w-full max-w-[876px] flex-col overflow-hidden rounded-2xl shadow-2xl overscroll-contain"
         style={{
           backgroundColor: palette.surface,
           border: `1.5px solid ${palette.outline}`,
         }}
       >
         <div
-          className="flex items-center justify-between gap-3 px-4 py-3 border-b"
+          className="flex items-center justify-between gap-3 px-4 py-3 border-b shrink-0"
           style={{
             background: palette.headerGradientCss,
             borderColor: palette.outline,
@@ -816,6 +867,9 @@ export const PdfPreviewModal: React.FC = () => {
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return modal;
+  return createPortal(modal, document.body);
 };
 
 export const SnackbarToast: React.FC = () => {

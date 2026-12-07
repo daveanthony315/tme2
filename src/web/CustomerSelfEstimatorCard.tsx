@@ -2,8 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Calculator,
   Check,
   CheckCircle2,
+  ClipboardList,
   Download,
   Edit3,
   FileText,
@@ -14,32 +16,39 @@ import {
   Plus,
   Printer,
   RefreshCw,
+  RotateCcw,
   Ruler,
   Send,
   Sparkles,
   Trash2,
   Trees,
+  Wrench,
   X,
 } from 'lucide-react';
 import { PriceBookItem } from '../types/models';
-import { PublicProfileData } from '../types/cloudModels';
+import { GalleryPhotoSide, PublicProfileData } from '../types/cloudModels';
 import { useCloudPlatform } from '../context/CloudPlatformContext';
 import {
-  CUSTOMER_CATEGORIES,
   CustomerCategoryId,
   CustomerEstimateInput,
   CustomerSide,
   EstimatorEngine,
   RENOVATION_CONDITIONS,
   RENOVATION_PROJECT_TYPES,
+  buildUnifiedCustomerCategories,
   computeCustomerEstimate,
 } from '../domain/estimatorEngine';
+import {
+  buildServiceFolders,
+  calculateQuickLiteRange,
+} from '../domain/serviceGalleryCatalog';
 import {
   buildCustomerPreliminaryEstimateHtml,
   downloadHtmlAsFile,
   printHtmlViaHiddenIframe,
 } from '../domain/printHelper';
 import { LockedPdfDocumentFrame } from '../components/CommonComponents';
+import { AiCompletedScopePayload, AiProjectIntakeTab } from './AiProjectIntakeTab';
 
 export interface CustomerEstimateSummaryPayload {
   side: CustomerSide;
@@ -64,14 +73,29 @@ export interface CustomerRegisteredContact {
   phone: string;
 }
 
+export interface EstimatorStep1Trigger {
+  tab: 'ai' | 'manual' | 'quick';
+  folderId?: string | null;
+  nonce: number;
+}
+
 interface CustomerSelfEstimatorCardProps {
   priceBook: PriceBookItem[];
   currencySymbol?: string;
   publicProfile: PublicProfileData;
   externalCategoryTrigger?: string | null;
+  externalStep1Trigger?: EstimatorStep1Trigger | null;
   onSendToQuote: (payload: CustomerEstimateSummaryPayload) => void;
   onCustomerRegistered?: (contact: CustomerRegisteredContact) => void;
 }
+
+type QuickFinishTier = 'standard' | 'midrange' | 'custom';
+
+const QUICK_FINISH_TIERS: { id: QuickFinishTier; label: string; note: string }[] = [
+  { id: 'standard', label: 'Standard', note: 'Clean builder-grade refresh' },
+  { id: 'midrange', label: 'Mid-Range', note: 'Most popular finishes' },
+  { id: 'custom', label: 'Custom', note: 'Upgraded architectural spec' },
+];
 
 const DEFAULT_INPUT: CustomerEstimateInput = {
   side: 'interior',
@@ -96,6 +120,7 @@ const DEFAULT_INPUT: CustomerEstimateInput = {
   openings: [{ label: 'Opening 1', widthFt: 3, heightFt: 4 }],
   linearRunsFt: [60],
   roofSections: [{ label: 'Main Roof', lengthFt: 30, widthFt: 20, rise: 6, run: 12 }],
+  unitCount: 1,
   renovationProjectType: RENOVATION_PROJECT_TYPES[0],
   projectDescription: '',
   projectCondition: RENOVATION_CONDITIONS[0],
@@ -121,18 +146,38 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
   currencySymbol = '$',
   publicProfile,
   externalCategoryTrigger,
+  externalStep1Trigger,
   onSendToQuote,
   onCustomerRegistered,
 }) => {
   const { activeTenantId, isVerifiedContractor, submitPublicQuoteRequest } = useCloudPlatform();
   const regStorageKey = `tme_customer_reg_${activeTenantId}`;
 
+  // Unified Price Book categories (all 10 core trades + any additional live Price Book categories, zero duplicates)
+  const unifiedCategories = useMemo(
+    () => buildUnifiedCustomerCategories(priceBook),
+    [priceBook]
+  );
+  const serviceFolders = useMemo(() => buildServiceFolders(priceBook), [priceBook]);
+
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [step1Tab, setStep1Tab] = useState<'ai' | 'manual' | 'quick'>('ai');
+  const [aiContext, setAiContext] = useState<AiCompletedScopePayload | null>(null);
   const [input, setInput] = useState<CustomerEstimateInput>(DEFAULT_INPUT);
   const [refreshTick, setRefreshTick] = useState(0);
   const [lastRefreshedLabel, setLastRefreshedLabel] = useState<string | null>(null);
   const [pdfPreviewHtml, setPdfPreviewHtml] = useState<string | null>(null);
   const cardTopRef = useRef<HTMLDivElement | null>(null);
+
+  // Integrated Quick Ballpark state (previously separate EZ Estimator Lite popup)
+  const [quickSide, setQuickSide] = useState<GalleryPhotoSide>('interior');
+  const [quickFolderId, setQuickFolderId] = useState<string>(
+    serviceFolders[0]?.folderId ?? 'kitchens'
+  );
+  const [quickQty, setQuickQty] = useState<number>(
+    serviceFolders[0]?.quickCalcDefaultQty ?? 180
+  );
+  const [quickTier, setQuickTier] = useState<QuickFinishTier>('midrange');
 
   // Customer Email Registration Gate state (required for Save, Print, or Forward Estimate)
   const [registeredCustomer, setRegisteredCustomer] = useState<CustomerRegisteredContact | null>(
@@ -161,6 +206,22 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
   const renovationLowPsf = publicProfile.renovationLowPerSqFt ?? 85;
   const renovationHighPsf = publicProfile.renovationHighPerSqFt ?? 150;
 
+  // Support external mode triggers from top website bar (AI Guide / Quick Ballpark / Manual)
+  useEffect(() => {
+    if (!externalStep1Trigger) return;
+    setStep(1);
+    setStep1Tab(externalStep1Trigger.tab);
+    if (externalStep1Trigger.folderId) {
+      const target = serviceFolders.find((f) => f.folderId === externalStep1Trigger.folderId);
+      if (target) {
+        setQuickSide(target.side);
+        setQuickFolderId(target.folderId);
+        setQuickQty(target.quickCalcDefaultQty);
+        setQuickTier('midrange');
+      }
+    }
+  }, [externalStep1Trigger, serviceFolders]);
+
   // Support footer/external quick links into any category
   useEffect(() => {
     if (!externalCategoryTrigger) return;
@@ -171,7 +232,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
     };
     const resolvedId = (mapLegacy[externalCategoryTrigger] ??
       externalCategoryTrigger) as CustomerCategoryId;
-    const found = CUSTOMER_CATEGORIES.find((c) => c.id === resolvedId);
+    const found = unifiedCategories.find((c) => c.id === resolvedId);
     if (!found) return;
     setInput((prev) => ({
       ...prev,
@@ -180,11 +241,11 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
       subcategoryId: found.subcategories[0]?.id ?? '',
     }));
     setStep(3);
-  }, [externalCategoryTrigger]);
+  }, [externalCategoryTrigger, unifiedCategories]);
 
   const activeCategory = useMemo(
-    () => CUSTOMER_CATEGORIES.find((c) => c.id === input.categoryId) ?? CUSTOMER_CATEGORIES[0],
-    [input.categoryId]
+    () => unifiedCategories.find((c) => c.id === input.categoryId) ?? unifiedCategories[0],
+    [unifiedCategories, input.categoryId]
   );
 
   const activeSubcategory = useMemo(
@@ -196,9 +257,34 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
   );
 
   const visibleCategories = useMemo(
-    () => CUSTOMER_CATEGORIES.filter((c) => c.side === input.side),
-    [input.side]
+    () => unifiedCategories.filter((c) => c.side === input.side),
+    [unifiedCategories, input.side]
   );
+
+  const quickSideFolders = useMemo(
+    () => serviceFolders.filter((f) => f.side === quickSide),
+    [serviceFolders, quickSide]
+  );
+
+  const activeQuickFolder = useMemo(
+    () =>
+      quickSideFolders.find((f) => f.folderId === quickFolderId) ||
+      quickSideFolders[0] ||
+      serviceFolders[0],
+    [quickSideFolders, quickFolderId, serviceFolders]
+  );
+
+  const quickRange = useMemo(() => {
+    if (!activeQuickFolder) return { low: 0, high: 0, matchedItemCount: 0 };
+    return calculateQuickLiteRange({
+      folder: activeQuickFolder,
+      qty: quickQty,
+      finishTier: quickTier,
+      priceBook,
+      renovationLowPerSqFt: renovationLowPsf,
+      renovationHighPerSqFt: renovationHighPsf,
+    });
+  }, [activeQuickFolder, quickQty, quickTier, priceBook, renovationLowPsf, renovationHighPsf]);
 
   // Centralized ME-CALC-001 calculation (runs continuously for Live Estimate Preview)
   const estimate = useMemo(
@@ -208,7 +294,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
   );
 
   const selectSide = (side: CustomerSide) => {
-    const firstInSide = CUSTOMER_CATEGORIES.find((c) => c.side === side) ?? CUSTOMER_CATEGORIES[0];
+    const firstInSide = unifiedCategories.find((c) => c.side === side) ?? unifiedCategories[0];
     setInput((prev) => ({
       ...prev,
       side,
@@ -219,7 +305,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
   };
 
   const selectCategory = (categoryId: CustomerCategoryId) => {
-    const found = CUSTOMER_CATEGORIES.find((c) => c.id === categoryId);
+    const found = unifiedCategories.find((c) => c.id === categoryId);
     if (!found) return;
     setInput((prev) => ({
       ...prev,
@@ -245,6 +331,192 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
               ],
     }));
     setStep(3);
+  };
+
+  // Automatically populate the editable manual estimator from the AI Project Guide & jump to Step 3
+  const applyAiScopeToEstimator = (payload: AiCompletedScopePayload) => {
+    const { patch } = payload;
+    const matchedCategory =
+      unifiedCategories.find((c) => c.id === patch.categoryId) ??
+      unifiedCategories.find((c) => c.side === patch.side) ??
+      unifiedCategories[0];
+    const matchedSub =
+      matchedCategory.subcategories.find((s) => s.id === patch.subcategoryId) ??
+      matchedCategory.subcategories[0] ??
+      null;
+
+    const checklistSuffix =
+      payload.whatIsNeededChecklist.length > 0
+        ? `Recommended scope items: ${payload.whatIsNeededChecklist.join('; ')}`
+        : '';
+    const combinedNotes = [patch.additionalNotes?.trim(), checklistSuffix]
+      .filter(Boolean)
+      .join(' · ');
+
+    const validRenovationType =
+      patch.renovationProjectType &&
+      RENOVATION_PROJECT_TYPES.includes(
+        patch.renovationProjectType as (typeof RENOVATION_PROJECT_TYPES)[number]
+      )
+        ? patch.renovationProjectType
+        : undefined;
+    const validCondition =
+      patch.projectCondition &&
+      RENOVATION_CONDITIONS.includes(
+        patch.projectCondition as (typeof RENOVATION_CONDITIONS)[number]
+      )
+        ? patch.projectCondition
+        : undefined;
+
+    setInput((prev) => ({
+      ...prev,
+      side: matchedCategory.side,
+      categoryId: matchedCategory.id,
+      subcategoryId: matchedCategory.isFullRenovation ? '' : (matchedSub?.id ?? ''),
+      lengthFt: patch.lengthFt && patch.lengthFt > 0 ? patch.lengthFt : prev.lengthFt,
+      widthFt: patch.widthFt && patch.widthFt > 0 ? patch.widthFt : prev.widthFt,
+      heightFt: patch.heightFt && patch.heightFt > 0 ? patch.heightFt : prev.heightFt,
+      includeCeiling:
+        typeof patch.includeCeiling === 'boolean' ? patch.includeCeiling : prev.includeCeiling,
+      includeTrimLf:
+        typeof patch.includeTrimLf === 'boolean' ? patch.includeTrimLf : prev.includeTrimLf,
+      trimLinearFt:
+        typeof patch.trimLinearFt === 'number' && patch.trimLinearFt >= 0
+          ? patch.trimLinearFt
+          : prev.trimLinearFt,
+      transitionLinearFt:
+        typeof patch.transitionLinearFt === 'number' && patch.transitionLinearFt >= 0
+          ? patch.transitionLinearFt
+          : prev.transitionLinearFt,
+      doorCount:
+        typeof patch.doorCount === 'number' && patch.doorCount >= 0
+          ? Math.round(patch.doorCount)
+          : prev.doorCount,
+      areas:
+        patch.areas && patch.areas.length > 0
+          ? patch.areas.map((a, idx) => ({
+              label: a.label?.trim() || `Area ${idx + 1}`,
+              lengthFt: Math.max(1, Number(a.lengthFt) || 12),
+              widthFt: Math.max(1, Number(a.widthFt) || 10),
+            }))
+          : prev.areas.length > 0
+            ? prev.areas
+            : [{ label: 'Main Area', lengthFt: 12, widthFt: 10 }],
+      walls:
+        patch.walls && patch.walls.length > 0
+          ? patch.walls.map((w, idx) => ({
+              label: w.label?.trim() || `Wall ${idx + 1}`,
+              lengthFt: Math.max(1, Number(w.lengthFt) || 10),
+              heightFt: Math.max(1, Number(w.heightFt) || 8),
+            }))
+          : prev.walls,
+      gables:
+        patch.gables && patch.gables.length > 0
+          ? patch.gables.map((g, idx) => ({
+              label: g.label?.trim() || `Gable ${idx + 1}`,
+              baseFt: Math.max(1, Number(g.baseFt) || 20),
+              heightFt: Math.max(1, Number(g.heightFt) || 8),
+            }))
+          : prev.gables,
+      openingDeductionSqFt:
+        typeof patch.openingDeductionSqFt === 'number' && patch.openingDeductionSqFt >= 0
+          ? patch.openingDeductionSqFt
+          : prev.openingDeductionSqFt,
+      openings:
+        patch.openings && patch.openings.length > 0
+          ? patch.openings.map((o, idx) => ({
+              label: o.label?.trim() || `Opening ${idx + 1}`,
+              widthFt: Math.max(1, Number(o.widthFt) || 3),
+              heightFt: Math.max(1, Number(o.heightFt) || 4),
+            }))
+          : prev.openings,
+      linearRunsFt:
+        patch.linearRunsFt && patch.linearRunsFt.length > 0
+          ? patch.linearRunsFt.map((n) => Math.max(1, Number(n) || 20))
+          : prev.linearRunsFt,
+      roofSections:
+        patch.roofSections && patch.roofSections.length > 0
+          ? patch.roofSections.map((r, idx) => ({
+              label: r.label?.trim() || `Section ${idx + 1}`,
+              lengthFt: Math.max(1, Number(r.lengthFt) || 30),
+              widthFt: Math.max(1, Number(r.widthFt) || 20),
+              rise: Number.isFinite(Number(r.rise)) ? Number(r.rise) : 6,
+              run: 12,
+            }))
+          : prev.roofSections,
+      unitCount:
+        typeof patch.unitCount === 'number' && patch.unitCount > 0
+          ? Math.max(1, Number(patch.unitCount))
+          : prev.unitCount ?? 1,
+      renovationProjectType: validRenovationType ?? prev.renovationProjectType,
+      projectCondition: validCondition ?? prev.projectCondition,
+      projectDescription:
+        patch.projectDescription?.trim() || payload.originalDescription || prev.projectDescription,
+      additionalNotes: combinedNotes || prev.additionalNotes,
+    }));
+    setAiContext(payload);
+    setStep(3);
+    requestAnimationFrame(() => {
+      cardTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
+  // Load Quick Ballpark choice right into the editable Step 3 estimator
+  const handleLoadQuickIntoEditable = () => {
+    if (!activeQuickFolder) return;
+    const targetCat =
+      unifiedCategories.find((c) => c.id === activeQuickFolder.estimatorCategoryId) ??
+      unifiedCategories.find(
+        (c) =>
+          c.side === activeQuickFolder.side &&
+          activeQuickFolder.priceBookCategories.some(
+            (pbCat) => pbCat.toLowerCase() === c.label.toLowerCase()
+          )
+      ) ??
+      unifiedCategories.find((c) => c.side === activeQuickFolder.side) ??
+      unifiedCategories[0];
+
+    const approxSide = Math.max(4, Math.round(Math.sqrt(Math.max(16, quickQty))));
+    const approxOther = Math.max(4, Math.round(quickQty / approxSide));
+    const tierLabel = QUICK_FINISH_TIERS.find((t) => t.id === quickTier)?.label ?? 'Mid-Range';
+
+    setInput((prev) => ({
+      ...prev,
+      side: targetCat.side,
+      categoryId: targetCat.id,
+      subcategoryId: targetCat.isFullRenovation ? '' : (targetCat.subcategories[0]?.id ?? ''),
+      lengthFt: approxSide,
+      widthFt: approxOther,
+      areas: [{ label: activeQuickFolder.title, lengthFt: approxSide, widthFt: approxOther }],
+      linearRunsFt: [Math.max(10, quickQty)],
+      unitCount: Math.max(1, quickQty),
+      projectDescription: `${activeQuickFolder.title} (${tierLabel} finish tier)`,
+    }));
+    setStep(3);
+    requestAnimationFrame(() => {
+      cardTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
+  const handleSendQuickBallparkQuote = () => {
+    if (!activeQuickFolder) return;
+    const tierLabel = QUICK_FINISH_TIERS.find((t) => t.id === quickTier)?.label ?? 'Mid-Range';
+    onSendToQuote({
+      side: quickSide,
+      primaryServiceLabel: activeQuickFolder.title,
+      subcategoryLabel: `${tierLabel} Finish Spec`,
+      totalMeasureQty: quickQty,
+      totalLow: quickRange.low,
+      totalHigh: quickRange.high,
+      compactBadgeText: `${activeQuickFolder.title} · ${quickQty.toLocaleString()} (${tierLabel})`,
+      scopeSummaryText: `Quick Ballpark Calculation\nDivision: ${quickSide === 'interior' ? 'Interior Renovations' : 'Exterior Renovations'}\nService: ${activeQuickFolder.title}\nEstimated Size: ${quickQty.toLocaleString()} — ${activeQuickFolder.quickCalcUnitLabel}\nFinish Spec: ${tierLabel}\nPreliminary Range: ${EstimatorEngine.formatMoney(quickRange.low, currencySymbol)} – ${EstimatorEngine.formatMoney(quickRange.high, currencySymbol)}\n\nPlease contact me to verify on-site dimensions and provide a formal proposal.`,
+      measurementsSummary: `${quickQty.toLocaleString()} (${activeQuickFolder.quickCalcUnitLabel})`,
+      projectDescription: `${activeQuickFolder.title} (${tierLabel} finish tier)`,
+      additionalNotes: 'Generated via Quick Ballpark Estimator.',
+      projectCondition: 'Standard',
+      renovationProjectType: activeQuickFolder.title,
+      isPreliminaryEstimate: true,
+    });
   };
 
   // --- 4 FINAL CUSTOMER ACTIONS ---
@@ -455,7 +727,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
   };
 
   const stepLabels = [
-    { num: 1 as const, label: 'Area' },
+    { num: 1 as const, label: 'AI / Start' },
     { num: 2 as const, label: 'Category' },
     { num: 3 as const, label: 'Measurements' },
     { num: 4 as const, label: 'Review' },
@@ -1626,6 +1898,33 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
               ))}
             </div>
           )}
+
+          {activeSubcategory.measurementMode === 'unit_count' && (
+            <div className="space-y-3">
+              <div className="bg-[#142746] border border-[#244675] rounded-xl p-4 space-y-2">
+                <label className="block text-xs font-bold text-[#EAF2FF]">
+                  Estimated Quantity / Count ({activeSubcategory.primaryUnit})
+                </label>
+                <p className="text-[11px] text-[#8CCBFF]">
+                  Enter how many fixtures, openings, hours, or project units you need for{' '}
+                  {activeSubcategory.label}.
+                </p>
+                <input
+                  type="number"
+                  min={1}
+                  step="1"
+                  value={input.unitCount ?? 1}
+                  onChange={(e) =>
+                    setInput((p) => ({
+                      ...p,
+                      unitCount: Math.max(1, parseNonNegative(e.target.value) || 1),
+                    }))
+                  }
+                  className="w-36 rounded-lg border border-[#244675] bg-[#071329] px-3 py-2 font-mono text-sm font-bold text-white focus:outline-none focus:border-[#16A8FF]"
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Optional Description & Notes */}
@@ -1672,10 +1971,10 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
           </div>
           <div>
             <div className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#8CCBFF]">
-              Guided Project Estimator
+              Unified Price Book Estimator
             </div>
             <div className="text-xs text-[#EAF2FF]/80">
-              Measured dimensions · Zero material guesswork · Instant preliminary range
+              AI Guided Scope · Full Editable Measurements · Quick Ballpark · Entire Price Book
             </div>
           </div>
         </div>
@@ -1709,74 +2008,339 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
       <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#244675]">
         {/* LEFT COLUMN: Active Step Workflow */}
         <div className="lg:col-span-7 p-5 sm:p-7 space-y-6">
-          {/* STEP 1: INTERIOR OR EXTERIOR */}
+          {/* STEP 1: UNIFIED AI GUIDE · MANUAL SELF-SERVICE · QUICK BALLPARK */}
           {step === 1 && (
             <div className="space-y-5">
-              <div>
-                <h3 className="font-display-thdr text-xl sm:text-2xl font-extrabold text-white">
-                  1. Where is your project located?
-                </h3>
-                <p className="text-xs sm:text-sm text-[#EAF2FF]/80 mt-1">
-                  Start by selecting Interior or Exterior, or jump directly into a Full Renovation.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <button
-                  type="button"
-                  onClick={() => selectSide('interior')}
-                  className={`text-left rounded-2xl border-2 p-5 transition-all cursor-pointer ${
-                    input.side === 'interior'
-                      ? 'border-[#16A8FF] bg-[#075BFF]/20 shadow-[0_0_18px_rgba(22,168,255,0.22)]'
-                      : 'border-[#244675] bg-[#142746]/72 hover:border-[#16A8FF]'
-                  }`}
-                >
-                  <Home className="h-7 w-7 text-[#16A8FF] mb-3" />
-                  <div className="text-lg font-extrabold text-white">Interior Project</div>
-                  <p className="text-xs text-[#EAF2FF]/80 mt-1 leading-relaxed">
-                    Drywall, Painting, Flooring, Tile, Windows &amp; Doors, or Full Renovation /
-                    Remodel.
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => selectSide('exterior')}
-                  className={`text-left rounded-2xl border-2 p-5 transition-all cursor-pointer ${
-                    input.side === 'exterior'
-                      ? 'border-[#16A8FF] bg-[#075BFF]/20 shadow-[0_0_18px_rgba(22,168,255,0.22)]'
-                      : 'border-[#244675] bg-[#142746]/72 hover:border-[#16A8FF]'
-                  }`}
-                >
-                  <Trees className="h-7 w-7 text-[#FF8A24] mb-3" />
-                  <div className="text-lg font-extrabold text-white">Exterior Project</div>
-                  <p className="text-xs text-[#EAF2FF]/80 mt-1 leading-relaxed">
-                    Decks &amp; Porches, Fencing, Siding, and Roofing.
-                  </p>
-                </button>
-              </div>
-
-              {/* Dedicated Full Renovation / Remodel Direct Card */}
-              <button
-                type="button"
-                onClick={() => selectCategory('full_renovation')}
-                className="w-full text-left rounded-2xl border-2 border-[#244675] bg-gradient-to-r from-[#0B1F45]/74 to-[#142746]/74 text-white p-5 hover:border-[#16A8FF] transition-all cursor-pointer"
+              {/* Step 1 Mode Switcher Tabs */}
+              <div
+                role="tablist"
+                aria-label="Choose how to start your estimate"
+                className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[#244675] bg-[#071329]/85 p-1.5"
               >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#FF8A24]">
-                      <Sparkles className="h-3.5 w-3.5" />
-                      <span>Dedicated Remodel Planner</span>
-                    </div>
-                    <div className="text-lg font-extrabold">Full Renovation / Remodel</div>
-                    <p className="text-xs text-[#EAF2FF]/80 leading-relaxed">
-                      Planning a kitchen, bathroom, basement, or whole-home remodel? Enter your
-                      project type, rough measurements, and notes for an instant renovation range.
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={step1Tab === 'ai'}
+                  onClick={() => setStep1Tab('ai')}
+                  className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-extrabold transition-all cursor-pointer ${
+                    step1Tab === 'ai'
+                      ? 'bg-gradient-to-r from-[#075BFF] to-[#16A8FF] text-white shadow-[0_0_14px_rgba(22,168,255,0.35)]'
+                      : 'text-[#8CCBFF] hover:text-white hover:bg-[#142746]/70'
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[#FF8A24] shrink-0" />
+                  <span className="truncate">AI Project Guide</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={step1Tab === 'manual'}
+                  onClick={() => setStep1Tab('manual')}
+                  className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-extrabold transition-all cursor-pointer ${
+                    step1Tab === 'manual'
+                      ? 'bg-gradient-to-r from-[#075BFF] to-[#16A8FF] text-white shadow-[0_0_14px_rgba(22,168,255,0.35)]'
+                      : 'text-[#8CCBFF] hover:text-white hover:bg-[#142746]/70'
+                  }`}
+                >
+                  <Wrench className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Manual Self-Service</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={step1Tab === 'quick'}
+                  onClick={() => setStep1Tab('quick')}
+                  className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-extrabold transition-all cursor-pointer ${
+                    step1Tab === 'quick'
+                      ? 'bg-gradient-to-r from-[#075BFF] to-[#16A8FF] text-white shadow-[0_0_14px_rgba(22,168,255,0.35)]'
+                      : 'text-[#8CCBFF] hover:text-white hover:bg-[#142746]/70'
+                  }`}
+                >
+                  <Calculator className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Quick Ballpark</span>
+                </button>
+              </div>
+
+              {/* TAB 1: AI GUIDED PROJECT INTAKE & QUESTIONNAIRE */}
+              {step1Tab === 'ai' && (
+                <AiProjectIntakeTab
+                  companyName={publicProfile.companyName}
+                  unifiedCategories={unifiedCategories}
+                  onApplyScopeToEstimator={applyAiScopeToEstimator}
+                  onSwitchToManual={() => setStep1Tab('manual')}
+                />
+              )}
+
+              {/* TAB 2: MANUAL SELF-SERVICE (EXISTING INTERIOR / EXTERIOR / FULL RENOVATION FLOW) */}
+              {step1Tab === 'manual' && (
+                <div className="space-y-5">
+                  <div>
+                    <h3 className="font-display-thdr text-xl sm:text-2xl font-extrabold text-white">
+                      1. Where is your project located?
+                    </h3>
+                    <p className="text-xs sm:text-sm text-[#EAF2FF]/80 mt-1">
+                      Start by selecting Interior or Exterior, or jump directly into a Full
+                      Renovation.
                     </p>
                   </div>
-                  <ArrowRight className="h-5 w-5 text-[#16A8FF] shrink-0 mt-1" />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <button
+                      type="button"
+                      onClick={() => selectSide('interior')}
+                      className={`text-left rounded-2xl border-2 p-5 transition-all cursor-pointer ${
+                        input.side === 'interior'
+                          ? 'border-[#16A8FF] bg-[#075BFF]/20 shadow-[0_0_18px_rgba(22,168,255,0.22)]'
+                          : 'border-[#244675] bg-[#142746]/72 hover:border-[#16A8FF]'
+                      }`}
+                    >
+                      <Home className="h-7 w-7 text-[#16A8FF] mb-3" />
+                      <div className="text-lg font-extrabold text-white">Interior Project</div>
+                      <p className="text-xs text-[#EAF2FF]/80 mt-1 leading-relaxed">
+                        Drywall, Painting, Flooring, Tile, Cabinetry, Trim, Windows &amp; Doors, or
+                        Full Renovation.
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => selectSide('exterior')}
+                      className={`text-left rounded-2xl border-2 p-5 transition-all cursor-pointer ${
+                        input.side === 'exterior'
+                          ? 'border-[#16A8FF] bg-[#075BFF]/20 shadow-[0_0_18px_rgba(22,168,255,0.22)]'
+                          : 'border-[#244675] bg-[#142746]/72 hover:border-[#16A8FF]'
+                      }`}
+                    >
+                      <Trees className="h-7 w-7 text-[#FF8A24] mb-3" />
+                      <div className="text-lg font-extrabold text-white">Exterior Project</div>
+                      <p className="text-xs text-[#EAF2FF]/80 mt-1 leading-relaxed">
+                        Decks &amp; Porches, Fencing, Siding, Roofing, and all Exterior Price Book
+                        trades.
+                      </p>
+                    </button>
+                  </div>
+
+                  {/* Dedicated Full Renovation / Remodel Direct Card */}
+                  <button
+                    type="button"
+                    onClick={() => selectCategory('full_renovation')}
+                    className="w-full text-left rounded-2xl border-2 border-[#244675] bg-gradient-to-r from-[#0B1F45]/74 to-[#142746]/74 text-white p-5 hover:border-[#16A8FF] transition-all cursor-pointer"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="space-y-1">
+                        <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#FF8A24]">
+                          <Sparkles className="h-3.5 w-3.5" />
+                          <span>Dedicated Remodel Planner</span>
+                        </div>
+                        <div className="text-lg font-extrabold">Full Renovation / Remodel</div>
+                        <p className="text-xs text-[#EAF2FF]/80 leading-relaxed">
+                          Planning a kitchen, bathroom, basement, or whole-home remodel? Enter your
+                          project type, rough measurements, and notes for an instant renovation
+                          range.
+                        </p>
+                      </div>
+                      <ArrowRight className="h-5 w-5 text-[#16A8FF] shrink-0 mt-1" />
+                    </div>
+                  </button>
                 </div>
-              </button>
+              )}
+
+              {/* TAB 3: INLINE QUICK BALLPARK CALCULATOR (MERGED FROM EZ ESTIMATOR LITE) */}
+              {step1Tab === 'quick' && activeQuickFolder && (
+                <div className="space-y-4">
+                  <div>
+                    <h3 className="font-display-thdr text-xl sm:text-2xl font-extrabold text-white">
+                      Quick Ballpark Calculator
+                    </h3>
+                    <p className="text-xs sm:text-sm text-[#EAF2FF]/80 mt-1">
+                      Get an instant planning range across our full Price Book, then load it into
+                      the editable estimator or request a quote.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuickSide('interior');
+                        const first = serviceFolders.find((f) => f.side === 'interior');
+                        if (first) {
+                          setQuickFolderId(first.folderId);
+                          setQuickQty(first.quickCalcDefaultQty);
+                        }
+                      }}
+                      className={`min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
+                        quickSide === 'interior'
+                          ? 'bg-[#075BFF] border-[#16A8FF] text-white'
+                          : 'bg-[#071329]/70 border-[#244675] text-[#8CCBFF] hover:border-[#16A8FF]'
+                      }`}
+                    >
+                      <Home className="h-4 w-4 shrink-0" />
+                      <span>Interior</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuickSide('exterior');
+                        const first = serviceFolders.find((f) => f.side === 'exterior');
+                        if (first) {
+                          setQuickFolderId(first.folderId);
+                          setQuickQty(first.quickCalcDefaultQty);
+                        }
+                      }}
+                      className={`min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
+                        quickSide === 'exterior'
+                          ? 'bg-[#075BFF] border-[#16A8FF] text-white'
+                          : 'bg-[#071329]/70 border-[#244675] text-[#8CCBFF] hover:border-[#16A8FF]'
+                      }`}
+                    >
+                      <Trees className="h-4 w-4 shrink-0" />
+                      <span>Exterior</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="unified-quick-service"
+                      className="block text-xs font-bold uppercase tracking-wider text-[#8CCBFF]"
+                    >
+                      Select Service Category
+                    </label>
+                    <select
+                      id="unified-quick-service"
+                      value={activeQuickFolder.folderId}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setQuickFolderId(nextId);
+                        const found = serviceFolders.find((f) => f.folderId === nextId);
+                        if (found) setQuickQty(found.quickCalcDefaultQty);
+                      }}
+                      className="w-full min-h-[44px] rounded-xl border border-[#244675] bg-[#071329]/90 px-3.5 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-[#16A8FF]"
+                    >
+                      {quickSideFolders.map((folder) => (
+                        <option
+                          key={folder.folderId}
+                          value={folder.folderId}
+                          className="bg-[#071329] text-white"
+                        >
+                          {folder.title} — {folder.shortTagline}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="rounded-2xl border border-[#244675] bg-[#071329]/70 p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <label
+                        htmlFor="unified-quick-qty"
+                        className="text-xs font-bold text-[#EAF2FF] flex items-center gap-1.5"
+                      >
+                        <Ruler className="h-3.5 w-3.5 text-[#16A8FF] shrink-0" />
+                        <span>{activeQuickFolder.quickCalcUnitLabel}</span>
+                      </label>
+                      <input
+                        id="unified-quick-qty"
+                        type="number"
+                        min={activeQuickFolder.quickCalcMinQty}
+                        max={activeQuickFolder.quickCalcMaxQty * 2}
+                        step={activeQuickFolder.quickCalcStep}
+                        value={quickQty}
+                        onChange={(e) => {
+                          const n = Number(e.target.value);
+                          setQuickQty(
+                            Number.isFinite(n) && n >= 1 ? n : activeQuickFolder.quickCalcMinQty
+                          );
+                        }}
+                        className="w-24 rounded-lg border border-[#244675] bg-[#0B1F45] px-2.5 py-1.5 text-right font-mono text-sm font-extrabold text-white focus:outline-none focus:border-[#16A8FF]"
+                      />
+                    </div>
+                    <input
+                      type="range"
+                      aria-label={activeQuickFolder.quickCalcUnitLabel}
+                      min={activeQuickFolder.quickCalcMinQty}
+                      max={activeQuickFolder.quickCalcMaxQty}
+                      step={activeQuickFolder.quickCalcStep}
+                      value={Math.min(
+                        activeQuickFolder.quickCalcMaxQty,
+                        Math.max(activeQuickFolder.quickCalcMinQty, quickQty)
+                      )}
+                      onChange={(e) => setQuickQty(Number(e.target.value))}
+                      className="w-full accent-[#FF8A24] cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    {QUICK_FINISH_TIERS.map((tier) => {
+                      const active = quickTier === tier.id;
+                      return (
+                        <button
+                          key={tier.id}
+                          type="button"
+                          onClick={() => setQuickTier(tier.id)}
+                          className={`rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
+                            active
+                              ? 'bg-[#075BFF]/25 border-[#16A8FF] text-white'
+                              : 'bg-[#071329]/65 border-[#244675] text-[#EAF2FF]/80 hover:border-[#16A8FF]/70'
+                          }`}
+                        >
+                          <div className="text-xs font-extrabold text-white">{tier.label}</div>
+                          <div className="text-[10px] text-[#8CCBFF] mt-0.5 leading-snug">
+                            {tier.note}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="rounded-2xl border border-[#FF8A24]/60 bg-gradient-to-br from-[#142746] to-[#071329] p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-display-thdr font-bold uppercase tracking-[0.16em] text-[#FF8A24]">
+                        Preliminary Ballpark Range
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuickQty(activeQuickFolder.quickCalcDefaultQty);
+                          setQuickTier('midrange');
+                        }}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#8CCBFF] hover:text-white cursor-pointer"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        <span>Reset</span>
+                      </button>
+                    </div>
+                    <div className="font-mono text-2xl sm:text-3xl font-black text-white tabular-nums tracking-tight">
+                      {EstimatorEngine.formatMoney(quickRange.low, currencySymbol)}
+                      <span className="text-[#8CCBFF] mx-2">–</span>
+                      {EstimatorEngine.formatMoney(quickRange.high, currencySymbol)}
+                    </div>
+                    <div className="text-[11px] text-[#EAF2FF]/80">
+                      Planning estimate for {activeQuickFolder.title}. Load into the editable
+                      estimator below for exact room dimensions or submit directly.
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleLoadQuickIntoEditable}
+                      className="flex-1 min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl thdr-btn-electric font-display-thdr font-extrabold text-xs uppercase tracking-wider cursor-pointer"
+                    >
+                      <Ruler className="h-4 w-4 shrink-0" />
+                      <span>Load Into Editable Estimator</span>
+                      <ArrowRight className="h-4 w-4 shrink-0" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSendQuickBallparkQuote}
+                      className="sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl thdr-btn-orange font-display-thdr font-extrabold text-xs uppercase tracking-wider cursor-pointer"
+                    >
+                      <span>Request Quote</span>
+                      <ArrowRight className="h-4 w-4 shrink-0" />
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -1785,11 +2349,11 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="font-display-thdr text-xl sm:text-2xl font-extrabold text-[#0F172A]">
+                  <h3 className="font-display-thdr text-xl sm:text-2xl font-extrabold text-white">
                     2. Choose your {input.side === 'exterior' ? 'Exterior' : 'Interior'} category
                   </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 mt-1">
-                    Select the primary project category below.
+                  <p className="text-xs sm:text-sm text-[#EAF2FF]/80 mt-1">
+                    Select any service from our live Price Book below.
                   </p>
                 </div>
                 <div className="inline-flex rounded-xl border border-[#244675] bg-[#071329]/85 p-0.5 text-xs font-bold">
@@ -1868,13 +2432,78 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
           {/* STEP 3: PROJECT INFO & MEASUREMENTS */}
           {step === 3 && (
             <div className="space-y-5">
+              {aiContext && (
+                <div className="rounded-2xl border border-[#16A8FF]/55 bg-gradient-to-br from-[#0B1F45]/95 to-[#142746]/88 p-4 space-y-2.5 shadow-[0_0_20px_rgba(7,91,255,0.2)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="inline-flex items-center gap-2">
+                      <Sparkles className="h-4 w-4 text-[#FF8A24] shrink-0" />
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-[#8CCBFF]">
+                        AI-Prepared Estimate · Everything Below Is Editable
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3 text-[11px] font-bold">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStep1Tab('ai');
+                          setStep(1);
+                        }}
+                        className="text-[#8CCBFF] hover:text-white underline cursor-pointer"
+                      >
+                        Re-run AI Guide
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAiContext(null)}
+                        aria-label="Dismiss AI summary banner"
+                        className="text-[#8CCBFF] hover:text-white cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  <p className="text-xs sm:text-sm text-white font-semibold leading-relaxed">
+                    {aiContext.friendlySummary}
+                  </p>
+                  {aiContext.whatIsNeededChecklist.length > 0 && (
+                    <div className="pt-1.5 border-t border-[#244675] space-y-1">
+                      <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#FF8A24]">
+                        <ClipboardList className="h-3.5 w-3.5" />
+                        <span>What&apos;s Typically Included / Needed</span>
+                      </div>
+                      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-[11px] text-[#EAF2FF]/90">
+                        {aiContext.whatIsNeededChecklist.map((item, idx) => (
+                          <li key={idx} className="flex items-start gap-1.5">
+                            <Check className="h-3 w-3 text-[#16A8FF] shrink-0 mt-0.5" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {estimate.hasValidMeasurements && (
+                    <div className="pt-1 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setStep(4)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#FF8A24] hover:bg-[#D96A16] text-white text-[11px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors"
+                      >
+                        <span>Looks Good — Go to Final Review</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-display-thdr text-xl sm:text-2xl font-extrabold text-white">
                     3. {activeCategory.label} — Details &amp; Measurements
                   </h3>
                   <p className="text-xs text-[#EAF2FF]/80 mt-0.5">
-                    Enter your measurements in feet. Your Live Estimate Preview updates immediately.
+                    Review or edit any dimensions below. Your Live Estimate Preview updates
+                    immediately.
                   </p>
                 </div>
                 <button

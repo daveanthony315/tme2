@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
   Calculator,
@@ -37,6 +37,7 @@ export const EstimatorScreen: React.FC<{
     takeoff,
     palette,
     settings,
+    priceBook,
     setEstimateSide,
     addRoom,
     setDraftField,
@@ -53,12 +54,28 @@ export const EstimatorScreen: React.FC<{
   const effectiveDocType = modeDocType ?? draft.docType;
   const isProposal = effectiveDocType === DocumentType.PROPOSAL;
 
-  const sideCategories =
-    selectedSide === EstimateSide.EXTERIOR
-      ? EstimateCatalog.EXTERIOR_SERVICES
-      : selectedSide === EstimateSide.INTERIOR
-        ? EstimateCatalog.INTERIOR_SERVICES
-        : [];
+  const sideCategories = useMemo(() => {
+    if (!selectedSide) return [];
+    const base =
+      selectedSide === EstimateSide.EXTERIOR
+        ? [...EstimateCatalog.EXTERIOR_SERVICES]
+        : [...EstimateCatalog.INTERIOR_SERVICES];
+    const seen = new Set(base.map((c) => c.toLowerCase()));
+    for (const item of priceBook) {
+      const cat = item.category.trim();
+      if (!cat) continue;
+      const isExt =
+        item.marketSection.toLowerCase().includes('exterior') ||
+        EstimateCatalog.EXTERIOR_SERVICES.some((s) => s.toLowerCase() === cat.toLowerCase());
+      const matchesSide =
+        selectedSide === EstimateSide.EXTERIOR ? isExt : !isExt;
+      if (matchesSide && !seen.has(cat.toLowerCase())) {
+        seen.add(cat.toLowerCase());
+        base.push(cat);
+      }
+    }
+    return base;
+  }, [selectedSide, priceBook]);
 
   const totalSelectedSubcategories = selectedCategories.reduce(
     (sum, cat) => sum + (selectedSubcategories[cat]?.length ?? 0),
@@ -371,8 +388,17 @@ export const EstimatorScreen: React.FC<{
                   </div>
 
                   {selectedCategories.map((category) => {
-                    const subcategories =
+                    const catalogSubs =
                       EstimateCatalog.SERVICE_DEFINITIONS[category]?.subcategories ?? [];
+                    const seenSubs = new Set(catalogSubs.map((s) => s.toLowerCase()));
+                    const extraPbSubs = EstimatorEngine.pbItemsForService(category, priceBook)
+                      .map((it) => it.item.trim())
+                      .filter((name) => {
+                        if (!name || seenSubs.has(name.toLowerCase())) return false;
+                        seenSubs.add(name.toLowerCase());
+                        return true;
+                      });
+                    const subcategories = [...catalogSubs, ...extraPbSubs];
                     const picked = selectedSubcategories[category] ?? [];
                     const activeColor =
                       selectedSide === EstimateSide.EXTERIOR

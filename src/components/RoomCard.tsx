@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useEstimator } from '../context/EstimatorContext';
 import {
@@ -22,6 +22,7 @@ export const RoomCard: React.FC<{ room: EstimateRoom }> = ({ room }) => {
   const {
     palette,
     settings,
+    priceBook,
     updateRoom,
     removeRoom,
     toggleRoomExpanded,
@@ -39,9 +40,24 @@ export const RoomCard: React.FC<{ room: EstimateRoom }> = ({ room }) => {
       : isExterior
         ? 'Exterior Area'
         : 'Interior Area');
-  const availableServices = isExterior
-    ? EstimateCatalog.EXTERIOR_SERVICES
-    : EstimateCatalog.INTERIOR_SERVICES;
+  const availableServices = useMemo(() => {
+    const base = isExterior
+      ? [...EstimateCatalog.EXTERIOR_SERVICES]
+      : [...EstimateCatalog.INTERIOR_SERVICES];
+    const seen = new Set(base.map((c) => c.toLowerCase()));
+    for (const item of priceBook) {
+      const cat = item.category.trim();
+      if (!cat) continue;
+      const itemIsExt =
+        item.marketSection.toLowerCase().includes('exterior') ||
+        EstimateCatalog.EXTERIOR_SERVICES.some((s) => s.toLowerCase() === cat.toLowerCase());
+      if (itemIsExt === isExterior && !seen.has(cat.toLowerCase())) {
+        seen.add(cat.toLowerCase());
+        base.push(cat);
+      }
+    }
+    return base;
+  }, [isExterior, priceBook]);
 
   const roomTotal = room.services.reduce((sum, svc) => {
     const sel = room.serviceSelections[svc];
