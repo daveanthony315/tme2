@@ -1,5 +1,6 @@
-// Official House DR brand & artwork assets verified on disk under /public/assets/branding/
-export const DEFAULT_BRAND_HERO_HEADER = '/assets/branding/house_dr_hero_header.jpg';
+// Official House DR brand & artwork assets verified on disk under /public/assets/
+export const DEFAULT_BRAND_HERO_HEADER =
+  '/assets/aistudio/Untitled_-_November_29__2026_at_20.22.46-7_d59aa949.png';
 
 export const DEFAULT_BRAND_PDF_HEADER = '/assets/branding/house_dr_pdf_header_flat_2d.jpg';
 

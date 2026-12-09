@@ -85,6 +85,7 @@ export default defineConfig(() => {
         workbox: {
           maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globIgnores: ['assets/aistudio/**'],
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
             {
@@ -116,12 +117,12 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /\/assets\/aistudio\/.*\.gif$/i,
+              urlPattern: /\/assets\/aistudio\/.*\.(?:gif|png|jpe?g|webp)$/i,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'field-app-splash-cache',
+                cacheName: 'aistudio-media-cache',
                 expiration: {
-                  maxEntries: 4,
+                  maxEntries: 12,
                   maxAgeSeconds: 60 * 60 * 24 * 90,
                 },
                 cacheableResponse: {

@@ -867,23 +867,21 @@ export const PublicWebsiteView: React.FC = () => {
                 id="hero"
                 className="relative overflow-hidden border-b border-[#244675]/80"
               >
-                <div className="relative z-10 max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8 pt-4 sm:pt-6">
+                <div className="relative z-10 w-full px-2.5 sm:px-4 pt-3 sm:pt-4">
                   <div
-                    className="thdr-top-card relative overflow-hidden rounded-2xl shadow-xl"
+                    className="thdr-top-card relative w-full overflow-hidden rounded-2xl bg-[#071329]"
                     style={{
-                      border: '1.5px solid #244675',
+                      border: '2px solid #244675',
                       boxShadow:
-                        '0 0 0 1px rgba(22, 168, 255, 0.25), 0 14px 32px rgba(3, 10, 24, 0.45)',
+                        '0 0 0 1px rgba(22, 168, 255, 0.35), 0 16px 36px rgba(3, 10, 24, 0.52)',
                     }}
                   >
-                    <div className="relative w-full bg-[#071329]/70">
-                      <img
-                        src={resolvedHeroBannerUrl}
-                        alt={`${publicProfile.companyName} — ${publicProfile.tagline || 'The Right Prescription for Your Home.'}`}
-                        referrerPolicy="no-referrer"
-                        className="block w-full h-auto object-contain"
-                      />
-                    </div>
+                    <img
+                      src={resolvedHeroBannerUrl}
+                      alt={`${publicProfile.companyName} — ${publicProfile.tagline || 'The Right Prescription for Your Home.'}`}
+                      referrerPolicy="no-referrer"
+                      className="block w-full h-auto"
+                    />
                   </div>
                 </div>
 
