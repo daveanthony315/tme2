@@ -15,6 +15,7 @@ import {
   LogIn,
   LogOut,
   Menu,
+  MessageSquare,
   Ruler,
   Settings,
   Shield,
@@ -59,6 +60,7 @@ import {
 import { AdminReportsSection } from './AdminReportsSection';
 import { AdminTimeManagementSection } from './AdminTimeManagementSection';
 import { AdminCrewHubSection } from './AdminCrewHubSection';
+import { RegistrationCommsPanel } from './RegistrationCommsPanel';
 import { GoogleWorkspaceHub } from '../../components/GoogleWorkspaceHub';
 
 interface NavGroup {
@@ -98,7 +100,10 @@ const ADMIN_NAV_GROUPS: NavGroup[] = [
   },
   {
     groupLabel: 'Configuration',
-    items: [{ id: 'settings', label: 'Settings', icon: Settings }],
+    items: [
+      { id: 'owner_comms', label: 'Owner Messages', icon: MessageSquare },
+      { id: 'settings', label: 'Settings', icon: Settings },
+    ],
   },
 ];
 
@@ -116,6 +121,7 @@ const SECTION_TITLES: Record<WebAdminSection, string> = {
   time_management: 'Time Management',
   crew_hub: 'Crew Communications & Checklists',
   reports: 'Financial Reports & Expenses',
+  owner_comms: 'Platform Owner Messages',
   settings: 'Settings & Storefront',
 };
 
@@ -123,6 +129,7 @@ export const WebAdminShell: React.FC = () => {
   const {
     adminSection,
     setAdminSection,
+    setOwnerSection,
     setMode,
     user,
     authReady,
@@ -141,6 +148,7 @@ export const WebAdminShell: React.FC = () => {
     tenants,
     switchActiveTenant,
     launchStandaloneFieldApp,
+    launchFieldAppVariant,
   } = useCloudPlatform();
   const { cloudSyncState, liveSettings, palette, ensureDraftDocType } = useEstimator();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -392,6 +400,8 @@ export const WebAdminShell: React.FC = () => {
         return <AdminCrewHubSection />;
       case 'reports':
         return <AdminReportsSection />;
+      case 'owner_comms':
+        return <RegistrationCommsPanel />;
       case 'settings':
         return <AdminSettingsSection />;
       default:
@@ -517,7 +527,10 @@ export const WebAdminShell: React.FC = () => {
           >
             <button
               type="button"
-              onClick={() => setMode('platform_owner')}
+              onClick={() => {
+                setOwnerSection('overview');
+                setMode('platform_owner');
+              }}
               className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-extrabold cursor-pointer transition-opacity hover:opacity-90"
               style={{
                 backgroundColor: ColorHexCodec.hexWithAlpha(palette.accent, 0.2),
@@ -526,7 +539,7 @@ export const WebAdminShell: React.FC = () => {
               }}
             >
               <Shield className="h-4 w-4 shrink-0" style={{ color: palette.accent }} />
-              Platform Owner Console
+              Owner Opening Dashboard
             </button>
             {tenants.length > 1 && (
               <select
@@ -565,7 +578,19 @@ export const WebAdminShell: React.FC = () => {
           }}
         >
           <Smartphone className="h-4 w-4 shrink-0" style={{ color: palette.accent }} />
-          Standalone Field App
+          Full Field App
+        </button>
+        <button
+          type="button"
+          onClick={() => launchFieldAppVariant('employee_light')}
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-semibold cursor-pointer transition-opacity hover:opacity-85"
+          style={{
+            borderColor: palette.outlineSubtle,
+            color: palette.textPrimary,
+          }}
+        >
+          <Users className="h-4 w-4 shrink-0" style={{ color: palette.brandHighlight }} />
+          Employee Light App
         </button>
         <button
           type="button"

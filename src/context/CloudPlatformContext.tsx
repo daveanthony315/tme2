@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   collection,
@@ -7,6 +7,7 @@ import {
   getDoc,
   getDocFromServer,
   getDocs,
+  limit,
   onSnapshot,
   query,
   serverTimestamp,
@@ -34,6 +35,7 @@ import {
   EmployeeRecord,
   ExpenseCategory,
   ExpenseRecord,
+  FieldAppLaunchVariant,
   FOUNDING_TENANT_DOMAIN,
   FOUNDING_TENANT_ID,
   GalleryPhotoRecord,
@@ -52,6 +54,12 @@ import {
   QuoteLeadSource,
   QuoteRequestLead,
   QuoteRequestStatus,
+  RegistrationCommCategory,
+  RegistrationCommRecord,
+  RegistrationCommStatus,
+  RegistrationLayerHealth,
+  RegistrationLayerMetric,
+  RegistrationLayerReport,
   SharedProposalRoomSummary,
   SharedProposalSnapshot,
   slugifyTenantId,
@@ -59,6 +67,7 @@ import {
   TenantMemberRecord,
   TenantMemberRole,
   TenantRecord,
+  TenantRegistrationAuditRow,
   TimeEntryRecord,
   UserMembershipSummary,
   WebAdminSection,
@@ -119,6 +128,8 @@ function parseInitialRouteFromUrl(): {
   tenantSlug: string | null;
   standaloneField: boolean;
   lockedToFieldHost: boolean;
+  hasExplicitRoute: boolean;
+  fieldVariant: FieldAppLaunchVariant;
 } {
   try {
     const params = new URLSearchParams(window.location.search);
@@ -139,6 +150,8 @@ function parseInitialRouteFromUrl(): {
       params.get('launch') === 'field' ||
       pathname === '/field' ||
       pathname === '/app';
+    const fieldVariant: FieldAppLaunchVariant =
+      params.get('variant') === 'light' ? 'employee_light' : 'full';
 
     if (params.get('privacy') === '1') {
       return {
@@ -147,6 +160,8 @@ function parseInitialRouteFromUrl(): {
         tenantSlug,
         standaloneField: false,
         lockedToFieldHost,
+        hasExplicitRoute: true,
+        fieldVariant: 'full',
       };
     }
 
@@ -158,6 +173,8 @@ function parseInitialRouteFromUrl(): {
         tenantSlug,
         standaloneField: false,
         lockedToFieldHost,
+        hasExplicitRoute: true,
+        fieldVariant: 'full',
       };
     }
 
@@ -169,6 +186,8 @@ function parseInitialRouteFromUrl(): {
         tenantSlug,
         standaloneField: false,
         lockedToFieldHost,
+        hasExplicitRoute: true,
+        fieldVariant: 'full',
       };
     }
     if (!nativeApp && modeParam === 'admin') {
@@ -178,6 +197,19 @@ function parseInitialRouteFromUrl(): {
         tenantSlug,
         standaloneField: false,
         lockedToFieldHost,
+        hasExplicitRoute: true,
+        fieldVariant: 'full',
+      };
+    }
+    if (!nativeApp && modeParam === 'site') {
+      return {
+        mode: 'public_site',
+        shareId: null,
+        tenantSlug,
+        standaloneField: false,
+        lockedToFieldHost,
+        hasExplicitRoute: true,
+        fieldVariant: 'full',
       };
     }
 
@@ -189,6 +221,8 @@ function parseInitialRouteFromUrl(): {
         tenantSlug,
         standaloneField: true,
         lockedToFieldHost,
+        hasExplicitRoute: true,
+        fieldVariant,
       };
     }
 
@@ -199,6 +233,8 @@ function parseInitialRouteFromUrl(): {
         tenantSlug,
         standaloneField: false,
         lockedToFieldHost: false,
+        hasExplicitRoute: true,
+        fieldVariant,
       };
     }
   } catch {
@@ -210,6 +246,8 @@ function parseInitialRouteFromUrl(): {
     tenantSlug: null,
     standaloneField: false,
     lockedToFieldHost: false,
+    hasExplicitRoute: false,
+    fieldVariant: 'full',
   };
 }
 
@@ -295,8 +333,10 @@ export interface CloudPlatformContextValue {
   domainBindings: DomainBindingRecord[];
   masterTemplates: MasterBrandingTemplate[];
   userMembership: UserMembershipSummary | null;
+  allUserMemberships: UserMembershipSummary[];
   tenantMembers: TenantMemberRecord[];
   tenantInvites: TenantInviteRecord[];
+  registrationComms: RegistrationCommRecord[];
   switchActiveTenant: (tenantId: string) => void;
 
   // Platform Owner Actions
@@ -332,17 +372,42 @@ export interface CloudPlatformContextValue {
       >
     >
   ) => Promise<void>;
+  deleteTenant: (tenantId: string) => Promise<void>;
   bindDomainToTenant: (hostname: string, tenantId: string) => Promise<void>;
   unbindDomain: (hostname: string) => Promise<void>;
   saveMasterTemplate: (template: MasterBrandingTemplate) => Promise<void>;
   deleteMasterTemplate: (templateId: string) => Promise<void>;
   applyMasterTemplateToTenant: (templateId: string, tenantId: string) => Promise<void>;
   migrateLegacyDataToFoundingTenant: () => Promise<LegacyMigrationReport>;
+  runRegistrationLayerAnalysis: () => Promise<RegistrationLayerReport>;
+
+  // Owner <-> Subscriber Registration Communications
+  sendRegistrationComm: (input: {
+    tenantId: string;
+    category: RegistrationCommCategory;
+    subject: string;
+    body: string;
+    recipientEmail?: string;
+    status?: RegistrationCommStatus;
+  }) => Promise<RegistrationCommRecord>;
+  updateRegistrationCommStatus: (commId: string, status: RegistrationCommStatus) => Promise<void>;
+  toggleRegistrationCommPinned: (commId: string) => Promise<void>;
+  deleteRegistrationComm: (commId: string) => Promise<void>;
 
   // Tenant Team & Invite Management (Platform Owner + Contractor Admin)
   inviteTenantMember: (
     tenantId: string,
     input: { email: string; displayName: string; role: TenantMemberRole }
+  ) => Promise<void>;
+  updateTenantMember: (
+    tenantId: string,
+    memberUid: string,
+    patch: { displayName?: string; role?: TenantMemberRole; active?: boolean }
+  ) => Promise<void>;
+  updateTenantInvite: (
+    tenantId: string,
+    inviteKey: string,
+    patch: { displayName?: string; role?: TenantMemberRole }
   ) => Promise<void>;
   toggleTenantMemberActive: (tenantId: string, memberUid: string) => Promise<void>;
   updateTenantMemberRole: (
@@ -356,6 +421,13 @@ export interface CloudPlatformContextValue {
   // Navigation Mode & Standalone Field App Launch
   mode: WorkspaceMode;
   setMode: (next: WorkspaceMode) => void;
+  fieldAppVariant: FieldAppLaunchVariant;
+  setFieldAppVariant: (variant: FieldAppLaunchVariant) => void;
+  launchFieldAppVariant: (
+    variant: FieldAppLaunchVariant,
+    tenantSlugOverride?: string,
+    standalone?: boolean
+  ) => void;
   isStandaloneFieldLaunch: boolean;
   isLockedStandaloneFieldHost: boolean;
   launchStandaloneFieldApp: (tenantSlugOverride?: string) => void;
@@ -518,10 +590,14 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isStandaloneFieldLaunch, setIsStandaloneFieldLaunch] = useState<boolean>(
     initial.standaloneField
   );
+  const [fieldAppVariant, setFieldAppVariant] = useState<FieldAppLaunchVariant>(
+    initial.fieldVariant
+  );
   const isLockedStandaloneFieldHost = initial.lockedToFieldHost;
   const [adminSection, setAdminSection] = useState<WebAdminSection>('dashboard');
-  const [ownerSection, setOwnerSection] = useState<PlatformOwnerSection>('contractors');
+  const [ownerSection, setOwnerSection] = useState<PlatformOwnerSection>('overview');
   const [activeShareId, setActiveShareId] = useState<string | null>(initial.shareId);
+  const ownerAutoLandedRef = useRef(false);
 
   const [activeTenantId, setActiveTenantId] = useState<string>(
     initial.tenantSlug || FOUNDING_TENANT_ID
@@ -554,6 +630,8 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
   const [masterTemplates, setMasterTemplates] = useState<MasterBrandingTemplate[]>(
     DEFAULT_MASTER_TEMPLATES
   );
+  const [allUserMemberships, setAllUserMemberships] = useState<UserMembershipSummary[]>([]);
+  const [registrationComms, setRegistrationComms] = useState<RegistrationCommRecord[]>([]);
 
   // User membership & active tenant member role (Master Gate)
   const [userMembership, setUserMembership] = useState<UserMembershipSummary | null>(null);
@@ -620,6 +698,16 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
   const canViewFinancials = isContractorAdmin;
   const canManageBranding = isContractorAdmin;
   const canManageTeam = isContractorAdmin;
+
+  // Owner-only automatic opening dashboard landing on default root visit (non-owners always land on live customer website)
+  useEffect(() => {
+    if (!authReady || ownerAutoLandedRef.current) return;
+    ownerAutoLandedRef.current = true;
+    if (isPlatformOwner && !initial.hasExplicitRoute) {
+      setOwnerSection('overview');
+      setModeState('platform_owner');
+    }
+  }, [authReady, isPlatformOwner, initial.hasExplicitRoute]);
 
   const activeTenant: TenantRecord = useMemo(() => {
     const found = tenants.find((t) => t.id === activeTenantId);
@@ -972,11 +1060,84 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       )
     );
 
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'userMemberships'), limit(200)),
+        (snap) => {
+          const rows: UserMembershipSummary[] = snap.docs.map((d) => {
+            const v = d.data();
+            return {
+              uid: String(v.uid ?? d.id),
+              email: String(v.email ?? ''),
+              tenantIds: Array.isArray(v.tenantIds) ? v.tenantIds.map(String) : [],
+              rolesByTenant:
+                v.rolesByTenant && typeof v.rolesByTenant === 'object'
+                  ? (v.rolesByTenant as Record<string, TenantMemberRole>)
+                  : {},
+              defaultTenantId: String(v.defaultTenantId ?? ''),
+            };
+          });
+          rows.sort((a, b) => a.email.localeCompare(b.email));
+          setAllUserMemberships(rows);
+        },
+        (error) => handleFirestoreError(error, OperationType.LIST, 'userMemberships')
+      )
+    );
+
     return () => {
       active = false;
       unsubs.forEach((u) => u());
     };
   }, [authReady, isPlatformOwner, user]);
+
+  // 4b. Registration Communications live feed (Platform Owner sees all; Contractor Admin sees own tenant)
+  useEffect(() => {
+    if (!authReady || !user || !isContractorAdmin) {
+      setRegistrationComms([]);
+      return;
+    }
+    const commsQ = isPlatformOwner
+      ? query(collection(db, 'registrationComms'), limit(150))
+      : query(
+          collection(db, 'registrationComms'),
+          where('tenantId', '==', activeTenantId),
+          limit(100)
+        );
+    const unsub = onSnapshot(
+      commsQ,
+      (snap) => {
+        const rows: RegistrationCommRecord[] = snap.docs.map((d) => {
+          const v = d.data();
+          const createdTs = v.createdAt?.toDate ? v.createdAt.toDate() : null;
+          return {
+            id: d.id,
+            tenantId: String(v.tenantId ?? ''),
+            companyName: String(v.companyName ?? ''),
+            senderUid: String(v.senderUid ?? ''),
+            senderEmail: String(v.senderEmail ?? ''),
+            senderName: String(v.senderName ?? ''),
+            senderRole: v.senderRole === 'platform_owner' ? 'platform_owner' : 'contractor_admin',
+            recipientEmail: String(v.recipientEmail ?? ''),
+            category: (v.category as RegistrationCommCategory) || 'registration',
+            subject: String(v.subject ?? ''),
+            body: String(v.body ?? ''),
+            status: (v.status as RegistrationCommStatus) || 'open',
+            pinned: Boolean(v.pinned ?? false),
+            createdAtLabel: createdTs ? createdTs.toLocaleString() : '',
+            createdAtMs: createdTs ? createdTs.getTime() : 0,
+          };
+        });
+        rows.sort(
+          (a, b) =>
+            Number(b.pinned) - Number(a.pinned) ||
+            (b.createdAtMs || 0) - (a.createdAtMs || 0)
+        );
+        setRegistrationComms(rows);
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'registrationComms')
+    );
+    return () => unsub();
+  }, [authReady, user, isContractorAdmin, isPlatformOwner, activeTenantId]);
 
   // 5. Non-Owner Verified User: Resolve membership, auto-claim pending invite for active tenant, and verify Master Gate role
   useEffect(() => {
@@ -1470,6 +1631,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       const keepStandalone = next === 'field_app' && (isStandaloneFieldLaunch || isLockedStandaloneFieldHost);
       if (next !== 'field_app') {
         setIsStandaloneFieldLaunch(false);
+        setFieldAppVariant('full');
       }
       try {
         const url = new URL(window.location.href);
@@ -1479,9 +1641,11 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         if (next === 'platform_owner') {
           url.searchParams.set('mode', 'owner');
           url.searchParams.delete('standalone');
+          url.searchParams.delete('variant');
         } else if (next === 'web_admin') {
           url.searchParams.set('mode', 'admin');
           url.searchParams.delete('standalone');
+          url.searchParams.delete('variant');
         } else if (next === 'field_app') {
           url.searchParams.set('mode', 'field');
           if (keepStandalone) url.searchParams.set('standalone', '1');
@@ -1489,10 +1653,12 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         } else if (next === 'privacy_policy') {
           url.searchParams.delete('mode');
           url.searchParams.delete('standalone');
+          url.searchParams.delete('variant');
           url.searchParams.set('privacy', '1');
         } else {
           url.searchParams.delete('mode');
           url.searchParams.delete('standalone');
+          url.searchParams.delete('variant');
         }
         window.history.replaceState({}, '', url.toString());
       } catch {
@@ -1502,13 +1668,18 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     [isStandaloneFieldLaunch, isLockedStandaloneFieldHost]
   );
 
-  const launchStandaloneFieldApp = useCallback(
-    (tenantSlugOverride?: string) => {
+  const launchFieldAppVariant = useCallback(
+    (
+      variant: FieldAppLaunchVariant,
+      tenantSlugOverride?: string,
+      standalone: boolean = false
+    ) => {
       const targetSlug = tenantSlugOverride ? slugifyTenantId(tenantSlugOverride) : activeTenantId;
       if (tenantSlugOverride && targetSlug !== activeTenantId) {
         setActiveTenantId(targetSlug);
       }
-      setIsStandaloneFieldLaunch(true);
+      setFieldAppVariant(variant);
+      setIsStandaloneFieldLaunch(standalone);
       setModeState('field_app');
       try {
         const url = new URL(window.location.href);
@@ -1516,7 +1687,10 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         url.searchParams.delete('privacy');
         url.searchParams.delete('launch');
         url.searchParams.set('mode', 'field');
-        url.searchParams.set('standalone', '1');
+        if (standalone) url.searchParams.set('standalone', '1');
+        else url.searchParams.delete('standalone');
+        if (variant === 'employee_light') url.searchParams.set('variant', 'light');
+        else url.searchParams.delete('variant');
         if (targetSlug === FOUNDING_TENANT_ID) url.searchParams.delete('tenant');
         else url.searchParams.set('tenant', targetSlug);
         window.history.replaceState({}, '', url.toString());
@@ -1527,14 +1701,23 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     [activeTenantId]
   );
 
+  const launchStandaloneFieldApp = useCallback(
+    (tenantSlugOverride?: string) => {
+      launchFieldAppVariant('full', tenantSlugOverride, true);
+    },
+    [launchFieldAppVariant]
+  );
+
   const exitStandaloneFieldMode = useCallback(
     (targetMode: WorkspaceMode = 'web_admin') => {
       setIsStandaloneFieldLaunch(false);
+      setFieldAppVariant('full');
       setModeState(targetMode);
       try {
         const url = new URL(window.location.href);
         url.searchParams.delete('standalone');
         url.searchParams.delete('launch');
+        url.searchParams.delete('variant');
         if (targetMode === 'web_admin') url.searchParams.set('mode', 'admin');
         else if (targetMode === 'platform_owner') url.searchParams.set('mode', 'owner');
         else if (targetMode === 'field_app') url.searchParams.set('mode', 'field');
@@ -1791,6 +1974,33 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     },
     [isPlatformOwner]
+  );
+
+  const deleteTenant = useCallback(
+    async (tenantId: string) => {
+      if (!isPlatformOwner) throw new Error('Platform Owner authorization required.');
+      if (tenantId === FOUNDING_TENANT_ID) {
+        throw new Error('The founding contractor workspace cannot be deleted.');
+      }
+      const path = `tenants/${tenantId}`;
+      try {
+        const batch = writeBatch(db);
+        // Remove all domain bindings associated with this subscriber
+        const tenantDomains = domainBindings.filter((b) => b.tenantId === tenantId);
+        for (const b of tenantDomains) {
+          batch.delete(doc(db, 'domainBindings', hostnameToDocId(b.hostname)));
+        }
+        batch.delete(doc(db, 'tenants', tenantId, 'public', 'storefront'));
+        batch.delete(doc(db, 'tenants', tenantId));
+        await batch.commit();
+        if (activeTenantId === tenantId) {
+          switchActiveTenant(FOUNDING_TENANT_ID);
+        }
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [isPlatformOwner, domainBindings, activeTenantId, switchActiveTenant]
   );
 
   const bindDomainToTenant = useCallback(
@@ -2079,38 +2289,113 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     [isContractorAdmin, isPlatformOwner, user]
   );
 
+  const updateTenantMember = useCallback(
+    async (
+      tenantId: string,
+      memberUid: string,
+      patch: { displayName?: string; role?: TenantMemberRole; active?: boolean }
+    ) => {
+      if (!isContractorAdmin) throw new Error('Administrator authorization required.');
+      if (patch.role !== undefined && !isPlatformOwner) {
+        throw new Error('Only the Platform Owner can change admin/field roles.');
+      }
+      const path = `tenants/${tenantId}/members/${memberUid}`;
+      const cleanPatch: Record<string, unknown> = { updatedAt: serverTimestamp() };
+      if (patch.displayName !== undefined) {
+        cleanPatch.displayName = clampStr(patch.displayName, 120) || 'Team Member';
+      }
+      if (patch.role !== undefined) {
+        cleanPatch.role = patch.role;
+      }
+      if (patch.active !== undefined) {
+        cleanPatch.active = Boolean(patch.active);
+      }
+      try {
+        await updateDoc(doc(db, 'tenants', tenantId, 'members', memberUid), cleanPatch);
+        // Sync userMemberships summary if Platform Owner changed role
+        if (isPlatformOwner && patch.role !== undefined) {
+          const memRef = doc(db, 'userMemberships', memberUid);
+          const memSnap = await getDoc(memRef);
+          if (memSnap.exists()) {
+            const v = memSnap.data();
+            const existingRoles =
+              v.rolesByTenant && typeof v.rolesByTenant === 'object'
+                ? { ...(v.rolesByTenant as Record<string, TenantMemberRole>) }
+                : {};
+            existingRoles[tenantId] = patch.role;
+            await updateDoc(memRef, {
+              rolesByTenant: existingRoles,
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+      }
+    },
+    [isContractorAdmin, isPlatformOwner]
+  );
+
+  const updateTenantInvite = useCallback(
+    async (
+      tenantId: string,
+      inviteKey: string,
+      patch: { displayName?: string; role?: TenantMemberRole }
+    ) => {
+      if (!isContractorAdmin || !user) throw new Error('Administrator authorization required.');
+      const existingInv = tenantInvites.find((inv) => inv.id === inviteKey && inv.tenantId === tenantId);
+      if (!existingInv) return;
+      const nextRole = patch.role ?? existingInv.role;
+      const nextDisplayName = clampStr(
+        patch.displayName !== undefined ? patch.displayName : existingInv.displayName,
+        120
+      );
+      if (!isPlatformOwner && nextRole === 'contractor_admin') {
+        throw new Error('Only the Platform Owner can assign Contractor Administrators.');
+      }
+      const path = `tenants/${tenantId}/invites/${inviteKey}`;
+      try {
+        if (nextRole !== existingInv.role) {
+          // Invite role is immutable on update in rules -> cleanly replace pending invite
+          await deleteDoc(doc(db, 'tenants', tenantId, 'invites', inviteKey));
+          await setDoc(doc(db, 'tenants', tenantId, 'invites', inviteKey), {
+            tenantId,
+            email: existingInv.email,
+            displayName: nextDisplayName || existingInv.email.split('@')[0],
+            role: nextRole,
+            status: 'pending',
+            invitedBy: user.email || user.uid,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await updateDoc(doc(db, 'tenants', tenantId, 'invites', inviteKey), {
+            displayName: nextDisplayName || existingInv.email.split('@')[0],
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+      }
+    },
+    [isContractorAdmin, isPlatformOwner, user, tenantInvites]
+  );
+
   const toggleTenantMemberActive = useCallback(
     async (tenantId: string, memberUid: string) => {
       if (!isContractorAdmin) throw new Error('Administrator authorization required.');
       const target = tenantMembers.find((m) => m.uid === memberUid && m.tenantId === tenantId);
       if (!target) return;
-      const path = `tenants/${tenantId}/members/${memberUid}`;
-      try {
-        await updateDoc(doc(db, 'tenants', tenantId, 'members', memberUid), {
-          active: !target.active,
-          updatedAt: serverTimestamp(),
-        });
-      } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, path);
-      }
+      await updateTenantMember(tenantId, memberUid, { active: !target.active });
     },
-    [isContractorAdmin, tenantMembers]
+    [isContractorAdmin, tenantMembers, updateTenantMember]
   );
 
   const updateTenantMemberRole = useCallback(
     async (tenantId: string, memberUid: string, role: TenantMemberRole) => {
-      if (!isPlatformOwner) throw new Error('Only the Platform Owner can change admin/field roles.');
-      const path = `tenants/${tenantId}/members/${memberUid}`;
-      try {
-        await updateDoc(doc(db, 'tenants', tenantId, 'members', memberUid), {
-          role,
-          updatedAt: serverTimestamp(),
-        });
-      } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, path);
-      }
+      await updateTenantMember(tenantId, memberUid, { role });
     },
-    [isPlatformOwner]
+    [updateTenantMember]
   );
 
   const revokeTenantMember = useCallback(
@@ -2138,6 +2423,426 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     },
     [isContractorAdmin]
   );
+
+  // ===========================================================================
+  // OWNER <-> SUBSCRIBER REGISTRATION COMMUNICATIONS
+  // ===========================================================================
+  const sendRegistrationComm = useCallback(
+    async (input: {
+      tenantId: string;
+      category: RegistrationCommCategory;
+      subject: string;
+      body: string;
+      recipientEmail?: string;
+      status?: RegistrationCommStatus;
+    }): Promise<RegistrationCommRecord> => {
+      if (!isContractorAdmin || !user) {
+        throw new Error('Administrator authorization required.');
+      }
+      const targetTenant = tenants.find((t) => t.id === input.tenantId) || activeTenant;
+      const id = makeSafeDocId('rcomm');
+      const senderRole: 'platform_owner' | 'contractor_admin' = isPlatformOwner
+        ? 'platform_owner'
+        : 'contractor_admin';
+      const status: RegistrationCommStatus = isPlatformOwner
+        ? input.status || 'awaiting_subscriber'
+        : 'open';
+      const record: RegistrationCommRecord = {
+        id,
+        tenantId: targetTenant.id,
+        companyName: clampStr(targetTenant.companyName, 140) || targetTenant.id,
+        senderUid: user.uid,
+        senderEmail: clampStr(user.email || PLATFORM_OWNER_EMAIL, 180).toLowerCase(),
+        senderName:
+          clampStr(user.displayName || (isPlatformOwner ? 'Platform Owner' : 'Subscriber Admin'), 120) ||
+          'Platform User',
+        senderRole,
+        recipientEmail: clampStr(
+          input.recipientEmail || (isPlatformOwner ? targetTenant.ownerEmail : PLATFORM_OWNER_EMAIL),
+          180
+        ).toLowerCase(),
+        category: input.category,
+        subject: clampStr(input.subject, 160) || 'Registration Update',
+        body: clampStr(input.body, 2000),
+        status,
+        pinned: false,
+        createdAtLabel: new Date().toLocaleString(),
+        createdAtMs: Date.now(),
+      };
+      const path = `registrationComms/${id}`;
+      try {
+        await setDoc(doc(db, 'registrationComms', id), {
+          tenantId: record.tenantId,
+          companyName: record.companyName,
+          senderUid: record.senderUid,
+          senderEmail: record.senderEmail,
+          senderName: record.senderName,
+          senderRole: record.senderRole,
+          recipientEmail: record.recipientEmail,
+          category: record.category,
+          subject: record.subject,
+          body: record.body,
+          status: record.status,
+          pinned: false,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, path);
+      }
+      return record;
+    },
+    [isContractorAdmin, isPlatformOwner, user, tenants, activeTenant]
+  );
+
+  const updateRegistrationCommStatus = useCallback(
+    async (commId: string, status: RegistrationCommStatus) => {
+      if (!isContractorAdmin) throw new Error('Administrator authorization required.');
+      const path = `registrationComms/${commId}`;
+      try {
+        await updateDoc(doc(db, 'registrationComms', commId), {
+          status,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+      }
+    },
+    [isContractorAdmin]
+  );
+
+  const toggleRegistrationCommPinned = useCallback(
+    async (commId: string) => {
+      if (!isPlatformOwner) throw new Error('Platform Owner authorization required.');
+      const target = registrationComms.find((c) => c.id === commId);
+      if (!target) return;
+      const path = `registrationComms/${commId}`;
+      try {
+        await updateDoc(doc(db, 'registrationComms', commId), {
+          pinned: !target.pinned,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+      }
+    },
+    [isPlatformOwner, registrationComms]
+  );
+
+  const deleteRegistrationComm = useCallback(
+    async (commId: string) => {
+      if (!isPlatformOwner) throw new Error('Platform Owner authorization required.');
+      const path = `registrationComms/${commId}`;
+      try {
+        await deleteDoc(doc(db, 'registrationComms', commId));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [isPlatformOwner]
+  );
+
+  // ===========================================================================
+  // LIVE 5-LAYER REGISTRATION ARCHITECTURE ANALYSIS (PLATFORM OWNER ONLY)
+  // ===========================================================================
+  const runRegistrationLayerAnalysis = useCallback(async (): Promise<RegistrationLayerReport> => {
+    if (!isPlatformOwner) {
+      throw new Error('Platform Owner authorization required to run registration layer analysis.');
+    }
+
+    const analyzedTenants = tenants.slice(0, 40);
+    const tenantIdSet = new Set(analyzedTenants.map((t) => t.id));
+    const orphanDomains = domainBindings.filter((b) => !tenantIdSet.has(b.tenantId));
+
+    const perTenantResults = await Promise.all(
+      analyzedTenants.map(async (tenant): Promise<TenantRegistrationAuditRow> => {
+        const [membersSnap, invitesSnap, storefrontSnap] = await Promise.all([
+          getDocs(query(collection(db, 'tenants', tenant.id, 'members'), limit(100))),
+          getDocs(query(collection(db, 'tenants', tenant.id, 'invites'), limit(100))),
+          getDoc(doc(db, 'tenants', tenant.id, 'public', 'storefront')),
+        ]);
+
+        let activeMembers = 0;
+        let pausedMembers = 0;
+        let adminCount = 0;
+        let fieldCrewCount = 0;
+
+        membersSnap.docs.forEach((d) => {
+          const v = d.data();
+          const isActive = Boolean(v.active ?? true);
+          if (isActive) activeMembers++;
+          else pausedMembers++;
+          if (v.role === 'contractor_admin') adminCount++;
+          else fieldCrewCount++;
+        });
+
+        let pendingInvites = 0;
+        let claimedInvites = 0;
+        invitesSnap.docs.forEach((d) => {
+          const v = d.data();
+          if (v.status === 'claimed') claimedInvites++;
+          else pendingInvites++;
+        });
+
+        const tenantDomains = domainBindings.filter((b) => b.tenantId === tenant.id && b.active);
+        const storefrontReady = storefrontSnap.exists();
+        const openComms = registrationComms.filter(
+          (c) => c.tenantId === tenant.id && c.status !== 'resolved'
+        ).length;
+
+        const issues: string[] = [];
+        let score = 100;
+
+        if (tenant.licenseStatus === 'suspended') {
+          issues.push('License suspended');
+          score -= 35;
+        } else if (tenant.licenseStatus === 'trial') {
+          issues.push('Trial license active');
+          score -= 5;
+        }
+        if (!tenant.ownerEmail) {
+          issues.push('Missing subscriber owner email');
+          score -= 20;
+        }
+        if (tenant.id !== FOUNDING_TENANT_ID && adminCount === 0) {
+          if (pendingInvites > 0) {
+            issues.push('Admin invite still unclaimed');
+            score -= 15;
+          } else {
+            issues.push('No Contractor Admin assigned or invited');
+            score -= 25;
+          }
+        }
+        if (activeMembers > tenant.seatLimit) {
+          issues.push(`Over seat limit (${activeMembers}/${tenant.seatLimit})`);
+          score -= 20;
+        }
+        if (tenant.primaryDomain && tenantDomains.length === 0) {
+          issues.push('Primary domain not bound in /domainBindings');
+          score -= 15;
+        }
+        if (!storefrontReady) {
+          issues.push('Public storefront document missing');
+          score -= 15;
+        }
+
+        return {
+          tenantId: tenant.id,
+          companyName: tenant.companyName,
+          slug: tenant.slug,
+          licenseStatus: tenant.licenseStatus,
+          planTier: tenant.planTier,
+          ownerEmail: tenant.ownerEmail,
+          primaryDomain: tenant.primaryDomain,
+          boundDomainsCount: tenantDomains.length,
+          storefrontReady,
+          activeMembers,
+          pausedMembers,
+          adminCount,
+          fieldCrewCount,
+          seatLimit: tenant.seatLimit,
+          pendingInvites,
+          claimedInvites,
+          openComms,
+          readinessScore: Math.max(0, Math.min(100, score)),
+          issues,
+        };
+      })
+    );
+
+    const activeTenants = analyzedTenants.filter((t) => t.licenseStatus === 'active').length;
+    const trialTenants = analyzedTenants.filter((t) => t.licenseStatus === 'trial').length;
+    const suspendedTenants = analyzedTenants.filter((t) => t.licenseStatus === 'suspended').length;
+    const totalActiveSeats = perTenantResults.reduce((s, r) => s + r.activeMembers, 0);
+    const totalSeatCapacity = perTenantResults.reduce((s, r) => s + r.seatLimit, 0);
+    const totalPendingInvites = perTenantResults.reduce((s, r) => s + r.pendingInvites, 0);
+    const totalClaimedInvites = perTenantResults.reduce((s, r) => s + r.claimedInvites, 0);
+    const totalInvites = totalPendingInvites + totalClaimedInvites;
+    const inviteClaimRatePct =
+      totalInvites > 0 ? Math.round((totalClaimedInvites / totalInvites) * 100) : 100;
+
+    const healthFromScore = (score: number): RegistrationLayerHealth =>
+      score >= 85 ? 'healthy' : score >= 60 ? 'warning' : 'critical';
+
+    // Layer 1: Provisioning & Licensing
+    const missingEmailCount = perTenantResults.filter((r) => !r.ownerEmail).length;
+    const l1Score = Math.max(
+      20,
+      100 - missingEmailCount * 15 - suspendedTenants * 10
+    );
+    const l1Findings: string[] = [];
+    if (missingEmailCount > 0) {
+      l1Findings.push(`${missingEmailCount} subscriber(s) are missing an owner contact email.`);
+    }
+    if (suspendedTenants > 0) {
+      l1Findings.push(`${suspendedTenants} subscriber workspace(s) are currently suspended.`);
+    }
+    if (trialTenants > 0) {
+      l1Findings.push(`${trialTenants} subscriber(s) are on Trial status awaiting conversion.`);
+    }
+    if (l1Findings.length === 0) {
+      l1Findings.push('All provisioned subscribers have valid license tiers and owner contact emails.');
+    }
+
+    // Layer 2: Domain & Host Routing
+    const unboundPrimaryCount = perTenantResults.filter(
+      (r) => r.primaryDomain && r.boundDomainsCount === 0
+    ).length;
+    const l2Score = Math.max(
+      20,
+      100 - orphanDomains.length * 20 - unboundPrimaryCount * 20
+    );
+    const l2Findings: string[] = [];
+    if (orphanDomains.length > 0) {
+      l2Findings.push(
+        `${orphanDomains.length} orphan domain binding(s) point to missing/deleted tenants.`
+      );
+    }
+    if (unboundPrimaryCount > 0) {
+      l2Findings.push(
+        `${unboundPrimaryCount} subscriber(s) have a primary domain listed without an active /domainBindings route.`
+      );
+    }
+    if (l2Findings.length === 0) {
+      l2Findings.push(
+        `${domainBindings.length} active custom domain route(s) verified with zero orphan records.`
+      );
+    }
+
+    // Layer 3: Verified-Email Invites & Claim Funnel
+    const l3Score =
+      totalInvites === 0
+        ? 95
+        : Math.max(30, Math.min(100, Math.round(50 + inviteClaimRatePct * 0.5)));
+    const l3Findings: string[] = [];
+    if (totalPendingInvites > 0) {
+      l3Findings.push(
+        `${totalPendingInvites} pending verified-email invite(s) waiting for Google Sign-In claim.`
+      );
+    }
+    if (totalInvites === 0) {
+      l3Findings.push('No pending invites bottlenecked; invite claim gate is ready for new crew/admins.');
+    } else {
+      l3Findings.push(
+        `${totalClaimedInvites} of ${totalInvites} invite(s) claimed (${inviteClaimRatePct}% conversion).`
+      );
+    }
+
+    // Layer 4: Master Gate Membership & RBAC Roles
+    const noAdminTenants = perTenantResults.filter(
+      (r) => r.tenantId !== FOUNDING_TENANT_ID && r.adminCount === 0
+    ).length;
+    const overSeatTenants = perTenantResults.filter((r) => r.activeMembers > r.seatLimit).length;
+    const l4Score = Math.max(20, 100 - noAdminTenants * 18 - overSeatTenants * 25);
+    const l4Findings: string[] = [];
+    if (noAdminTenants > 0) {
+      l4Findings.push(
+        `${noAdminTenants} non-founding subscriber(s) have no claimed Contractor Admin member yet.`
+      );
+    }
+    if (overSeatTenants > 0) {
+      l4Findings.push(`${overSeatTenants} subscriber(s) exceed their allocated seat limit.`);
+    }
+    l4Findings.push(
+      `${allUserMemberships.length} cross-tenant user profile(s) indexed in /userMemberships with verified-email Master Gate enforcement.`
+    );
+
+    // Layer 5: Storefront Readiness & Registration Comms
+    const missingStorefronts = perTenantResults.filter((r) => !r.storefrontReady).length;
+    const unresolvedComms = registrationComms.filter((c) => c.status !== 'resolved').length;
+    const l5Score = Math.max(
+      25,
+      100 - missingStorefronts * 20 - Math.min(25, unresolvedComms * 5)
+    );
+    const l5Findings: string[] = [];
+    if (missingStorefronts > 0) {
+      l5Findings.push(`${missingStorefronts} subscriber(s) are missing a seeded public storefront document.`);
+    }
+    if (unresolvedComms > 0) {
+      l5Findings.push(
+        `${unresolvedComms} open registration communication thread(s) need Owner or Subscriber follow-up.`
+      );
+    }
+    if (missingStorefronts === 0 && unresolvedComms === 0) {
+      l5Findings.push('All subscriber storefronts are seeded and registration communications are clear.');
+    }
+
+    const layers: RegistrationLayerMetric[] = [
+      {
+        id: 'layer_provisioning',
+        layerNumber: 1,
+        title: 'Tenant Provisioning & Licensing',
+        subtitle: '/tenants collection · Plan tiers, status & owner contact',
+        health: healthFromScore(l1Score),
+        score: l1Score,
+        summary: `${activeTenants} active · ${trialTenants} trial · ${suspendedTenants} suspended`,
+        findings: l1Findings,
+      },
+      {
+        id: 'layer_domains',
+        layerNumber: 2,
+        title: 'Custom Domain & Host Routing',
+        subtitle: '/domainBindings · DNS host-to-tenant resolution',
+        health: healthFromScore(l2Score),
+        score: l2Score,
+        summary: `${domainBindings.length} bound host(s) · ${orphanDomains.length} orphan`,
+        findings: l2Findings,
+      },
+      {
+        id: 'layer_invites',
+        layerNumber: 3,
+        title: 'Verified-Email Invite Funnel',
+        subtitle: '/tenants/{id}/invites · Auto-claim on Google Sign-In',
+        health: healthFromScore(l3Score),
+        score: l3Score,
+        summary: `${totalPendingInvites} pending · ${totalClaimedInvites} claimed (${inviteClaimRatePct}%)`,
+        findings: l3Findings,
+      },
+      {
+        id: 'layer_rbac',
+        layerNumber: 4,
+        title: 'Master Gate RBAC & Seat Capacity',
+        subtitle: '/members & /userMemberships · Admin vs Employee Light',
+        health: healthFromScore(l4Score),
+        score: l4Score,
+        summary: `${totalActiveSeats} / ${totalSeatCapacity} active seats · ${allUserMemberships.length} indexed users`,
+        findings: l4Findings,
+      },
+      {
+        id: 'layer_storefront_comms',
+        layerNumber: 5,
+        title: 'Storefront Readiness & Comms',
+        subtitle: '/public/storefront & /registrationComms · Go-live posture',
+        health: healthFromScore(l5Score),
+        score: l5Score,
+        summary: `${analyzedTenants.length - missingStorefronts}/${analyzedTenants.length} storefronts live · ${unresolvedComms} open comms`,
+        findings: l5Findings,
+      },
+    ];
+
+    const overallScore = Math.round(
+      layers.reduce((sum, l) => sum + l.score, 0) / layers.length
+    );
+
+    return {
+      analyzedAt: new Date().toLocaleString(),
+      overallScore,
+      totalTenants: analyzedTenants.length,
+      activeTenants,
+      trialTenants,
+      suspendedTenants,
+      totalActiveSeats,
+      totalSeatCapacity,
+      totalPendingInvites,
+      totalClaimedInvites,
+      inviteClaimRatePct,
+      totalUserMemberships: allUserMemberships.length,
+      boundDomainsCount: domainBindings.length,
+      orphanDomainsCount: orphanDomains.length,
+      layers,
+      tenantAudits: perTenantResults,
+    };
+  }, [isPlatformOwner, tenants, domainBindings, allUserMemberships, registrationComms]);
 
   // ===========================================================================
   // TENANT-SCOPED OPERATIONAL CRUD
@@ -3190,24 +3895,37 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     domainBindings,
     masterTemplates,
     userMembership,
+    allUserMemberships,
     tenantMembers,
     tenantInvites,
+    registrationComms,
     switchActiveTenant,
     createTenant,
     updateTenant,
+    deleteTenant,
     bindDomainToTenant,
     unbindDomain,
     saveMasterTemplate,
     deleteMasterTemplate,
     applyMasterTemplateToTenant,
     migrateLegacyDataToFoundingTenant,
+    runRegistrationLayerAnalysis,
+    sendRegistrationComm,
+    updateRegistrationCommStatus,
+    toggleRegistrationCommPinned,
+    deleteRegistrationComm,
     inviteTenantMember,
+    updateTenantMember,
+    updateTenantInvite,
     toggleTenantMemberActive,
     updateTenantMemberRole,
     revokeTenantMember,
     cancelTenantInvite,
     mode,
     setMode,
+    fieldAppVariant,
+    setFieldAppVariant,
+    launchFieldAppVariant,
     isStandaloneFieldLaunch,
     isLockedStandaloneFieldHost,
     launchStandaloneFieldApp,

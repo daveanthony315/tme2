@@ -85,6 +85,7 @@ export const PublicWebsiteView: React.FC = () => {
     galleryPhotos,
     setMode,
     setAdminSection,
+    setOwnerSection,
     user,
     signIn,
     authBusy,
@@ -708,6 +709,19 @@ export const PublicWebsiteView: React.FC = () => {
 
             {/* Primary CTAs & Mobile Menu Trigger */}
             <div className="flex items-center gap-2 shrink-0">
+              {isPlatformOwner && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOwnerSection('overview');
+                    setMode('platform_owner');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-[#FF8A24]/60 bg-[#FF8A24]/18 hover:bg-[#FF8A24]/30 text-[#FF8A24] hover:text-white font-display-thdr font-extrabold text-xs uppercase tracking-[0.08em] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  title="Return to Owner Opening Dashboard"
+                >
+                  <span>Owner Hub</span>
+                </button>
+              )}
               <PWAInstallButton variant="glass" />
               <button
                 type="button"
@@ -1575,10 +1589,13 @@ export const PublicWebsiteView: React.FC = () => {
                     {isPlatformOwner && (
                       <button
                         type="button"
-                        onClick={() => setMode('platform_owner')}
+                        onClick={() => {
+                          setOwnerSection('overview');
+                          setMode('platform_owner');
+                        }}
                         className="text-[#FF8A24] hover:text-white font-semibold transition-colors cursor-pointer"
                       >
-                        Platform Owner
+                        Owner Dashboard
                       </button>
                     )}
                     {isContractorAdmin && (

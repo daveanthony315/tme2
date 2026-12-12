@@ -19,11 +19,98 @@ export type LicensePlanTier = 'founder' | 'starter' | 'pro' | 'enterprise';
 export type LicenseStatus = 'active' | 'trial' | 'suspended';
 
 export type PlatformOwnerSection =
+  | 'overview'
   | 'contractors'
+  | 'analysis'
+  | 'communications'
+  | 'users'
   | 'domains'
   | 'templates'
-  | 'users'
   | 'infrastructure';
+
+export type FieldAppLaunchVariant = 'full' | 'employee_light';
+
+export type RegistrationCommCategory =
+  | 'onboarding'
+  | 'registration'
+  | 'billing_license'
+  | 'domain_setup'
+  | 'support'
+  | 'announcement';
+
+export type RegistrationCommStatus = 'open' | 'awaiting_subscriber' | 'resolved';
+
+export interface RegistrationCommRecord {
+  id: string;
+  tenantId: string;
+  companyName: string;
+  senderUid: string;
+  senderEmail: string;
+  senderName: string;
+  senderRole: 'platform_owner' | 'contractor_admin';
+  recipientEmail: string;
+  category: RegistrationCommCategory;
+  subject: string;
+  body: string;
+  status: RegistrationCommStatus;
+  pinned: boolean;
+  createdAtLabel?: string;
+  createdAtMs?: number;
+}
+
+export type RegistrationLayerHealth = 'healthy' | 'warning' | 'critical';
+
+export interface RegistrationLayerMetric {
+  id: string;
+  layerNumber: number;
+  title: string;
+  subtitle: string;
+  health: RegistrationLayerHealth;
+  score: number;
+  summary: string;
+  findings: string[];
+}
+
+export interface TenantRegistrationAuditRow {
+  tenantId: string;
+  companyName: string;
+  slug: string;
+  licenseStatus: LicenseStatus;
+  planTier: LicensePlanTier;
+  ownerEmail: string;
+  primaryDomain: string;
+  boundDomainsCount: number;
+  storefrontReady: boolean;
+  activeMembers: number;
+  pausedMembers: number;
+  adminCount: number;
+  fieldCrewCount: number;
+  seatLimit: number;
+  pendingInvites: number;
+  claimedInvites: number;
+  openComms: number;
+  readinessScore: number;
+  issues: string[];
+}
+
+export interface RegistrationLayerReport {
+  analyzedAt: string;
+  overallScore: number;
+  totalTenants: number;
+  activeTenants: number;
+  trialTenants: number;
+  suspendedTenants: number;
+  totalActiveSeats: number;
+  totalSeatCapacity: number;
+  totalPendingInvites: number;
+  totalClaimedInvites: number;
+  inviteClaimRatePct: number;
+  totalUserMemberships: number;
+  boundDomainsCount: number;
+  orphanDomainsCount: number;
+  layers: RegistrationLayerMetric[];
+  tenantAudits: TenantRegistrationAuditRow[];
+}
 
 export type WebAdminSection =
   | 'dashboard'
@@ -39,6 +126,7 @@ export type WebAdminSection =
   | 'time_management'
   | 'crew_hub'
   | 'reports'
+  | 'owner_comms'
   | 'settings';
 
 export const PLATFORM_OWNER_EMAIL = 'daveanthony315@gmail.com';

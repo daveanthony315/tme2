@@ -551,6 +551,36 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidRegistrationComm(data) {
+      return data.keys().hasAll([
+          'tenantId', 'companyName', 'senderUid', 'senderEmail', 'senderName',
+          'senderRole', 'recipientEmail', 'category', 'subject', 'body',
+          'status', 'pinned', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'tenantId', 'companyName', 'senderUid', 'senderEmail', 'senderName',
+          'senderRole', 'recipientEmail', 'category', 'subject', 'body',
+          'status', 'pinned', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.tenantId) &&
+        isValidString(data.companyName, 1, 140) &&
+        isValidId(data.senderUid) &&
+        isValidString(data.senderEmail, 3, 180) &&
+        isValidString(data.senderName, 1, 120) &&
+        data.senderRole in ['platform_owner', 'contractor_admin'] &&
+        isValidString(data.recipientEmail, 0, 180) &&
+        data.category in [
+          'onboarding', 'registration', 'billing_license',
+          'domain_setup', 'support', 'announcement'
+        ] &&
+        isValidString(data.subject, 1, 160) &&
+        isValidString(data.body, 1, 2000) &&
+        data.status in ['open', 'awaiting_subscriber', 'resolved'] &&
+        data.pinned is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // =========================================================================
     // TME-ARCH-001 MULTI-CONTRACTOR PLATFORM COLLECTIONS
     // =========================================================================
@@ -604,6 +634,51 @@ service cloud.firestore {
           ])
         ));
       allow delete: if isValidId(uid) && isPlatformOwner();
+    }
+
+    // Platform Owner <-> Subscriber Registration & Onboarding Communications
+    match /registrationComms/{commId} {
+      allow get: if isValidId(commId) && (
+        isPlatformOwner() ||
+        isTenantAdmin(existing().tenantId)
+      );
+      allow list: if isPlatformOwner() || isTenantAdmin(existing().tenantId);
+      allow create: if isValidId(commId) &&
+        isValidRegistrationComm(incoming()) &&
+        incoming().senderUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (isPlatformOwner() && incoming().senderRole == 'platform_owner') ||
+          (
+            isTenantAdmin(incoming().tenantId) &&
+            incoming().senderRole == 'contractor_admin' &&
+            incoming().pinned == false &&
+            incoming().status == 'open'
+          )
+        );
+      allow update: if isValidId(commId) &&
+        isValidRegistrationComm(incoming()) &&
+        incoming().tenantId == existing().tenantId &&
+        incoming().senderUid == existing().senderUid &&
+        incoming().senderEmail == existing().senderEmail &&
+        incoming().senderRole == existing().senderRole &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (
+            isPlatformOwner() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'companyName', 'recipientEmail', 'category', 'subject',
+              'body', 'status', 'pinned', 'updatedAt'
+            ])
+          ) ||
+          (
+            isTenantAdmin(existing().tenantId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(commId) && isPlatformOwner();
     }
 
     // Isolated Contractor Tenants

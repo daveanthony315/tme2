@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Activity,
   Building2,
   Check,
   CheckCircle2,
@@ -7,12 +8,14 @@ import {
   Database,
   ExternalLink,
   Globe,
+  HardHat,
   Layers,
   LayoutDashboard,
   Lock,
   LogIn,
   LogOut,
   Menu,
+  MessageSquare,
   Palette,
   Plus,
   RefreshCw,
@@ -21,7 +24,7 @@ import {
   Shield,
   Smartphone,
   Trash2,
-  Users,
+  UserCog,
   X,
 } from 'lucide-react';
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
@@ -39,18 +42,24 @@ import {
   PlatformOwnerSection,
   TenantRecord,
 } from '../../types/cloudModels';
-import { SnackbarToast } from '../../components/CommonComponents';
-import { TeamAccessPanel } from './TeamAccessPanel';
+import { ConfirmActionDialog, SnackbarToast } from '../../components/CommonComponents';
+import { OwnerOpeningDashboard } from './OwnerOpeningDashboard';
+import { RegistrationLayersAnalysisPanel } from './RegistrationLayersAnalysisPanel';
+import { RegistrationCommsPanel } from './RegistrationCommsPanel';
+import { OwnerUserEditPanel } from './OwnerUserEditPanel';
 
 const OWNER_NAV_ITEMS: {
   id: PlatformOwnerSection;
   label: string;
   icon: React.FC<{ className?: string }>;
 }[] = [
-  { id: 'contractors', label: 'Contractors', icon: Building2 },
+  { id: 'overview', label: 'Owner Dashboard', icon: LayoutDashboard },
+  { id: 'contractors', label: 'Subscribers', icon: Building2 },
+  { id: 'analysis', label: 'Registration Analysis', icon: Activity },
+  { id: 'communications', label: 'Communications', icon: MessageSquare },
+  { id: 'users', label: 'User Edit', icon: UserCog },
   { id: 'domains', label: 'Custom Domains', icon: Globe },
   { id: 'templates', label: 'Master Templates', icon: Palette },
-  { id: 'users', label: 'Users & Roles', icon: Users },
   { id: 'infrastructure', label: 'Infrastructure', icon: Server },
 ];
 
@@ -87,12 +96,15 @@ export const PlatformOwnerConsole: React.FC = () => {
     switchActiveTenant,
     createTenant,
     updateTenant,
+    deleteTenant,
     bindDomainToTenant,
     unbindDomain,
     saveMasterTemplate,
     deleteMasterTemplate,
     applyMasterTemplateToTenant,
     migrateLegacyDataToFoundingTenant,
+    launchFieldAppVariant,
+    registrationComms,
     publicProfile,
   } = useCloudPlatform();
   const { showSnackbar } = useEstimator();
@@ -104,6 +116,8 @@ export const PlatformOwnerConsole: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'all' | LicenseStatus>('all');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingTenantId, setEditingTenantId] = useState<string | null>(null);
+  const [pendingDeleteTenant, setPendingDeleteTenant] = useState<TenantRecord | null>(null);
+  const [commsTenantFilter, setCommsTenantFilter] = useState<string>('all');
 
   // Provision Contractor Form State
   const [newCompany, setNewCompany] = useState('');
@@ -276,9 +290,36 @@ export const PlatformOwnerConsole: React.FC = () => {
     switchActiveTenant(tenantId);
     if (surface === 'web_admin') {
       setAdminSection('dashboard');
+      setMode('web_admin');
+    } else if (surface === 'field_app') {
+      launchFieldAppVariant('full', tenantId, false);
+    } else {
+      setMode('public_site');
     }
-    setMode(surface);
   };
+
+  const launchTenantFieldVariant = (tenantId: string, variant: 'full' | 'employee_light') => {
+    switchActiveTenant(tenantId);
+    launchFieldAppVariant(variant, tenantId, false);
+  };
+
+  const handleConfirmDeleteTenant = async () => {
+    if (!pendingDeleteTenant) return;
+    const target = pendingDeleteTenant;
+    setPendingDeleteTenant(null);
+    try {
+      await deleteTenant(target.id);
+      if (editingTenantId === target.id) setEditingTenantId(null);
+      showSnackbar(`Deleted subscriber "${target.companyName}" and removed its domain bindings`);
+    } catch (err) {
+      showSnackbar(err instanceof Error ? err.message : 'Unable to delete subscriber.');
+    }
+  };
+
+  const openCommsCount = useMemo(
+    () => registrationComms.filter((c) => c.status !== 'resolved').length,
+    [registrationComms]
+  );
 
   // Strict Platform Owner Gate
   if (!authReady) {
@@ -403,14 +444,25 @@ export const PlatformOwnerConsole: React.FC = () => {
                 setOwnerSection(item.id);
                 setMobileMenuOpen(false);
               }}
-              className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+              className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                 active
                   ? 'bg-orange-500 text-white shadow-sm'
                   : 'text-sky-100/80 hover:bg-white/10 hover:text-white'
               }`}
             >
-              <Icon className="h-4 w-4 shrink-0" />
-              <span>{item.label}</span>
+              <span className="flex items-center gap-2.5 min-w-0">
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="truncate">{item.label}</span>
+              </span>
+              {item.id === 'communications' && openCommsCount > 0 && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-md font-mono text-[10px] font-extrabold ${
+                    active ? 'bg-white/25 text-white' : 'bg-orange-500/25 text-orange-200'
+                  }`}
+                >
+                  {openCommsCount}
+                </span>
+              )}
             </button>
           );
         })}
@@ -418,7 +470,7 @@ export const PlatformOwnerConsole: React.FC = () => {
         {/* Active Contractor Switcher */}
         <div className="pt-5 mt-5 border-t border-sky-200/15 px-1 space-y-2">
           <div className="px-2 text-[10px] font-bold uppercase tracking-widest text-sky-200/60">
-            Inspect Contractor Workspace
+            Launch Workspace
           </div>
           <select
             value={activeTenantId}
@@ -437,29 +489,41 @@ export const PlatformOwnerConsole: React.FC = () => {
           <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
-              onClick={() => openTenantSurface(activeTenantId, 'web_admin')}
+              onClick={() => launchTenantFieldVariant(activeTenantId, 'full')}
               className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-[#0B1C32]/65 border border-sky-200/20 hover:bg-white/10 text-[11px] font-bold text-white cursor-pointer"
+              title="Launch Full Field App"
             >
-              <LayoutDashboard className="h-3.5 w-3.5 text-orange-400" />
-              Admin
+              <Smartphone className="h-3.5 w-3.5 text-orange-400" />
+              Full Field
             </button>
             <button
               type="button"
-              onClick={() => openTenantSurface(activeTenantId, 'field_app')}
+              onClick={() => launchTenantFieldVariant(activeTenantId, 'employee_light')}
               className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-[#0B1C32]/65 border border-sky-200/20 hover:bg-white/10 text-[11px] font-bold text-white cursor-pointer"
+              title="Launch Employee Light Field App"
             >
-              <Smartphone className="h-3.5 w-3.5 text-sky-300" />
-              Field App
+              <HardHat className="h-3.5 w-3.5 text-sky-300" />
+              Light App
             </button>
           </div>
-          <button
-            type="button"
-            onClick={() => openTenantSurface(activeTenantId, 'public_site')}
-            className="w-full flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border border-sky-200/20 hover:bg-white/10 text-[11px] font-semibold text-sky-100 cursor-pointer"
-          >
-            <Globe className="h-3.5 w-3.5 text-sky-300" />
-            Preview Storefront
-          </button>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => openTenantSurface(activeTenantId, 'public_site')}
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border border-sky-200/20 hover:bg-white/10 text-[11px] font-semibold text-sky-100 cursor-pointer"
+            >
+              <Globe className="h-3.5 w-3.5 text-sky-300" />
+              Live Site
+            </button>
+            <button
+              type="button"
+              onClick={() => openTenantSurface(activeTenantId, 'web_admin')}
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border border-sky-200/20 hover:bg-white/10 text-[11px] font-semibold text-sky-100 cursor-pointer"
+            >
+              <LayoutDashboard className="h-3.5 w-3.5 text-orange-300" />
+              Web Admin
+            </button>
+          </div>
         </div>
       </nav>
 
@@ -784,24 +848,35 @@ export const PlatformOwnerConsole: React.FC = () => {
                         <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5">
                           <button
                             type="button"
+                            onClick={() => openTenantSurface(tenant.id, 'public_site')}
+                            className="px-2.5 py-1.5 rounded-lg border border-sky-200/25 hover:bg-white/10 text-sky-100 font-semibold cursor-pointer"
+                            title="Open live customer-facing website"
+                          >
+                            Site
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => openTenantSurface(tenant.id, 'web_admin')}
-                            className="px-2.5 py-1.5 rounded-lg bg-orange-500/85 hover:bg-orange-500 text-white font-bold cursor-pointer"
+                            className="px-2.5 py-1.5 rounded-lg border border-sky-200/25 hover:bg-white/10 text-sky-100 font-bold cursor-pointer"
+                            title="Open Contractor Web Admin"
                           >
                             Admin
                           </button>
                           <button
                             type="button"
-                            onClick={() => openTenantSurface(tenant.id, 'field_app')}
-                            className="px-2.5 py-1.5 rounded-lg border border-sky-200/25 hover:bg-white/10 text-sky-100 font-bold cursor-pointer"
+                            onClick={() => launchTenantFieldVariant(tenant.id, 'full')}
+                            className="px-2.5 py-1.5 rounded-lg bg-orange-500/85 hover:bg-orange-500 text-white font-bold cursor-pointer"
+                            title="Launch Full Field App"
                           >
-                            Field
+                            Full Field
                           </button>
                           <button
                             type="button"
-                            onClick={() => openTenantSurface(tenant.id, 'public_site')}
-                            className="px-2.5 py-1.5 rounded-lg border border-sky-200/25 hover:bg-white/10 text-sky-100 font-semibold cursor-pointer"
+                            onClick={() => launchTenantFieldVariant(tenant.id, 'employee_light')}
+                            className="px-2.5 py-1.5 rounded-lg border border-sky-300/35 bg-sky-900/55 hover:bg-sky-800/75 text-sky-100 font-bold cursor-pointer"
+                            title="Launch Employee Light Field App"
                           >
-                            Site
+                            Light
                           </button>
                           <button
                             type="button"
@@ -812,6 +887,16 @@ export const PlatformOwnerConsole: React.FC = () => {
                           >
                             {isEditing ? 'Done' : 'Edit'}
                           </button>
+                          {tenant.id !== FOUNDING_TENANT_ID && (
+                            <button
+                              type="button"
+                              onClick={() => setPendingDeleteTenant(tenant)}
+                              className="p-1.5 rounded-lg text-sky-200/70 hover:text-red-300 hover:bg-red-950/45 cursor-pointer align-middle"
+                              title={`Delete subscriber ${tenant.companyName}`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5 inline" />
+                            </button>
+                          )}
                         </td>
                       </tr>
                       {isEditing && (
@@ -820,7 +905,7 @@ export const PlatformOwnerConsole: React.FC = () => {
                           onSave={async (patch) => {
                             await updateTenant(tenant.id, patch);
                             setEditingTenantId(null);
-                            showSnackbar(`Updated ${tenant.companyName} license settings`);
+                            showSnackbar(`Updated ${tenant.companyName} subscriber settings`);
                           }}
                         />
                       )}
@@ -1172,68 +1257,7 @@ export const PlatformOwnerConsole: React.FC = () => {
     </div>
   );
 
-  const renderUsersTab = () => (
-    <div className="space-y-5">
-      {/* 3-Tier RBAC Governance Matrix */}
-      <div className={`${glassCardCls} space-y-3`}>
-        <div className="flex items-center gap-2">
-          <Shield className="h-4 w-4 text-orange-400" />
-          <h2 className="text-sm sm:text-base font-extrabold text-white">
-            Three-Tier Administrative Hierarchy (TME-ARCH-001)
-          </h2>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-          <div className="rounded-xl border border-orange-400/30 bg-[#0B1C32]/50 p-3.5 space-y-1">
-            <div className="font-extrabold text-orange-300">Tier 1 · Platform Owner</div>
-            <p className="text-[11px] text-sky-100/80 leading-relaxed">
-              Full control over all contractor tenants, licensing, custom domains, master branding
-              templates, infrastructure updates, and any workspace.
-            </p>
-          </div>
-          <div className="rounded-xl border border-sky-200/25 bg-[#0B1C32]/50 p-3.5 space-y-1">
-            <div className="font-extrabold text-white">Tier 2 · Contractor Admin</div>
-            <p className="text-[11px] text-sky-100/80 leading-relaxed">
-              Full Web Admin Portal &amp; Field App inside their isolated tenant: Price Book,
-              storefront branding, leads, proposals, financials, expenses, and staff invites.
-            </p>
-          </div>
-          <div className="rounded-xl border border-sky-200/25 bg-[#0B1C32]/50 p-3.5 space-y-1">
-            <div className="font-extrabold text-sky-300">Tier 3 · Contractor Field User</div>
-            <p className="text-[11px] text-sky-100/80 leading-relaxed">
-              Field App scoped strictly to room/area measurements, field estimates, material
-              calculators, and own daily time logs. Zero Price Book or financial access.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Tenant Selector for Team Management */}
-      <div className={`${glassCardCls} flex flex-wrap items-center justify-between gap-3`}>
-        <div className="text-xs font-bold text-sky-100">
-          Managing team members &amp; invitations for:
-        </div>
-        <select
-          value={activeTenantId}
-          onChange={(e) => switchActiveTenant(e.target.value)}
-          className="rounded-xl border border-sky-200/25 bg-[#0B1C32]/65 px-3.5 py-2 text-xs font-extrabold text-white cursor-pointer"
-        >
-          {tenants.map((t) => (
-            <option key={t.id} value={t.id} className="bg-[#0B1630]">
-              {t.companyName} ({t.slug})
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <TeamAccessPanel
-        tenantIdOverride={activeTenant.id}
-        companyNameOverride={activeTenant.companyName}
-        tenantSlugOverride={activeTenant.slug}
-        seatLimitOverride={activeTenant.seatLimit}
-        variant="glass"
-      />
-    </div>
-  );
+  const renderUsersTab = () => <OwnerUserEditPanel />;
 
   const renderInfrastructureTab = () => {
     const privacyUrl = `${window.location.origin}/?privacy=1`;
@@ -1408,24 +1432,77 @@ export const PlatformOwnerConsole: React.FC = () => {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => openTenantSurface(activeTenantId, 'web_admin')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B1E36]/70 border border-sky-200/25 hover:bg-[#1C395B]/80 text-white text-xs font-bold cursor-pointer"
+              onClick={() => openTenantSurface(activeTenantId, 'public_site')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-200/25 bg-[#0B1E36]/70 hover:bg-[#1C395B]/80 text-sky-100 text-xs font-bold cursor-pointer"
             >
-              <LayoutDashboard className="h-3.5 w-3.5 text-orange-400" />
-              <span className="hidden sm:inline">{activeTenant.companyName} Admin</span>
-              <span className="sm:hidden">Admin</span>
+              <Globe className="h-3.5 w-3.5 text-sky-300" />
+              <span className="hidden md:inline">Live Website</span>
+              <span className="md:hidden">Site</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => launchTenantFieldVariant(activeTenantId, 'full')}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+            >
+              <Smartphone className="h-3.5 w-3.5" />
+              <span>Full Field</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => launchTenantFieldVariant(activeTenantId, 'employee_light')}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-300/35 bg-sky-900/60 hover:bg-sky-800/80 text-sky-100 text-xs font-bold cursor-pointer"
+            >
+              <HardHat className="h-3.5 w-3.5" />
+              <span>Employee Light</span>
             </button>
           </div>
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+          {ownerSection === 'overview' && (
+            <OwnerOpeningDashboard
+              onNavigateSection={(sec) => setOwnerSection(sec)}
+              onOpenWebsite={(tid) => openTenantSurface(tid, 'public_site')}
+              onOpenWebAdmin={(tid) => openTenantSurface(tid, 'web_admin')}
+              onLaunchFullField={(tid) => launchTenantFieldVariant(tid, 'full')}
+              onLaunchEmployeeLight={(tid) => launchTenantFieldVariant(tid, 'employee_light')}
+            />
+          )}
           {ownerSection === 'contractors' && renderContractorsTab()}
+          {ownerSection === 'analysis' && (
+            <RegistrationLayersAnalysisPanel
+              onJumpToUsers={(tid) => {
+                switchActiveTenant(tid);
+                setOwnerSection('users');
+              }}
+              onJumpToComms={(tid) => {
+                setCommsTenantFilter(tid);
+                setOwnerSection('communications');
+              }}
+              onLaunchField={(tid, variant) => launchTenantFieldVariant(tid, variant)}
+              onNavigateSection={(sec) => setOwnerSection(sec)}
+            />
+          )}
+          {ownerSection === 'communications' && (
+            <RegistrationCommsPanel initialTenantFilter={commsTenantFilter} />
+          )}
+          {ownerSection === 'users' && renderUsersTab()}
           {ownerSection === 'domains' && renderDomainsTab()}
           {ownerSection === 'templates' && renderTemplatesTab()}
-          {ownerSection === 'users' && renderUsersTab()}
           {ownerSection === 'infrastructure' && renderInfrastructureTab()}
         </main>
       </div>
+
+      {pendingDeleteTenant && (
+        <ConfirmActionDialog
+          title={`Delete Subscriber "${pendingDeleteTenant.companyName}"?`}
+          message={`This permanently removes the subscriber record (${pendingDeleteTenant.slug}), its storefront document, and any custom domain bindings routed to it. This cannot be undone.`}
+          confirmText="Delete Subscriber"
+          danger
+          onConfirm={() => void handleConfirmDeleteTenant()}
+          onDismiss={() => setPendingDeleteTenant(null)}
+        />
+      )}
 
       <SnackbarToast />
     </div>
@@ -1438,12 +1515,21 @@ const TenantInlineEditorRow: React.FC<{
     patch: Partial<
       Pick<
         TenantRecord,
-        'companyName' | 'planTier' | 'licenseStatus' | 'seatLimit' | 'renewalDate' | 'notes'
+        | 'companyName'
+        | 'ownerEmail'
+        | 'primaryDomain'
+        | 'planTier'
+        | 'licenseStatus'
+        | 'seatLimit'
+        | 'renewalDate'
+        | 'notes'
       >
     >
   ) => Promise<void>;
 }> = ({ tenant, onSave }) => {
   const [companyName, setCompanyName] = useState(tenant.companyName);
+  const [ownerEmail, setOwnerEmail] = useState(tenant.ownerEmail);
+  const [primaryDomain, setPrimaryDomain] = useState(tenant.primaryDomain);
   const [planTier, setPlanTier] = useState<LicensePlanTier>(tenant.planTier);
   const [licenseStatus, setLicenseStatus] = useState<LicenseStatus>(tenant.licenseStatus);
   const [seatLimit, setSeatLimit] = useState(tenant.seatLimit);
@@ -1457,7 +1543,7 @@ const TenantInlineEditorRow: React.FC<{
   return (
     <tr className="bg-[#0B1C32]/55">
       <td colSpan={4} className="p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 items-end">
           <div>
             <label className="block text-[10px] font-bold text-sky-200/80 mb-1">Company Name</label>
             <input
@@ -1465,6 +1551,26 @@ const TenantInlineEditorRow: React.FC<{
               value={companyName}
               onChange={(e) => setCompanyName(e.target.value)}
               className={cls}
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-sky-200/80 mb-1">Owner Email</label>
+            <input
+              type="email"
+              value={ownerEmail}
+              onChange={(e) => setOwnerEmail(e.target.value)}
+              placeholder="owner@company.com"
+              className={`${cls} font-mono`}
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-sky-200/80 mb-1">Primary Domain</label>
+            <input
+              type="text"
+              value={primaryDomain}
+              onChange={(e) => setPrimaryDomain(e.target.value)}
+              placeholder="company.com"
+              className={`${cls} font-mono`}
             />
           </div>
           <div>
@@ -1503,23 +1609,23 @@ const TenantInlineEditorRow: React.FC<{
               className={`${cls} font-mono`}
             />
           </div>
-          <div>
-            <label className="block text-[10px] font-bold text-sky-200/80 mb-1">Renewal Date</label>
+        </div>
+        <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
+          <div className="w-40">
             <input
               type="date"
               value={renewalDate}
               onChange={(e) => setRenewalDate(e.target.value)}
+              aria-label="Renewal Date"
               className={cls}
             />
           </div>
-        </div>
-        <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
           <input
             type="text"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Internal platform notes..."
-            className={`${cls} flex-1`}
+            className={`${cls} flex-1 min-w-[200px]`}
           />
           <button
             type="button"
@@ -1529,6 +1635,8 @@ const TenantInlineEditorRow: React.FC<{
               try {
                 await onSave({
                   companyName: companyName.trim() || tenant.companyName,
+                  ownerEmail: ownerEmail.trim().toLowerCase(),
+                  primaryDomain: normalizeHostname(primaryDomain),
                   planTier,
                   licenseStatus,
                   seatLimit,
@@ -1541,7 +1649,7 @@ const TenantInlineEditorRow: React.FC<{
             }}
             className="px-4 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
           >
-            {saving ? 'Saving...' : 'Save License Changes'}
+            {saving ? 'Saving...' : 'Save Subscriber Changes'}
           </button>
         </div>
       </td>

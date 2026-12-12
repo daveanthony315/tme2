@@ -800,6 +800,59 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "RegistrationCommRecord": {
+      "title": "RegistrationCommRecord",
+      "description": "Registration, onboarding, licensing, and domain setup communication between Platform Owner and subscriber Contractor Admins.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderEmail": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "senderRole": {
+          "type": "string",
+          "enum": ["platform_owner", "contractor_admin"]
+        },
+        "recipientEmail": { "type": "string", "maxLength": 180 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "onboarding",
+            "registration",
+            "billing_license",
+            "domain_setup",
+            "support",
+            "announcement"
+          ]
+        },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "status": {
+          "type": "string",
+          "enum": ["open", "awaiting_subscriber", "resolved"]
+        },
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tenantId",
+        "companyName",
+        "senderUid",
+        "senderEmail",
+        "senderName",
+        "senderRole",
+        "recipientEmail",
+        "category",
+        "subject",
+        "body",
+        "status",
+        "pinned",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -814,6 +867,10 @@
     "/userMemberships/{uid}": {
       "schema": { "$ref": "#/entities/UserMembershipSummary" },
       "description": "Per-user summary of assigned contractor tenants and roles."
+    },
+    "/registrationComms/{commId}": {
+      "schema": { "$ref": "#/entities/RegistrationCommRecord" },
+      "description": "Owner-to-subscriber registration, onboarding, licensing, and domain communications."
     },
     "/tenants/{tenantId}": {
       "schema": { "$ref": "#/entities/TenantRecord" },

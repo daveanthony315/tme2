@@ -91,6 +91,7 @@ const ThdrFieldAppShell: React.FC = () => {
   const {
     setMode,
     setAdminSection,
+    setOwnerSection,
     user,
     authReady,
     authError,
@@ -100,6 +101,8 @@ const ThdrFieldAppShell: React.FC = () => {
     isVerifiedContractor,
     isPlatformOwner,
     isFieldUser,
+    fieldAppVariant,
+    setFieldAppVariant,
     activeTenant,
     publicProfile,
     isStandaloneFieldLaunch,
@@ -329,8 +332,9 @@ const ThdrFieldAppShell: React.FC = () => {
     );
   }
 
-  const desktopNav = isFieldUser ? FIELD_USER_NAV : ADMIN_DESKTOP_NAV;
-  const mobileNav = isFieldUser ? FIELD_USER_NAV : ADMIN_MOBILE_NAV;
+  const isCrewLightView = isFieldUser || fieldAppVariant === 'employee_light';
+  const desktopNav = isCrewLightView ? FIELD_USER_NAV : ADMIN_DESKTOP_NAV;
+  const mobileNav = isCrewLightView ? FIELD_USER_NAV : ADMIN_MOBILE_NAV;
 
   const renderScreen = () => {
     switch (route) {
@@ -341,21 +345,21 @@ const ThdrFieldAppShell: React.FC = () => {
       case 'saved_estimates':
         return <SavedDocumentsScreen docType={DocumentType.ESTIMATE} />;
       case 'proposals':
-        return isFieldUser ? (
+        return isCrewLightView ? (
           <HomeScreen />
         ) : (
           <SavedDocumentsScreen docType={DocumentType.PROPOSAL} />
         );
       case 'proposal_builder':
-        return isFieldUser ? (
+        return isCrewLightView ? (
           <HomeScreen />
         ) : (
           <EstimatorScreen modeDocType={DocumentType.PROPOSAL} />
         );
       case 'google_workspace':
-        return isFieldUser ? <HomeScreen /> : <GoogleWorkspaceHub variant="field" />;
+        return isCrewLightView ? <HomeScreen /> : <GoogleWorkspaceHub variant="field" />;
       case 'price_book':
-        return isFieldUser ? <HomeScreen /> : <PriceBookScreen />;
+        return isCrewLightView ? <HomeScreen /> : <PriceBookScreen />;
       case 'materials':
         return <MaterialsScreen />;
       case 'field_time_log':
@@ -365,7 +369,7 @@ const ThdrFieldAppShell: React.FC = () => {
       case 'customers':
         return <CustomersScreen />;
       case 'settings':
-        return isFieldUser ? <HomeScreen /> : <SettingsScreen />;
+        return isCrewLightView ? <HomeScreen /> : <SettingsScreen />;
       case 'privacy_policy':
         return <PrivacyPolicyScreen />;
       default:
@@ -394,12 +398,12 @@ const ThdrFieldAppShell: React.FC = () => {
             >
               {isStandaloneFieldLaunch && <Smartphone className="h-3 w-3 shrink-0" />}
               {isStandaloneFieldLaunch
-                ? isFieldUser
-                  ? 'Crew Field App'
+                ? isCrewLightView
+                  ? 'Employee Light App'
                   : 'THDR EZ Estimator'
-                : isFieldUser
-                  ? 'Field Crew Mode'
-                  : 'THDR EZ Estimator'}
+                : isCrewLightView
+                  ? 'Employee Light Mode'
+                  : 'Full Field App'}
             </span>
             <span className="hidden sm:inline opacity-50">·</span>
             <span className="hidden md:inline text-white/90 truncate">
@@ -418,19 +422,42 @@ const ThdrFieldAppShell: React.FC = () => {
               <span className="hidden sm:inline">Synced</span>
             </span>
 
-            {isPlatformOwner && (
+            {isPlatformOwner && !isFieldUser && (
               <button
                 type="button"
-                onClick={() => setMode('platform_owner')}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#FF8A24]/20 border border-[#FF8A24]/50 hover:bg-[#FF8A24]/30 text-[#FF8A24] cursor-pointer"
-                title="Open Platform Owner Console"
+                onClick={() =>
+                  setFieldAppVariant(fieldAppVariant === 'employee_light' ? 'full' : 'employee_light')
+                }
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0B2A4F] border border-[#16A8FF]/45 hover:bg-[#103B6E] text-[#8CCBFF] cursor-pointer"
+                title={
+                  fieldAppVariant === 'employee_light'
+                    ? 'Switch to Full Field App'
+                    : 'Preview Employee Light Version'
+                }
               >
-                <Shield className="h-3 w-3" />
-                <span className="hidden sm:inline">Owner</span>
+                <Smartphone className="h-3 w-3" />
+                <span className="hidden sm:inline">
+                  {fieldAppVariant === 'employee_light' ? 'Switch to Full' : 'Employee Light'}
+                </span>
               </button>
             )}
 
-            {!isFieldUser && (
+            {isPlatformOwner && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOwnerSection('overview');
+                  setMode('platform_owner');
+                }}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#FF8A24]/20 border border-[#FF8A24]/50 hover:bg-[#FF8A24]/30 text-[#FF8A24] cursor-pointer"
+                title="Return to Owner Opening Dashboard"
+              >
+                <Shield className="h-3 w-3" />
+                <span className="hidden sm:inline">Owner Hub</span>
+              </button>
+            )}
+
+            {!isCrewLightView && (
               <button
                 type="button"
                 onClick={() => {
