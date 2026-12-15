@@ -66,9 +66,10 @@ export const OwnerOpeningDashboard: React.FC<OwnerOpeningDashboardProps> = ({
               Welcome back, {user?.displayName?.split(' ')[0] || 'Dave'}.
             </h2>
             <p className="text-xs sm:text-sm text-sky-100/80 leading-relaxed">
-              Launch the live customer-facing website, open the Full Field App or Employee Light
-              version, manage subscribers, audit every registration layer, and handle subscriber
-              communications from one private hub.
+              Everything runs inside this single Owner Platform—use the left drop-down selector or
+              quick cards below to open the live customer website, run estimating operations, switch
+              into the Full or Employee Light Field App (Mobile &amp; Desktop views), and manage
+              subscribers without leaving your workspace.
             </p>
           </div>
 
@@ -227,8 +228,8 @@ export const OwnerOpeningDashboard: React.FC<OwnerOpeningDashboardProps> = ({
                 Full Field App (Contractor Edition)
               </div>
               <p className="mt-1 text-xs text-sky-100/75 leading-relaxed">
-                Complete on-site contractor workspace with estimating, Price Book access, material
-                calculators, proposals, crew hub, and settings.
+                Opens in Mobile Phone View by default with a 1-tap toggle to Desktop Site View.
+                Includes estimating, Price Book, calculators, proposals, crew hub, and settings.
               </p>
             </div>
           </button>
@@ -252,8 +253,8 @@ export const OwnerOpeningDashboard: React.FC<OwnerOpeningDashboardProps> = ({
                 Employee Light Version (Field Crew)
               </div>
               <p className="mt-1 text-xs text-sky-100/75 leading-relaxed">
-                Streamlined crew-only interface (Dashboard, Estimate, Crew Hub, Materials, Time
-                Log) with financials, Price Book edits, and admin settings locked out.
+                Opens in Mobile Phone View (interchangeable with Desktop View). Streamlined crew
+                tools with financials, Price Book edits, and admin settings locked out.
               </p>
             </div>
           </button>

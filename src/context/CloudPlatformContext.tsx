@@ -36,6 +36,7 @@ import {
   ExpenseCategory,
   ExpenseRecord,
   FieldAppLaunchVariant,
+  FieldViewportMode,
   FOUNDING_TENANT_DOMAIN,
   FOUNDING_TENANT_ID,
   GalleryPhotoRecord,
@@ -241,7 +242,7 @@ function parseInitialRouteFromUrl(): {
     // ignore
   }
   return {
-    mode: 'public_site',
+    mode: 'platform_owner',
     shareId: null,
     tenantSlug: null,
     standaloneField: false,
@@ -423,6 +424,8 @@ export interface CloudPlatformContextValue {
   setMode: (next: WorkspaceMode) => void;
   fieldAppVariant: FieldAppLaunchVariant;
   setFieldAppVariant: (variant: FieldAppLaunchVariant) => void;
+  fieldViewportMode: FieldViewportMode;
+  setFieldViewportMode: (viewport: FieldViewportMode) => void;
   launchFieldAppVariant: (
     variant: FieldAppLaunchVariant,
     tenantSlugOverride?: string,
@@ -593,9 +596,10 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
   const [fieldAppVariant, setFieldAppVariant] = useState<FieldAppLaunchVariant>(
     initial.fieldVariant
   );
+  const [fieldViewportMode, setFieldViewportMode] = useState<FieldViewportMode>('mobile');
   const isLockedStandaloneFieldHost = initial.lockedToFieldHost;
-  const [adminSection, setAdminSection] = useState<WebAdminSection>('dashboard');
-  const [ownerSection, setOwnerSection] = useState<PlatformOwnerSection>('overview');
+  const [adminSection, setAdminSectionState] = useState<WebAdminSection>('dashboard');
+  const [ownerSection, setOwnerSectionState] = useState<PlatformOwnerSection>('overview');
   const [activeShareId, setActiveShareId] = useState<string | null>(initial.shareId);
   const ownerAutoLandedRef = useRef(false);
 
@@ -699,15 +703,20 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
   const canManageBranding = isContractorAdmin;
   const canManageTeam = isContractorAdmin;
 
-  // Owner-only automatic opening dashboard landing on default root visit (non-owners always land on live customer website)
+  // Always keep Owner in the single Owner Dashboard on default entry; cleanly route non-owner invited staff if they sign in
   useEffect(() => {
-    if (!authReady || ownerAutoLandedRef.current) return;
-    ownerAutoLandedRef.current = true;
-    if (isPlatformOwner && !initial.hasExplicitRoute) {
-      setOwnerSection('overview');
-      setModeState('platform_owner');
+    if (!authReady) return;
+    if (!ownerAutoLandedRef.current) {
+      ownerAutoLandedRef.current = true;
+      if (isPlatformOwner && !initial.hasExplicitRoute) {
+        setOwnerSectionState('overview');
+        setModeState('platform_owner');
+      }
     }
-  }, [authReady, isPlatformOwner, initial.hasExplicitRoute]);
+    if (user && !isPlatformOwner && mode === 'platform_owner' && activeMemberRole) {
+      setModeState(activeMemberRole === 'contractor_field' ? 'field_app' : 'web_admin');
+    }
+  }, [authReady, user, isPlatformOwner, activeMemberRole, mode, initial.hasExplicitRoute]);
 
   const activeTenant: TenantRecord = useMemo(() => {
     const found = tenants.find((t) => t.id === activeTenantId);
@@ -1625,8 +1634,72 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, [authReady, user, isVerifiedContractor, isContractorAdmin, isPlatformOwner, activeTenantId]);
 
+  const setOwnerSection = useCallback((nextSection: PlatformOwnerSection) => {
+    setOwnerSectionState(nextSection);
+    if (nextSection === 'field_full') {
+      setFieldAppVariant('full');
+      setFieldViewportMode('mobile');
+    } else if (nextSection === 'field_light') {
+      setFieldAppVariant('employee_light');
+      setFieldViewportMode('mobile');
+    }
+  }, []);
+
+  const setAdminSection = useCallback(
+    (section: WebAdminSection) => {
+      setAdminSectionState(section);
+      if (isPlatformOwner && mode === 'platform_owner') {
+        const map: Record<WebAdminSection, PlatformOwnerSection> = {
+          dashboard: 'ops_dashboard',
+          estimating: 'ops_estimating',
+          estimate_builder: 'ops_estimate_builder',
+          saved_estimates: 'ops_saved_estimates',
+          proposals: 'ops_proposals',
+          proposal_builder: 'ops_proposal_builder',
+          google_workspace: 'ops_google_workspace',
+          leads: 'ops_leads',
+          price_book: 'ops_price_book',
+          customers: 'ops_customers',
+          time_management: 'ops_time_management',
+          crew_hub: 'ops_crew_hub',
+          reports: 'ops_reports',
+          owner_comms: 'communications',
+          settings: 'ops_settings',
+        };
+        setOwnerSectionState(map[section] || 'ops_dashboard');
+      }
+    },
+    [isPlatformOwner, mode]
+  );
+
   const setMode = useCallback(
     (next: WorkspaceMode) => {
+      // Keep the Platform Owner unified inside ONE Owner Platform without bouncing between platforms
+      if (
+        isPlatformOwner &&
+        mode === 'platform_owner' &&
+        (next === 'public_site' || next === 'web_admin' || next === 'field_app')
+      ) {
+        if (next === 'public_site') {
+          setOwnerSectionState('live_website');
+          return;
+        }
+        if (next === 'web_admin') {
+          setOwnerSectionState('ops_dashboard');
+          return;
+        }
+        if (next === 'field_app') {
+          setFieldAppVariant('full');
+          setFieldViewportMode('mobile');
+          setOwnerSectionState('field_full');
+          return;
+        }
+      }
+
+      if (next === 'field_app') {
+        setFieldViewportMode('mobile');
+      }
+
       setModeState(next);
       const keepStandalone = next === 'field_app' && (isStandaloneFieldLaunch || isLockedStandaloneFieldHost);
       if (next !== 'field_app') {
@@ -1639,7 +1712,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         url.searchParams.delete('privacy');
         url.searchParams.delete('launch');
         if (next === 'platform_owner') {
-          url.searchParams.set('mode', 'owner');
+          url.searchParams.delete('mode');
           url.searchParams.delete('standalone');
           url.searchParams.delete('variant');
         } else if (next === 'web_admin') {
@@ -1656,7 +1729,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
           url.searchParams.delete('variant');
           url.searchParams.set('privacy', '1');
         } else {
-          url.searchParams.delete('mode');
+          url.searchParams.set('mode', 'site');
           url.searchParams.delete('standalone');
           url.searchParams.delete('variant');
         }
@@ -1665,7 +1738,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         // ignore sandboxed iframe errors
       }
     },
-    [isStandaloneFieldLaunch, isLockedStandaloneFieldHost]
+    [isPlatformOwner, mode, isStandaloneFieldLaunch, isLockedStandaloneFieldHost]
   );
 
   const launchFieldAppVariant = useCallback(
@@ -1679,6 +1752,15 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         setActiveTenantId(targetSlug);
       }
       setFieldAppVariant(variant);
+      setFieldViewportMode('mobile');
+
+      // When Platform Owner launches Field App without explicit standalone mode, open seamlessly inside ONE Owner Platform
+      if (isPlatformOwner && !standalone) {
+        setModeState('platform_owner');
+        setOwnerSectionState(variant === 'employee_light' ? 'field_light' : 'field_full');
+        return;
+      }
+
       setIsStandaloneFieldLaunch(standalone);
       setModeState('field_app');
       try {
@@ -1698,20 +1780,21 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         // ignore
       }
     },
-    [activeTenantId]
+    [activeTenantId, isPlatformOwner]
   );
 
   const launchStandaloneFieldApp = useCallback(
     (tenantSlugOverride?: string) => {
-      launchFieldAppVariant('full', tenantSlugOverride, true);
+      launchFieldAppVariant('full', tenantSlugOverride, !isPlatformOwner);
     },
-    [launchFieldAppVariant]
+    [launchFieldAppVariant, isPlatformOwner]
   );
 
   const exitStandaloneFieldMode = useCallback(
-    (targetMode: WorkspaceMode = 'web_admin') => {
+    (targetMode: WorkspaceMode = 'platform_owner') => {
       setIsStandaloneFieldLaunch(false);
       setFieldAppVariant('full');
+      setFieldViewportMode('mobile');
       setModeState(targetMode);
       try {
         const url = new URL(window.location.href);
@@ -1719,9 +1802,9 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         url.searchParams.delete('launch');
         url.searchParams.delete('variant');
         if (targetMode === 'web_admin') url.searchParams.set('mode', 'admin');
-        else if (targetMode === 'platform_owner') url.searchParams.set('mode', 'owner');
+        else if (targetMode === 'platform_owner') url.searchParams.delete('mode');
         else if (targetMode === 'field_app') url.searchParams.set('mode', 'field');
-        else url.searchParams.delete('mode');
+        else url.searchParams.set('mode', 'site');
         window.history.replaceState({}, '', url.toString());
       } catch {
         // ignore
@@ -3925,6 +4008,8 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     setMode,
     fieldAppVariant,
     setFieldAppVariant,
+    fieldViewportMode,
+    setFieldViewportMode,
     launchFieldAppVariant,
     isStandaloneFieldLaunch,
     isLockedStandaloneFieldHost,

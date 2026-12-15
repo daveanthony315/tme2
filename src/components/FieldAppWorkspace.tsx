@@ -1,0 +1,810 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ArrowLeft,
+  BookOpen,
+  Calculator,
+  ClipboardCheck,
+  Clock,
+  Cloud,
+  FileCheck2,
+  FileText,
+  Globe,
+  HardHat,
+  LayoutDashboard,
+  Lock,
+  LogIn,
+  LogOut,
+  Monitor,
+  Ruler,
+  Settings,
+  Shield,
+  Smartphone,
+  Users,
+} from 'lucide-react';
+import { useCloudPlatform } from '../context/CloudPlatformContext';
+import { useEstimator } from '../context/EstimatorContext';
+import { DEFAULT_BRAND_EMBLEM } from '../domain/brandDefaults';
+import {
+  BlueprintBackdrop,
+  PdfPreviewModal,
+  SnackbarToast,
+  ThdrHeaderBar,
+} from './CommonComponents';
+import { PWAInstallButton } from './PWAInstallButton';
+import { FieldAppLoadingScreen } from './FieldAppLoadingScreen';
+import { HomeScreen } from '../screens/HomeScreen';
+import { EstimatorScreen } from '../screens/EstimatorScreen';
+import { SavedDocumentsScreen } from '../screens/SavedDocumentsScreen';
+import { CustomersScreen } from '../screens/CustomersScreen';
+import { PriceBookScreen } from '../screens/PriceBookScreen';
+import { MaterialsScreen } from '../screens/MaterialsScreen';
+import { FieldTimeLogScreen } from '../screens/FieldTimeLogScreen';
+import { CrewHubScreen } from '../screens/CrewHubScreen';
+import { SettingsScreen } from '../screens/SettingsScreen';
+import { PrivacyPolicyScreen } from '../screens/PrivacyPolicyScreen';
+import { GoogleWorkspaceHub } from './GoogleWorkspaceHub';
+import { AppRoute, ColorHexCodec, DocumentType } from '../types/models';
+
+const ADMIN_DESKTOP_NAV: {
+  route: AppRoute;
+  label: string;
+  icon: React.FC<{ className?: string }>;
+}[] = [
+  { route: 'home', label: 'Dashboard', icon: LayoutDashboard },
+  { route: 'estimator', label: 'Estimate', icon: Ruler },
+  { route: 'proposals', label: 'Proposals', icon: FileCheck2 },
+  { route: 'google_workspace', label: 'Forms & Docs', icon: FileText },
+  { route: 'price_book', label: 'Price Book', icon: BookOpen },
+  { route: 'materials', label: 'Materials', icon: Calculator },
+  { route: 'crew_hub', label: 'Crew Hub', icon: ClipboardCheck },
+  { route: 'field_time_log', label: 'Time Log', icon: Clock },
+];
+
+const ADMIN_MOBILE_NAV_ROUTES: AppRoute[] = [
+  'home',
+  'estimator',
+  'proposals',
+  'crew_hub',
+  'field_time_log',
+];
+
+const ADMIN_MOBILE_NAV = ADMIN_MOBILE_NAV_ROUTES.map(
+  (r) => ADMIN_DESKTOP_NAV.find((item) => item.route === r)!
+);
+
+const ADMIN_MOBILE_EXTRA_LINKS: {
+  route: AppRoute;
+  label: string;
+  icon: React.FC<{ className?: string }>;
+}[] = [
+  { route: 'price_book', label: 'Price Book', icon: BookOpen },
+  { route: 'materials', label: 'Materials', icon: Calculator },
+  { route: 'customers', label: 'Customers', icon: Users },
+  { route: 'google_workspace', label: 'Forms & Docs', icon: FileText },
+  { route: 'settings', label: 'Settings', icon: Settings },
+];
+
+const FIELD_USER_NAV: {
+  route: AppRoute;
+  label: string;
+  icon: React.FC<{ className?: string }>;
+}[] = [
+  { route: 'home', label: 'Dashboard', icon: LayoutDashboard },
+  { route: 'estimator', label: 'Estimate', icon: Ruler },
+  { route: 'crew_hub', label: 'Crew Hub', icon: ClipboardCheck },
+  { route: 'materials', label: 'Materials', icon: Calculator },
+  { route: 'field_time_log', label: 'Time Log', icon: Clock },
+];
+
+interface FieldAppWorkspaceProps {
+  /** True when rendered seamlessly inside the unified Owner Dashboard shell */
+  embeddedInOwner?: boolean;
+}
+
+export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
+  embeddedInOwner = false,
+}) => {
+  const { route, setRoute, openEstimateWorkspace, palette, cloudSyncState, settings } =
+    useEstimator();
+  const {
+    setMode,
+    setAdminSection,
+    setOwnerSection,
+    user,
+    authReady,
+    authError,
+    signIn,
+    signOut,
+    authBusy,
+    isVerifiedContractor,
+    isPlatformOwner,
+    isFieldUser,
+    fieldAppVariant,
+    setFieldAppVariant,
+    fieldViewportMode,
+    setFieldViewportMode,
+    activeTenant,
+    publicProfile,
+    isStandaloneFieldLaunch,
+    isLockedStandaloneFieldHost,
+    exitStandaloneFieldMode,
+  } = useCloudPlatform();
+
+  const [showSplash, setShowSplash] = useState(!embeddedInOwner);
+  const [splashFading, setSplashFading] = useState(false);
+  const [gifReady, setGifReady] = useState(false);
+  const [isDesktopPreviewDevice, setIsDesktopPreviewDevice] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    return window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)');
+    const onChange = () => setIsDesktopPreviewDevice(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const handleGifReady = useCallback(() => {
+    setGifReady(true);
+  }, []);
+
+  const dismissSplash = useCallback(() => {
+    setSplashFading(true);
+    window.setTimeout(() => {
+      setShowSplash(false);
+    }, 350);
+  }, []);
+
+  // Always initially open the Field App in Mobile (Phone) View and Business Dashboard
+  useEffect(() => {
+    setFieldViewportMode('mobile');
+    try {
+      const tabParam = new URLSearchParams(window.location.search).get('tab');
+      if (!tabParam) {
+        setRoute('home');
+      }
+    } catch {
+      setRoute('home');
+    }
+    // Run once when the Field App shell mounts
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Play one full 3-second GIF cycle once loaded (and authReady) for standalone launch
+  useEffect(() => {
+    if (!showSplash || !authReady) return;
+    const durationMs = gifReady ? 3000 : 4200;
+    const fadeTimer = window.setTimeout(() => {
+      setSplashFading(true);
+    }, durationMs);
+    const hideTimer = window.setTimeout(() => {
+      setShowSplash(false);
+    }, durationMs + 350);
+
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(hideTimer);
+    };
+  }, [showSplash, authReady, gifReady]);
+
+  const fieldBrandEmblem =
+    publicProfile.squareEmblemUrl ||
+    settings.customHeaderEmblemPath ||
+    DEFAULT_BRAND_EMBLEM;
+
+  const showLoadingOverlay = !embeddedInOwner && (!authReady || showSplash);
+
+  const renderAuthGate = (): React.ReactNode => {
+    if (!authReady) {
+      return null;
+    }
+
+    if (!user) {
+      return (
+        <BlueprintBackdrop contained={embeddedInOwner}>
+          <div className="flex-1 flex flex-col items-center justify-center p-5 gap-4">
+            <div className="w-full max-w-md rounded-3xl bg-[#142746]/78 backdrop-blur-md border border-[#244675] p-7 space-y-5 shadow-2xl text-white">
+              <div className="flex items-center gap-3.5">
+                {isStandaloneFieldLaunch ? (
+                  <img
+                    src={fieldBrandEmblem}
+                    alt={activeTenant.companyName}
+                    className="h-14 w-14 rounded-2xl object-contain bg-[#0B1F45] border border-[#244675] p-1.5 shrink-0"
+                  />
+                ) : (
+                  <div className="h-11 w-11 rounded-2xl bg-[#075BFF]/20 border border-[#16A8FF]/50 flex items-center justify-center text-[#16A8FF] shrink-0">
+                    <Lock className="h-5 w-5" />
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <div className="text-[11px] font-bold uppercase tracking-widest text-[#FF8A24]">
+                    {isStandaloneFieldLaunch ? 'Standalone Field App' : 'Contractor Field App'}
+                  </div>
+                  <h1 className="text-lg font-extrabold text-white truncate">
+                    {activeTenant.companyName}
+                  </h1>
+                  {isStandaloneFieldLaunch && (
+                    <p className="text-[11px] text-[#8CCBFF] truncate">
+                      THDR EZ Estimator · Contractor Estimating Suite
+                    </p>
+                  )}
+                </div>
+              </div>
+              <p className="text-xs text-[#EAF2FF]/85 leading-relaxed">
+                Sign in with your invited Google account to access job-site estimating, room
+                measurements, Crew Hub checklists &amp; messages, material calculators, and field
+                shift time logging.
+              </p>
+              {authError && (
+                <div className="rounded-xl border border-[#EF4444]/50 bg-[#EF4444]/15 px-3.5 py-2.5 text-xs text-red-100 font-semibold">
+                  {authError}
+                </div>
+              )}
+              <div className="flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={() => void signIn()}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#FF8A24] hover:bg-[#D96A16] disabled:opacity-50 text-white text-xs font-extrabold tracking-wide cursor-pointer shadow-lg transition-colors"
+                >
+                  <LogIn className="h-4 w-4" />
+                  {authBusy ? 'Signing In...' : 'Crew & Contractor Google Sign-In'}
+                </button>
+
+                {isStandaloneFieldLaunch ? (
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#244675]">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] text-[#8CCBFF] font-semibold">
+                      <Smartphone className="h-3.5 w-3.5 text-[#16A8FF] shrink-0" />
+                      Add to phone home screen
+                    </span>
+                    <PWAInstallButton variant="field" />
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setMode('platform_owner')}
+                    className="w-full px-4 py-2.5 rounded-xl border border-[#244675] bg-[#0B1F45]/80 hover:border-[#16A8FF] text-[#EAF2FF] text-xs font-bold cursor-pointer transition-colors"
+                  >
+                    Back to Owner Dashboard
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </BlueprintBackdrop>
+      );
+    }
+
+    if (!isVerifiedContractor) {
+      return (
+        <BlueprintBackdrop contained={embeddedInOwner}>
+          <div className="flex-1 flex flex-col items-center justify-center p-5 gap-4">
+            <div className="w-full max-w-md rounded-3xl bg-[#142746]/78 backdrop-blur-md border border-[#244675] p-7 space-y-4 shadow-2xl text-white">
+              <div className="flex items-center gap-3">
+                <div className="h-11 w-11 rounded-2xl bg-[#FF8A24]/20 border border-[#FF8A24]/50 flex items-center justify-center text-[#FF8A24] shrink-0">
+                  <Lock className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-widest text-[#FF8A24]">
+                    Invitation Required
+                  </div>
+                  <h1 className="text-lg font-extrabold text-white">Workspace Access Pending</h1>
+                </div>
+              </div>
+              <p className="text-xs text-[#EAF2FF]/85 leading-relaxed">
+                Signed in as <span className="font-mono font-bold text-white">{user.email}</span>.
+                Ask your Contractor Admin on{' '}
+                <span className="font-bold text-white">{activeTenant.companyName}</span> to invite
+                this email under Settings → Team Access, then refresh or sign in again.
+              </p>
+              <div className="flex flex-wrap gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => void signOut()}
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF8A24] hover:bg-[#D96A16] text-white text-xs font-bold cursor-pointer transition-colors"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Switch Google Account
+                </button>
+              </div>
+            </div>
+          </div>
+        </BlueprintBackdrop>
+      );
+    }
+
+    return undefined;
+  };
+
+  const authGateView = renderAuthGate();
+  if (authGateView !== undefined) {
+    return (
+      <>
+        {authGateView}
+        {showLoadingOverlay && (
+          <FieldAppLoadingScreen
+            companyName={activeTenant.companyName}
+            statusLabel={!authReady ? 'Verifying Field App access...' : 'Opening Field App...'}
+            canSkip={authReady}
+            fadingOut={authReady && splashFading}
+            onGifReady={handleGifReady}
+            onSkip={dismissSplash}
+          />
+        )}
+      </>
+    );
+  }
+
+  const isCrewLightView = isFieldUser || fieldAppVariant === 'employee_light';
+  const isMobileView = fieldViewportMode === 'mobile';
+  const desktopNav = isCrewLightView ? FIELD_USER_NAV : ADMIN_DESKTOP_NAV;
+  const mobileNav = isCrewLightView ? FIELD_USER_NAV : ADMIN_MOBILE_NAV;
+
+  const renderScreen = () => {
+    switch (route) {
+      case 'home':
+        return <HomeScreen />;
+      case 'estimator':
+        return <EstimatorScreen modeDocType={DocumentType.ESTIMATE} />;
+      case 'saved_estimates':
+        return <SavedDocumentsScreen docType={DocumentType.ESTIMATE} />;
+      case 'proposals':
+        return isCrewLightView ? (
+          <HomeScreen />
+        ) : (
+          <SavedDocumentsScreen docType={DocumentType.PROPOSAL} />
+        );
+      case 'proposal_builder':
+        return isCrewLightView ? (
+          <HomeScreen />
+        ) : (
+          <EstimatorScreen modeDocType={DocumentType.PROPOSAL} />
+        );
+      case 'google_workspace':
+        return isCrewLightView ? <HomeScreen /> : <GoogleWorkspaceHub variant="field" />;
+      case 'price_book':
+        return isCrewLightView ? <HomeScreen /> : <PriceBookScreen />;
+      case 'materials':
+        return <MaterialsScreen />;
+      case 'field_time_log':
+        return <FieldTimeLogScreen />;
+      case 'crew_hub':
+        return <CrewHubScreen />;
+      case 'customers':
+        return <CustomersScreen />;
+      case 'settings':
+        return isCrewLightView ? <HomeScreen /> : <SettingsScreen />;
+      case 'privacy_policy':
+        return <PrivacyPolicyScreen />;
+      default:
+        return <HomeScreen />;
+    }
+  };
+
+  const navBg = ColorHexCodec.hexWithAlpha(palette.surfaceVariant, palette.navBarAlpha);
+
+  const renderViewportToggle = () => (
+    <div
+      className="inline-flex items-center rounded-lg border p-0.5 shrink-0"
+      style={{
+        backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.85),
+        borderColor: palette.outline,
+      }}
+      role="group"
+      aria-label="Field App Viewport Switcher"
+    >
+      <button
+        type="button"
+        onClick={() => setFieldViewportMode('mobile')}
+        className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-extrabold transition-colors cursor-pointer"
+        style={{
+          backgroundColor: isMobileView ? palette.primary : 'transparent',
+          color: isMobileView ? '#FFFFFF' : palette.textMuted,
+        }}
+        title="Switch to Phone View"
+      >
+        <Smartphone className="h-3 w-3 shrink-0" />
+        <span>Phone</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => setFieldViewportMode('desktop')}
+        className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-extrabold transition-colors cursor-pointer"
+        style={{
+          backgroundColor: !isMobileView ? palette.primary : 'transparent',
+          color: !isMobileView ? '#FFFFFF' : palette.textMuted,
+        }}
+        title="Switch to Desktop Site View"
+      >
+        <Monitor className="h-3 w-3 shrink-0" />
+        <span>Desktop</span>
+      </button>
+    </div>
+  );
+
+  const showPhoneSimulatorFrame = isMobileView && isDesktopPreviewDevice;
+
+  const renderInnerApp = () => (
+    <BlueprintBackdrop contained={embeddedInOwner || showPhoneSimulatorFrame}>
+      {/* Compact Field App Control Strip — guaranteed single row on Phone View */}
+      <div
+        className={`w-full border-b flex items-center justify-between text-[11px] font-bold ${
+          isMobileView ? 'flex-nowrap gap-1.5 px-2.5 py-1.5' : 'flex-wrap gap-2 px-3 py-1.5'
+        }`}
+        style={{
+          backgroundColor: palette.bg,
+          borderColor: palette.outline,
+          color: palette.textMuted,
+        }}
+      >
+        {isMobileView ? (
+          <div className="flex items-center gap-1.5 min-w-0 shrink-0">
+            {renderViewportToggle()}
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className="inline-flex items-center gap-1 uppercase tracking-wider shrink-0"
+              style={{ color: palette.accent }}
+            >
+              {isCrewLightView ? (
+                <HardHat className="h-3 w-3 shrink-0" />
+              ) : (
+                <Smartphone className="h-3 w-3 shrink-0" />
+              )}
+              {isCrewLightView ? 'Employee Light' : 'Full Field App'}
+            </span>
+            <span className="hidden sm:inline opacity-50">·</span>
+            <span className="hidden md:inline text-white/90 truncate">
+              {activeTenant.companyName}
+            </span>
+            <span className="hidden sm:inline opacity-50">·</span>
+            <span className="hidden sm:inline truncate" style={{ color: palette.headerMuted }}>
+              {cloudSyncState === 'syncing' ? 'Syncing...' : 'Cloud Synced'}
+            </span>
+          </div>
+        )}
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* Desktop Site View keeps viewport toggle on the right */}
+          {!isMobileView && renderViewportToggle()}
+
+          {/* Owner Full <-> Employee Light toggle */}
+          {isPlatformOwner && !isFieldUser && (
+            <button
+              type="button"
+              onClick={() => {
+                const nextVariant =
+                  fieldAppVariant === 'employee_light' ? 'full' : 'employee_light';
+                setFieldAppVariant(nextVariant);
+                if (embeddedInOwner) {
+                  setOwnerSection(nextVariant === 'employee_light' ? 'field_light' : 'field_full');
+                }
+              }}
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border whitespace-nowrap cursor-pointer transition-colors"
+              style={{
+                backgroundColor: palette.isDark
+                  ? '#0B2A4F'
+                  : ColorHexCodec.hexWithAlpha(palette.primary, 0.1),
+                borderColor: palette.isDark
+                  ? 'rgba(22, 168, 255, 0.45)'
+                  : palette.outline,
+                color: palette.isDark ? '#8CCBFF' : palette.primary,
+              }}
+              title={
+                fieldAppVariant === 'employee_light'
+                  ? 'Switch to Full Field App'
+                  : 'Switch to Employee Light Version'
+              }
+            >
+              {fieldAppVariant === 'employee_light' ? (
+                <Smartphone className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <HardHat className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span>{fieldAppVariant === 'employee_light' ? 'Full' : 'Light'}</span>
+            </button>
+          )}
+
+          {!embeddedInOwner && (
+            <>
+              {!isMobileView && <PWAInstallButton variant="field" />}
+              {!isMobileView && (
+                <span className="inline-flex items-center gap-1" style={{ color: palette.success }}>
+                  <Cloud className="h-3 w-3" />
+                </span>
+              )}
+
+              {isPlatformOwner && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOwnerSection('overview');
+                    setMode('platform_owner');
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border whitespace-nowrap cursor-pointer transition-colors"
+                  style={{
+                    backgroundColor: ColorHexCodec.hexWithAlpha(palette.accent, palette.isDark ? 0.2 : 0.12),
+                    borderColor: ColorHexCodec.hexWithAlpha(palette.accent, 0.5),
+                    color: palette.accent,
+                  }}
+                  title="Return to Owner Dashboard"
+                >
+                  <Shield className="h-3.5 w-3.5 shrink-0" />
+                  <span>Owner</span>
+                </button>
+              )}
+
+              {!isPlatformOwner && !isCrewLightView && !isMobileView && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAdminSection('dashboard');
+                    setMode('web_admin');
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border cursor-pointer transition-colors"
+                  style={{
+                    backgroundColor: palette.surface,
+                    borderColor: palette.outline,
+                    color: palette.textPrimary,
+                  }}
+                >
+                  <LayoutDashboard className="h-3 w-3" style={{ color: palette.brandHighlight }} />
+                  <span>Admin</span>
+                </button>
+              )}
+
+              {!isStandaloneFieldLaunch ? (
+                !isMobileView && (
+                  <button
+                    type="button"
+                    onClick={() => setMode('public_site')}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:opacity-80 cursor-pointer"
+                    style={{ color: palette.textMuted }}
+                    title="View Public Website"
+                  >
+                    <Globe className="h-3 w-3" />
+                  </button>
+                )
+              ) : (
+                <>
+                  {!isFieldUser && !isLockedStandaloneFieldHost && (
+                    <button
+                      type="button"
+                      onClick={() => exitStandaloneFieldMode('platform_owner')}
+                      className="inline-flex items-center justify-center p-1.5 rounded-lg hover:opacity-80 cursor-pointer"
+                      style={{ color: palette.textMuted }}
+                      title="Exit Standalone Field App"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void signOut()}
+                    className="inline-flex items-center justify-center p-1.5 rounded-lg hover:opacity-80 cursor-pointer"
+                    style={{ color: palette.textMuted }}
+                    title={`Sign out (${user?.email ?? ''})`}
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                  </button>
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      <ThdrHeaderBar />
+
+      {/* Mobile Full Edition Quick Secondary Tools Strip — shown on inner screens (hidden on Dashboard where tiles already appear) */}
+      {isMobileView && !isCrewLightView && route !== 'home' && (
+        <div
+          className="w-full px-2.5 py-1.5 border-b flex items-center gap-1.5 overflow-x-auto"
+          style={{
+            backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.92),
+            borderColor: palette.outlineSubtle,
+          }}
+        >
+          {ADMIN_MOBILE_EXTRA_LINKS.map((item) => {
+            const Icon = item.icon;
+            const active = route === item.route;
+            return (
+              <button
+                key={item.route}
+                type="button"
+                onClick={() => setRoute(item.route)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[34px] rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors"
+                style={{
+                  backgroundColor: active
+                    ? ColorHexCodec.hexWithAlpha(palette.primary, 0.85)
+                    : ColorHexCodec.hexWithAlpha(palette.surface, 0.65),
+                  borderColor: active ? palette.brandHighlight : palette.outlineSubtle,
+                  color: active ? '#FFFFFF' : palette.textMuted,
+                }}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="flex flex-1 min-h-0">
+        {/* Desktop Navigation Rail — shown ONLY in Desktop Site View */}
+        {!isMobileView && (
+          <aside
+            aria-label="Desktop Field App Navigation"
+            className="flex w-44 lg:w-52 shrink-0 flex-col gap-1.5 border-r p-2.5 backdrop-blur-md sticky top-0 self-start min-h-[calc(100vh-140px)]"
+            style={{
+              backgroundColor: navBg,
+              borderColor: palette.outline,
+            }}
+          >
+            {desktopNav.map((item) => {
+              const Icon = item.icon;
+              const active =
+                route === item.route ||
+                (item.route === 'estimator' && route === 'saved_estimates') ||
+                (item.route === 'proposals' && route === 'proposal_builder');
+              return (
+                <button
+                  key={item.route}
+                  type="button"
+                  onClick={() =>
+                    item.route === 'estimator' ? openEstimateWorkspace() : setRoute(item.route)
+                  }
+                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs lg:text-sm font-bold transition-all cursor-pointer"
+                  style={{
+                    background: active
+                      ? `linear-gradient(90deg, ${palette.primary} 0%, ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.9)} 100%)`
+                      : ColorHexCodec.hexWithAlpha(palette.surface, 0.52),
+                    border: `1.5px solid ${active ? palette.brandHighlight : palette.outlineSubtle}`,
+                    boxShadow: active
+                      ? `0 0 16px ${ColorHexCodec.hexWithAlpha(palette.primary, 0.42)}`
+                      : undefined,
+                    color: active ? '#FFFFFF' : palette.textMuted,
+                  }}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </aside>
+        )}
+
+        {/* Main Scroll Content */}
+        <main className={`thdr-safe-main flex-1 min-w-0 ${isMobileView ? 'pb-4' : ''}`}>
+          {renderScreen()}
+        </main>
+      </div>
+
+      {/* Mobile Bottom Navigation Bar — shown whenever in Phone View */}
+      {isMobileView && (
+        <nav
+          aria-label="Mobile Field Navigation"
+          className="thdr-safe-bottom-nav sticky bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t backdrop-blur-md px-1.5 py-1.5"
+          style={{
+            backgroundColor: navBg,
+            borderColor: palette.outline,
+          }}
+        >
+          {mobileNav.map((item) => {
+            const Icon = item.icon;
+            const active =
+              route === item.route ||
+              (item.route === 'estimator' && route === 'saved_estimates') ||
+              (item.route === 'proposals' && route === 'proposal_builder');
+            return (
+              <button
+                key={item.route}
+                type="button"
+                onClick={() =>
+                  item.route === 'estimator' ? openEstimateWorkspace() : setRoute(item.route)
+                }
+                className="thdr-mobile-nav-btn flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 min-h-[48px] text-[10px] font-bold cursor-pointer border transition-all"
+                style={{
+                  backgroundColor: active
+                    ? ColorHexCodec.hexWithAlpha(palette.primary, 0.88)
+                    : 'transparent',
+                  borderColor: active ? palette.brandHighlight : 'transparent',
+                  boxShadow: active
+                    ? `0 0 12px ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.35)}`
+                    : undefined,
+                  color: active
+                    ? '#FFFFFF'
+                    : palette.isDark
+                      ? palette.headerMuted
+                      : palette.textMuted,
+                }}
+              >
+                <Icon className="h-5 w-5" />
+                <span className="truncate max-w-full px-0.5">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
+      {!embeddedInOwner && (
+        <>
+          <PdfPreviewModal />
+          <SnackbarToast />
+        </>
+      )}
+    </BlueprintBackdrop>
+  );
+
+  return (
+    <>
+      {isMobileView ? (
+        showPhoneSimulatorFrame ? (
+          <div
+            className={`w-full flex flex-col items-center ${
+              embeddedInOwner
+                ? 'py-3'
+                : 'min-h-[100dvh] py-4 px-4'
+            }`}
+            style={{ backgroundColor: embeddedInOwner ? undefined : palette.bg }}
+          >
+            {/* Desktop-only Phone Preview Simulator Frame */}
+            <div
+              className="w-full max-w-[430px] rounded-[28px] border shadow-[0_24px_64px_rgba(2,8,23,0.45)] overflow-hidden flex flex-col min-h-[760px]"
+              style={{
+                backgroundColor: palette.bg,
+                borderColor: palette.outline,
+              }}
+            >
+              {renderInnerApp()}
+            </div>
+          </div>
+        ) : (
+          /* Real Phones & Touch Devices: Full-bleed edge-to-edge mobile layout */
+          <div
+            className={
+              embeddedInOwner
+                ? 'w-full flex flex-col min-h-[calc(100dvh-110px)] rounded-xl overflow-hidden border'
+                : 'w-full min-h-[100dvh] flex flex-col'
+            }
+            style={{
+              backgroundColor: palette.bg,
+              borderColor: embeddedInOwner ? palette.outline : undefined,
+            }}
+          >
+            {renderInnerApp()}
+          </div>
+        )
+      ) : (
+        <div
+          className={
+            embeddedInOwner
+              ? 'w-full rounded-2xl overflow-hidden border shadow-2xl min-h-[calc(100vh-120px)]'
+              : 'w-full min-h-[100dvh]'
+          }
+          style={{
+            backgroundColor: palette.bg,
+            borderColor: embeddedInOwner ? palette.outline : undefined,
+          }}
+        >
+          {renderInnerApp()}
+        </div>
+      )}
+
+      {showLoadingOverlay && (
+        <FieldAppLoadingScreen
+          companyName={activeTenant.companyName}
+          statusLabel="Loading Field App..."
+          canSkip
+          fadingOut={splashFading}
+          onGifReady={handleGifReady}
+          onSkip={dismissSplash}
+        />
+      )}
+    </>
+  );
+};

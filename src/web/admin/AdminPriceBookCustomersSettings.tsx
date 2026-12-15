@@ -259,7 +259,9 @@ export const AdminSettingsSection: React.FC<{
 }> = ({ hideTeamAccess = false, hideAppSettings = false }) => {
   const { publicProfile, savePublicProfile, isAdmin, activeTenant } = useCloudPlatform();
   const { settings, palette, saveSettings, refreshAppState, showSnackbar } = useEstimator();
-  const [activeTab, setActiveTab] = useState<WebsiteSettingsTab>('artwork');
+  const [activeTab, setActiveTab] = useState<WebsiteSettingsTab>(
+    hideAppSettings ? 'artwork' : 'app_settings'
+  );
   const [form, setForm] = useState<PublicProfileData>(publicProfile);
   const [savingPublic, setSavingPublic] = useState(false);
   const [refreshingPublic, setRefreshingPublic] = useState(false);
@@ -273,16 +275,17 @@ export const AdminSettingsSection: React.FC<{
       id: WebsiteSettingsTab;
       label: string;
       icon: React.ComponentType<{ className?: string }>;
-    }> = [
-      { id: 'artwork', label: 'Logos & Artwork', icon: Palette },
+    }> = [];
+    if (!hideAppSettings) {
+      tabs.push({ id: 'app_settings', label: 'Theme Studio', icon: Palette });
+    }
+    tabs.push(
+      { id: 'artwork', label: 'Website Artwork', icon: Settings },
       { id: 'galleries', label: 'Photo Galleries', icon: Images },
-      { id: 'storefront', label: 'Website Copy & Rates', icon: Globe },
-    ];
+      { id: 'storefront', label: 'Website Copy & Rates', icon: Globe }
+    );
     if (!hideTeamAccess) {
       tabs.push({ id: 'team', label: 'Team Access', icon: Users });
-    }
-    if (!hideAppSettings) {
-      tabs.push({ id: 'app_settings', label: 'App & PDF Settings', icon: Settings });
     }
     return tabs;
   }, [hideTeamAccess, hideAppSettings]);

@@ -1,14 +1,24 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import {
   Activity,
+  BarChart3,
+  BookOpen,
   Building2,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  ClipboardCheck,
+  Clock,
   Copy,
   Database,
   ExternalLink,
+  FileCheck2,
+  FileSpreadsheet,
+  FileText,
   Globe,
   HardHat,
+  Inbox,
   Layers,
   LayoutDashboard,
   Lock,
@@ -16,15 +26,20 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  Monitor,
   Palette,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   RefreshCw,
+  Ruler,
   Search,
   Server,
-  Shield,
+  Settings,
   Smartphone,
   Trash2,
   UserCog,
+  Users,
   X,
 } from 'lucide-react';
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
@@ -42,26 +57,127 @@ import {
   PlatformOwnerSection,
   TenantRecord,
 } from '../../types/cloudModels';
-import { ConfirmActionDialog, SnackbarToast } from '../../components/CommonComponents';
+import { ColorHexCodec, DocumentType, HeroBackdropChoice } from '../../types/models';
+import {
+  ConfirmActionDialog,
+  PdfPreviewModal,
+  SnackbarToast,
+  resolveBackdropSrc,
+} from '../../components/CommonComponents';
 import { OwnerOpeningDashboard } from './OwnerOpeningDashboard';
 import { RegistrationLayersAnalysisPanel } from './RegistrationLayersAnalysisPanel';
 import { RegistrationCommsPanel } from './RegistrationCommsPanel';
 import { OwnerUserEditPanel } from './OwnerUserEditPanel';
+import { AdminDashboardSection } from './AdminDashboardSection';
+import {
+  AdminDocumentsTableSection,
+  AdminEstimateBuilderSection,
+  AdminLeadsSection,
+} from './AdminEstimatingViews';
+import {
+  AdminCustomersSection,
+  AdminPriceBookSection,
+  AdminSettingsSection,
+} from './AdminPriceBookCustomersSettings';
+import { AdminTimeManagementSection } from './AdminTimeManagementSection';
+import { AdminCrewHubSection } from './AdminCrewHubSection';
 
-const OWNER_NAV_ITEMS: {
+const PublicWebsiteView = lazy(() =>
+  import('../PublicWebsiteView').then((m) => ({ default: m.PublicWebsiteView }))
+);
+const FieldAppWorkspace = lazy(() =>
+  import('../../components/FieldAppWorkspace').then((m) => ({ default: m.FieldAppWorkspace }))
+);
+const GoogleWorkspaceHub = lazy(() =>
+  import('../../components/GoogleWorkspaceHub').then((m) => ({ default: m.GoogleWorkspaceHub }))
+);
+const AdminReportsSection = lazy(() =>
+  import('./AdminReportsSection').then((m) => ({ default: m.AdminReportsSection }))
+);
+
+type OwnerNavGroupKey = 'platform' | 'operations' | 'governance';
+
+interface OwnerNavItem {
   id: PlatformOwnerSection;
   label: string;
   icon: React.FC<{ className?: string }>;
+}
+
+const OWNER_NAV_GROUPS: {
+  key: OwnerNavGroupKey;
+  label: string;
+  items: OwnerNavItem[];
 }[] = [
-  { id: 'overview', label: 'Owner Dashboard', icon: LayoutDashboard },
-  { id: 'contractors', label: 'Subscribers', icon: Building2 },
-  { id: 'analysis', label: 'Registration Analysis', icon: Activity },
-  { id: 'communications', label: 'Communications', icon: MessageSquare },
-  { id: 'users', label: 'User Edit', icon: UserCog },
-  { id: 'domains', label: 'Custom Domains', icon: Globe },
-  { id: 'templates', label: 'Master Templates', icon: Palette },
-  { id: 'infrastructure', label: 'Infrastructure', icon: Server },
+  {
+    key: 'platform',
+    label: 'Owner Platform & Apps',
+    items: [
+      { id: 'overview', label: 'Owner Dashboard', icon: LayoutDashboard },
+      { id: 'live_website', label: 'Live Customer Website', icon: Globe },
+      { id: 'field_full', label: 'Field App (Full)', icon: Smartphone },
+      { id: 'field_light', label: 'Field App (Employee Light)', icon: HardHat },
+    ],
+  },
+  {
+    key: 'operations',
+    label: 'Operations & Estimating',
+    items: [
+      { id: 'ops_dashboard', label: 'Business Dashboard', icon: LayoutDashboard },
+      { id: 'ops_estimate_builder', label: 'Estimate Builder', icon: Ruler },
+      { id: 'ops_saved_estimates', label: 'Saved Estimates', icon: FileSpreadsheet },
+      { id: 'ops_proposals', label: 'Proposals', icon: FileCheck2 },
+      { id: 'ops_leads', label: 'Website Leads', icon: Inbox },
+      { id: 'ops_price_book', label: 'Price Book', icon: BookOpen },
+      { id: 'ops_customers', label: 'Customers CRM', icon: Users },
+      { id: 'ops_time_management', label: 'Time Management', icon: Clock },
+      { id: 'ops_crew_hub', label: 'Crew Comms & Checklists', icon: ClipboardCheck },
+      { id: 'ops_reports', label: 'Financial Reports', icon: BarChart3 },
+      { id: 'ops_google_workspace', label: 'Google Forms & Docs', icon: FileText },
+      { id: 'ops_settings', label: 'Storefront & Settings', icon: Settings },
+    ],
+  },
+  {
+    key: 'governance',
+    label: 'Owner Settings & Subscribers',
+    items: [
+      { id: 'contractors', label: 'Subscribers', icon: Building2 },
+      { id: 'analysis', label: 'Registration Analysis', icon: Activity },
+      { id: 'communications', label: 'Communications', icon: MessageSquare },
+      { id: 'users', label: 'User Edit', icon: UserCog },
+      { id: 'domains', label: 'Custom Domains', icon: Globe },
+      { id: 'templates', label: 'Master Templates', icon: Palette },
+      { id: 'infrastructure', label: 'Infrastructure', icon: Server },
+    ],
+  },
 ];
+
+const SECTION_LABELS: Record<PlatformOwnerSection, string> = {
+  overview: 'Owner Dashboard',
+  live_website: 'Live Customer Website',
+  field_full: 'Field App (Full Edition)',
+  field_light: 'Field App (Employee Light)',
+  ops_dashboard: 'Business Dashboard',
+  ops_estimating: 'Estimating Hub',
+  ops_estimate_builder: 'Estimate Builder',
+  ops_saved_estimates: 'Saved Estimates',
+  ops_proposals: 'Proposals',
+  ops_proposal_builder: 'Proposal Builder',
+  ops_leads: 'Website Leads',
+  ops_price_book: 'Price Book',
+  ops_customers: 'Customers CRM',
+  ops_time_management: 'Time Management',
+  ops_crew_hub: 'Crew Comms & Checklists',
+  ops_reports: 'Financial Reports',
+  ops_google_workspace: 'Google Forms & Docs',
+  ops_settings: 'Storefront & Settings',
+  contractors: 'Subscribers',
+  analysis: 'Registration Analysis',
+  communications: 'Registration Communications',
+  users: 'User Edit & Access',
+  domains: 'Custom Domains',
+  templates: 'Master Templates',
+  infrastructure: 'Infrastructure',
+};
 
 const PLAN_LABELS: Record<LicensePlanTier, string> = {
   founder: 'Founder',
@@ -81,18 +197,22 @@ export const PlatformOwnerConsole: React.FC = () => {
     user,
     authReady,
     authBusy,
+    authError,
     isPlatformOwner,
     signIn,
     signOut,
     setMode,
-    setAdminSection,
     ownerSection,
     setOwnerSection,
+    fieldViewportMode,
+    setFieldViewportMode,
     activeTenantId,
     activeTenant,
     tenants,
     domainBindings,
     masterTemplates,
+    quoteRequests,
+    crewChecklists,
     switchActiveTenant,
     createTenant,
     updateTenant,
@@ -103,13 +223,18 @@ export const PlatformOwnerConsole: React.FC = () => {
     deleteMasterTemplate,
     applyMasterTemplateToTenant,
     migrateLegacyDataToFoundingTenant,
-    launchFieldAppVariant,
     registrationComms,
     publicProfile,
   } = useCloudPlatform();
-  const { showSnackbar } = useEstimator();
+  const { showSnackbar, ensureDraftDocType, liveSettings, palette } = useEstimator();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [openGroups, setOpenGroups] = useState<Record<OwnerNavGroupKey, boolean>>({
+    platform: true,
+    operations: false,
+    governance: true,
+  });
 
   // Contractors Tab State
   const [searchQuery, setSearchQuery] = useState('');
@@ -154,7 +279,19 @@ export const PlatformOwnerConsole: React.FC = () => {
   const [migrationReport, setMigrationReport] = useState<LegacyMigrationReport | null>(null);
   const [migrationError, setMigrationError] = useState<string | null>(null);
 
-  const backdropSrc = publicProfile.heroPhotoUrl || DEFAULT_BRAND_BACKGROUND;
+  const activeThemeBackdrop = resolveBackdropSrc(liveSettings);
+  const backdropSrc =
+    !liveSettings.showBlueprintBackdrop ||
+    liveSettings.heroBackdropChoice === HeroBackdropChoice.GRADIENT_ONLY
+      ? null
+      : activeThemeBackdrop &&
+          liveSettings.heroBackdropChoice !== HeroBackdropChoice.DEFAULT_BLUEPRINT
+        ? activeThemeBackdrop
+        : publicProfile.heroPhotoUrl || activeThemeBackdrop || DEFAULT_BRAND_BACKGROUND;
+  const ownerBackdropOpacity = Math.max(
+    0.16,
+    Math.min(0.95, liveSettings.backdropOpacityPct / 100 + (palette.isDark ? 0.52 : 0.28))
+  );
 
   const filteredTenants = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -286,21 +423,35 @@ export const PlatformOwnerConsole: React.FC = () => {
     }
   };
 
+  const selectOwnerSection = (section: PlatformOwnerSection) => {
+    if (section === 'ops_estimate_builder') {
+      ensureDraftDocType(DocumentType.ESTIMATE);
+    } else if (section === 'ops_proposal_builder') {
+      ensureDraftDocType(DocumentType.PROPOSAL);
+    }
+    if (section.startsWith('ops_')) {
+      setOpenGroups((prev) => ({ ...prev, operations: true }));
+    }
+    setOwnerSection(section);
+    setMobileMenuOpen(false);
+  };
+
   const openTenantSurface = (tenantId: string, surface: 'web_admin' | 'field_app' | 'public_site') => {
     switchActiveTenant(tenantId);
+    setApplyTargetTenantId(tenantId);
     if (surface === 'web_admin') {
-      setAdminSection('dashboard');
-      setMode('web_admin');
+      selectOwnerSection('ops_dashboard');
     } else if (surface === 'field_app') {
-      launchFieldAppVariant('full', tenantId, false);
+      selectOwnerSection('field_full');
     } else {
-      setMode('public_site');
+      selectOwnerSection('live_website');
     }
   };
 
   const launchTenantFieldVariant = (tenantId: string, variant: 'full' | 'employee_light') => {
     switchActiveTenant(tenantId);
-    launchFieldAppVariant(variant, tenantId, false);
+    setApplyTargetTenantId(tenantId);
+    selectOwnerSection(variant === 'employee_light' ? 'field_light' : 'field_full');
   };
 
   const handleConfirmDeleteTenant = async () => {
@@ -320,6 +471,14 @@ export const PlatformOwnerConsole: React.FC = () => {
     () => registrationComms.filter((c) => c.status !== 'resolved').length,
     [registrationComms]
   );
+  const unreadLeadsCount = useMemo(
+    () => quoteRequests.filter((q) => q.status === 'new').length,
+    [quoteRequests]
+  );
+  const openChecklistsCount = useMemo(
+    () => crewChecklists.filter((c) => c.status !== 'completed').length,
+    [crewChecklists]
+  );
 
   // Strict Platform Owner Gate
   if (!authReady) {
@@ -336,31 +495,50 @@ export const PlatformOwnerConsole: React.FC = () => {
     return (
       <div className="relative min-h-screen bg-[#0B1630] text-white flex items-center justify-center p-5">
         <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-          <img src={backdropSrc} alt="" className="w-full h-full object-cover object-center" />
+        {backdropSrc && (
+          <img
+            src={backdropSrc}
+            alt=""
+            className="w-full h-full object-cover object-center"
+            style={{ opacity: ownerBackdropOpacity }}
+          />
+        )}
           <div className="absolute inset-0 bg-[#0B1630]/60" />
         </div>
-        <div className="relative z-10 w-full max-w-md rounded-3xl bg-[#10243E]/78 backdrop-blur-md border border-sky-200/30 p-7 space-y-5 shadow-2xl">
+        <div className="relative z-10 w-full max-w-md rounded-3xl bg-[#10243E]/82 backdrop-blur-md border border-sky-200/30 p-7 space-y-5 shadow-2xl">
           <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-2xl bg-orange-500/20 border border-orange-400/40 flex items-center justify-center text-orange-300">
-              <Lock className="h-5 w-5" />
-            </div>
+            <img
+              src={DEFAULT_BRAND_EMBLEM}
+              alt="The Mindless Estimator"
+              className="h-11 w-11 object-contain shrink-0"
+            />
             <div>
               <div className="text-[11px] font-bold uppercase tracking-widest text-orange-300">
-                TME-ARCH-001 · Platform Governance
+                Owner-Only Entry · Unified Platform
               </div>
-              <h1 className="text-lg font-extrabold text-white">Platform Owner Console</h1>
+              <h1 className="text-lg font-extrabold text-white">Owner Command Dashboard</h1>
             </div>
           </div>
 
           <p className="text-xs text-sky-100/80 leading-relaxed">
-            Centralized multi-contractor administration, domain routing, master branding templates,
-            and licensing controls are restricted to the verified Platform Owner account.
+            Sign in with your verified Owner Google account to access your unified Owner Platform,
+            live storefront, Full &amp; Employee Light Field Apps, estimating operations, and
+            subscriber governance.
           </p>
 
           {user ? (
-            <div className="rounded-xl border border-amber-400/35 bg-amber-950/45 p-3.5 text-xs text-amber-200">
-              Signed in as <span className="font-mono font-bold">{user.email}</span>, which does
-              not hold Platform Owner privileges.
+            <div className="rounded-xl border border-amber-400/35 bg-amber-950/45 p-3.5 text-xs text-amber-200 flex items-start gap-2.5">
+              <Lock className="h-4 w-4 shrink-0 mt-0.5 text-amber-300" />
+              <span>
+                Signed in as <span className="font-mono font-bold">{user.email}</span>, which does
+                not hold Owner Dashboard access.
+              </span>
+            </div>
+          ) : null}
+
+          {authError ? (
+            <div className="rounded-xl border border-red-400/45 bg-red-950/50 px-3.5 py-2.5 text-xs text-red-100 font-semibold">
+              {authError}
             </div>
           ) : null}
 
@@ -370,28 +548,21 @@ export const PlatformOwnerConsole: React.FC = () => {
                 type="button"
                 disabled={authBusy}
                 onClick={() => void signIn()}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer transition-colors"
               >
                 <LogIn className="h-4 w-4" />
-                {authBusy ? 'Signing In...' : 'Platform Owner Google Sign-In'}
+                {authBusy ? 'Signing In...' : 'Sign In to Owner Dashboard'}
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => void signOut()}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-sky-200/30 bg-[#0B1C32]/60 hover:bg-white/10 text-white text-xs font-bold cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-extrabold cursor-pointer transition-colors"
               >
                 <LogOut className="h-4 w-4" />
                 Switch Google Account
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setMode('public_site')}
-              className="px-4 py-2.5 rounded-xl border border-sky-200/25 hover:bg-white/10 text-sky-100 text-xs font-bold cursor-pointer"
-            >
-              Back to Website
-            </button>
           </div>
         </div>
       </div>
@@ -404,129 +575,190 @@ export const PlatformOwnerConsole: React.FC = () => {
   const glassCardCls =
     'rounded-2xl bg-[#10243E]/68 backdrop-blur-md border border-sky-200/25 p-5 sm:p-6 shadow-lg';
 
+  const toggleNavGroup = (key: OwnerNavGroupKey) => {
+    setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
   const renderSidebar = () => (
     <div className="flex flex-col h-full">
-      <div className="h-16 px-5 flex items-center justify-between border-b border-sky-200/20 shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
+      {/* Brand Header */}
+      <div className="h-16 px-4 flex items-center justify-between border-b border-sky-200/20 shrink-0">
+        <button
+          type="button"
+          onClick={() => selectOwnerSection('overview')}
+          className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
+        >
           <img
             src={DEFAULT_BRAND_EMBLEM}
             alt="The Mindless Estimator"
             className="h-8 w-8 object-contain shrink-0"
           />
           <div className="min-w-0">
-            <div className="text-sm font-extrabold text-white truncate">Platform Owner</div>
+            <div className="text-sm font-extrabold text-white truncate">Owner Platform</div>
             <div className="text-[10px] font-semibold text-orange-300 truncate">
-              TME-ARCH-001 Master Hub
+              Unified Master Hub
             </div>
           </div>
-        </div>
+        </button>
         <button
           type="button"
           onClick={() => setMobileMenuOpen(false)}
           className="lg:hidden p-1 text-sky-200 hover:text-white cursor-pointer"
+          aria-label="Close Owner Navigation"
         >
           <X className="h-5 w-5" />
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-        <div className="px-3 mb-2 text-[10px] font-bold uppercase tracking-widest text-sky-200/60">
-          Central Administration
-        </div>
-        {OWNER_NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = ownerSection === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                setOwnerSection(item.id);
-                setMobileMenuOpen(false);
-              }}
-              className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                active
-                  ? 'bg-orange-500 text-white shadow-sm'
-                  : 'text-sky-100/80 hover:bg-white/10 hover:text-white'
-              }`}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </span>
-              {item.id === 'communications' && openCommsCount > 0 && (
-                <span
-                  className={`px-1.5 py-0.5 rounded-md font-mono text-[10px] font-extrabold ${
-                    active ? 'bg-white/25 text-white' : 'bg-orange-500/25 text-orange-200'
-                  }`}
-                >
-                  {openCommsCount}
-                </span>
-              )}
-            </button>
-          );
-        })}
-
-        {/* Active Contractor Switcher */}
-        <div className="pt-5 mt-5 border-t border-sky-200/15 px-1 space-y-2">
-          <div className="px-2 text-[10px] font-bold uppercase tracking-widest text-sky-200/60">
-            Launch Workspace
-          </div>
+      {/* Left Drop-Down Platform & Subscriber Selector */}
+      <div className="px-3 py-3 border-b border-sky-200/20 bg-[#0B1C32]/55 space-y-2.5 shrink-0">
+        <div>
+          <label
+            htmlFor="owner-platform-selector"
+            className="block px-1 mb-1 text-[10px] font-bold uppercase tracking-widest text-orange-300"
+          >
+            Owner Platform Selection
+          </label>
           <select
+            id="owner-platform-selector"
+            value={ownerSection === 'ops_proposal_builder' ? 'ops_proposals' : ownerSection}
+            onChange={(e) => selectOwnerSection(e.target.value as PlatformOwnerSection)}
+            className="w-full rounded-xl border border-orange-400/45 bg-[#0B1630] px-2.5 py-2 text-xs font-extrabold text-white cursor-pointer focus:outline-none focus:border-orange-400"
+          >
+            {OWNER_NAV_GROUPS.map((group) => (
+              <optgroup
+                key={group.key}
+                label={group.label}
+                className="bg-[#0B1630] text-sky-200 font-bold"
+              >
+                {group.items.map((item) => (
+                  <option
+                    key={item.id}
+                    value={item.id}
+                    className="bg-[#0B1630] text-white font-semibold"
+                  >
+                    {item.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label
+            htmlFor="owner-subscriber-selector"
+            className="block px-1 mb-1 text-[10px] font-bold uppercase tracking-widest text-sky-200/70"
+          >
+            Active Subscriber Workspace
+          </label>
+          <select
+            id="owner-subscriber-selector"
             value={activeTenantId}
             onChange={(e) => {
               switchActiveTenant(e.target.value);
               setApplyTargetTenantId(e.target.value);
             }}
-            className="w-full rounded-xl border border-sky-200/25 bg-[#0B1C32]/70 px-2.5 py-2 text-xs font-bold text-white cursor-pointer"
+            className="w-full rounded-xl border border-sky-200/25 bg-[#0B1630] px-2.5 py-2 text-xs font-bold text-white cursor-pointer focus:outline-none focus:border-orange-400"
           >
             {tenants.map((t) => (
-              <option key={t.id} value={t.id} className="bg-[#0B1630]">
+              <option key={t.id} value={t.id} className="bg-[#0B1630] text-white">
                 {t.companyName}
+                {t.id === FOUNDING_TENANT_ID ? ' (Founding)' : ''}
               </option>
             ))}
           </select>
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              onClick={() => launchTenantFieldVariant(activeTenantId, 'full')}
-              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-[#0B1C32]/65 border border-sky-200/20 hover:bg-white/10 text-[11px] font-bold text-white cursor-pointer"
-              title="Launch Full Field App"
-            >
-              <Smartphone className="h-3.5 w-3.5 text-orange-400" />
-              Full Field
-            </button>
-            <button
-              type="button"
-              onClick={() => launchTenantFieldVariant(activeTenantId, 'employee_light')}
-              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-[#0B1C32]/65 border border-sky-200/20 hover:bg-white/10 text-[11px] font-bold text-white cursor-pointer"
-              title="Launch Employee Light Field App"
-            >
-              <HardHat className="h-3.5 w-3.5 text-sky-300" />
-              Light App
-            </button>
-          </div>
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              onClick={() => openTenantSurface(activeTenantId, 'public_site')}
-              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border border-sky-200/20 hover:bg-white/10 text-[11px] font-semibold text-sky-100 cursor-pointer"
-            >
-              <Globe className="h-3.5 w-3.5 text-sky-300" />
-              Live Site
-            </button>
-            <button
-              type="button"
-              onClick={() => openTenantSurface(activeTenantId, 'web_admin')}
-              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border border-sky-200/20 hover:bg-white/10 text-[11px] font-semibold text-sky-100 cursor-pointer"
-            >
-              <LayoutDashboard className="h-3.5 w-3.5 text-orange-300" />
-              Web Admin
-            </button>
-          </div>
         </div>
+      </div>
+
+      {/* Collapsible Drop-Down Navigation Groups */}
+      <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
+        {OWNER_NAV_GROUPS.map((group) => {
+          const isOpen = openGroups[group.key];
+          const hasActiveItem = group.items.some(
+            (i) =>
+              ownerSection === i.id ||
+              (i.id === 'ops_proposals' && ownerSection === 'ops_proposal_builder')
+          );
+
+          return (
+            <div
+              key={group.key}
+              className="rounded-xl border border-sky-200/15 bg-[#0B1C32]/35 overflow-hidden"
+            >
+              <button
+                type="button"
+                onClick={() => toggleNavGroup(group.key)}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left hover:bg-white/5 transition-colors cursor-pointer"
+                aria-expanded={isOpen}
+              >
+                <span
+                  className={`text-[10px] font-extrabold uppercase tracking-widest ${
+                    hasActiveItem ? 'text-orange-300' : 'text-sky-200/80'
+                  }`}
+                >
+                  {group.label}
+                </span>
+                {isOpen ? (
+                  <ChevronDown className="h-3.5 w-3.5 text-sky-200/70 shrink-0" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5 text-sky-200/70 shrink-0" />
+                )}
+              </button>
+
+              {isOpen && (
+                <div className="px-1.5 pb-1.5 space-y-0.5 border-t border-sky-200/10 pt-1.5">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const active =
+                      ownerSection === item.id ||
+                      (item.id === 'ops_proposals' && ownerSection === 'ops_proposal_builder');
+                    const badgeCount =
+                      item.id === 'communications'
+                        ? openCommsCount
+                        : item.id === 'ops_leads'
+                          ? unreadLeadsCount
+                          : item.id === 'ops_crew_hub'
+                            ? openChecklistsCount
+                            : 0;
+
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => selectOwnerSection(item.id)}
+                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-orange-500 text-white shadow-sm'
+                            : 'text-sky-100/80 hover:bg-white/10 hover:text-white'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Icon className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        {badgeCount > 0 && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded-md font-mono text-[10px] font-extrabold shrink-0 ${
+                              active
+                                ? 'bg-white/25 text-white'
+                                : 'bg-orange-500/25 text-orange-200'
+                            }`}
+                          >
+                            {badgeCount}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </nav>
 
+      {/* Owner Account Footer */}
       <div className="p-3 border-t border-sky-200/20 shrink-0">
         <div className="flex items-center justify-between gap-2 px-1">
           <div className="min-w-0">
@@ -1376,24 +1608,129 @@ export const PlatformOwnerConsole: React.FC = () => {
     );
   };
 
+  const isFieldSection = ownerSection === 'field_full' || ownerSection === 'field_light';
+  const isFullBleedSurface = ownerSection === 'live_website' || isFieldSection;
+  const isOpsSection = ownerSection.startsWith('ops_');
+
+  const renderMainContent = () => {
+    switch (ownerSection) {
+      case 'overview':
+        return (
+          <OwnerOpeningDashboard
+            onNavigateSection={(sec) => selectOwnerSection(sec)}
+            onOpenWebsite={(tid) => openTenantSurface(tid, 'public_site')}
+            onOpenWebAdmin={(tid) => openTenantSurface(tid, 'web_admin')}
+            onLaunchFullField={(tid) => launchTenantFieldVariant(tid, 'full')}
+            onLaunchEmployeeLight={(tid) => launchTenantFieldVariant(tid, 'employee_light')}
+          />
+        );
+      case 'live_website':
+        return <PublicWebsiteView embedded />;
+      case 'field_full':
+      case 'field_light':
+        return <FieldAppWorkspace embeddedInOwner />;
+      case 'ops_dashboard':
+        return <AdminDashboardSection />;
+      case 'ops_estimating':
+      case 'ops_estimate_builder':
+        return <AdminEstimateBuilderSection modeDocType={DocumentType.ESTIMATE} />;
+      case 'ops_saved_estimates':
+        return <AdminDocumentsTableSection docType={DocumentType.ESTIMATE} />;
+      case 'ops_proposals':
+        return <AdminDocumentsTableSection docType={DocumentType.PROPOSAL} />;
+      case 'ops_proposal_builder':
+        return <AdminEstimateBuilderSection modeDocType={DocumentType.PROPOSAL} />;
+      case 'ops_leads':
+        return <AdminLeadsSection />;
+      case 'ops_price_book':
+        return <AdminPriceBookSection />;
+      case 'ops_customers':
+        return <AdminCustomersSection />;
+      case 'ops_time_management':
+        return <AdminTimeManagementSection />;
+      case 'ops_crew_hub':
+        return <AdminCrewHubSection />;
+      case 'ops_reports':
+        return <AdminReportsSection />;
+      case 'ops_google_workspace':
+        return <GoogleWorkspaceHub variant="admin" />;
+      case 'ops_settings':
+        return <AdminSettingsSection />;
+      case 'contractors':
+        return renderContractorsTab();
+      case 'analysis':
+        return (
+          <RegistrationLayersAnalysisPanel
+            onJumpToUsers={(tid) => {
+              switchActiveTenant(tid);
+              selectOwnerSection('users');
+            }}
+            onJumpToComms={(tid) => {
+              setCommsTenantFilter(tid);
+              selectOwnerSection('communications');
+            }}
+            onLaunchField={(tid, variant) => launchTenantFieldVariant(tid, variant)}
+            onNavigateSection={(sec) => selectOwnerSection(sec)}
+          />
+        );
+      case 'communications':
+        return <RegistrationCommsPanel initialTenantFilter={commsTenantFilter} />;
+      case 'users':
+        return renderUsersTab();
+      case 'domains':
+        return renderDomainsTab();
+      case 'templates':
+        return renderTemplatesTab();
+      case 'infrastructure':
+        return renderInfrastructureTab();
+      default:
+        return (
+          <OwnerOpeningDashboard
+            onNavigateSection={(sec) => selectOwnerSection(sec)}
+            onOpenWebsite={(tid) => openTenantSurface(tid, 'public_site')}
+            onOpenWebAdmin={(tid) => openTenantSurface(tid, 'web_admin')}
+            onLaunchFullField={(tid) => launchTenantFieldVariant(tid, 'full')}
+            onLaunchEmployeeLight={(tid) => launchTenantFieldVariant(tid, 'employee_light')}
+          />
+        );
+    }
+  };
+
   return (
-    <div className="relative min-h-screen bg-[#0B1630] text-white flex">
-      {/* Fixed Blueprint Background */}
+    <div
+      className="relative min-h-screen flex transition-colors duration-200"
+      style={{ backgroundColor: palette.bg, color: palette.textPrimary }}
+    >
+      {/* Fixed Live Theme Blueprint Background */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <img src={backdropSrc} alt="" className="w-full h-full object-cover object-center" />
+        {backdropSrc && (
+          <img
+            src={backdropSrc}
+            alt=""
+            className="w-full h-full object-cover object-center transition-opacity duration-300"
+            style={{ opacity: ownerBackdropOpacity }}
+          />
+        )}
         <div
-          className="absolute inset-0"
+          className="absolute inset-0 thdr-blueprint-grid"
           style={{
-            background:
-              'linear-gradient(180deg, rgba(11,22,48,0.28) 0%, rgba(11,22,48,0.18) 50%, rgba(11,22,48,0.36) 100%)',
+            background: palette.backdropGradientCss,
           }}
         />
       </div>
 
-      {/* Desktop Sidebar */}
-      <aside className="relative z-20 hidden lg:flex w-64 shrink-0 bg-[#0E1F38]/78 backdrop-blur-md text-white sticky top-0 h-screen flex-col border-r border-sky-200/20">
-        {renderSidebar()}
-      </aside>
+      {/* Desktop Left Drop-Down Panel */}
+      {!sidebarCollapsed && (
+        <aside
+          className="relative z-20 hidden lg:flex w-72 shrink-0 backdrop-blur-md text-white sticky top-0 h-screen flex-col"
+          style={{
+            background: palette.headerGradientCss,
+            borderRight: `1px solid ${ColorHexCodec.hexWithAlpha(palette.outline, 0.55)}`,
+          }}
+        >
+          {renderSidebar()}
+        </aside>
+      )}
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
@@ -1402,55 +1739,131 @@ export const PlatformOwnerConsole: React.FC = () => {
             className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative z-10 w-64 max-w-[85vw] bg-[#0E1F38]/92 backdrop-blur-md text-white h-full flex flex-col border-r border-sky-200/20">
+          <aside
+            className="relative z-10 w-72 max-w-[88vw] backdrop-blur-md text-white h-full flex flex-col"
+            style={{
+              background: palette.headerGradientCss,
+              borderRight: `1px solid ${ColorHexCodec.hexWithAlpha(palette.outline, 0.55)}`,
+            }}
+          >
             {renderSidebar()}
           </aside>
         </div>
       )}
 
-      {/* Main Workspace */}
+      {/* Main Unified Owner Workspace */}
       <div className="relative z-10 flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 h-16 bg-[#142C4A]/70 backdrop-blur-md border-b border-sky-200/20 px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+        <header
+          className="sticky top-0 z-30 h-16 backdrop-blur-md px-3 sm:px-5 flex items-center justify-between gap-3 text-white"
+          style={{
+            background: palette.headerGradientCss,
+            borderBottom: `1px solid ${ColorHexCodec.hexWithAlpha(palette.outline, 0.55)}`,
+          }}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 -ml-2 rounded-lg text-sky-100 hover:bg-white/10 cursor-pointer"
-              aria-label="Open Platform Owner Navigation"
+              className="lg:hidden p-2 -ml-1 rounded-lg text-sky-100 hover:bg-white/10 cursor-pointer"
+              aria-label="Open Owner Platform Menu"
             >
               <Menu className="h-5 w-5" />
             </button>
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((v) => !v)}
+              className="hidden lg:inline-flex p-2 -ml-1 rounded-lg text-sky-100 hover:bg-white/10 cursor-pointer"
+              title={sidebarCollapsed ? 'Expand Left Owner Panel' : 'Collapse Left Owner Panel'}
+              aria-label={sidebarCollapsed ? 'Expand Left Owner Panel' : 'Collapse Left Owner Panel'}
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="h-4 w-4 text-orange-300" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
+              )}
+            </button>
             <div className="flex items-center gap-2 text-xs sm:text-sm min-w-0">
-              <span className="text-orange-300 font-bold hidden sm:inline">Platform Owner</span>
+              <span className="text-orange-300 font-bold hidden sm:inline shrink-0">
+                Owner Platform
+              </span>
               <span className="text-sky-200/50 hidden sm:inline">/</span>
               <h1 className="font-extrabold text-white truncate">
-                {OWNER_NAV_ITEMS.find((i) => i.id === ownerSection)?.label || 'Contractors'}
+                {SECTION_LABELS[ownerSection] || 'Owner Dashboard'}
               </h1>
+              <span className="hidden xl:inline text-xs font-semibold text-sky-200/70 truncate">
+                · {activeTenant.companyName}
+              </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {/* Field App Phone <-> Desktop Quick Toggle in Owner Header */}
+            {isFieldSection && (
+              <div
+                className="inline-flex items-center rounded-lg border border-sky-200/25 bg-[#0B1E36]/80 p-0.5"
+                role="group"
+                aria-label="Field App Viewport Toggle"
+              >
+                <button
+                  type="button"
+                  onClick={() => setFieldViewportMode('mobile')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-extrabold transition-colors cursor-pointer ${
+                    fieldViewportMode === 'mobile'
+                      ? 'bg-orange-500 text-white shadow-xs'
+                      : 'text-sky-100/80 hover:text-white'
+                  }`}
+                >
+                  <Smartphone className="h-3 w-3" />
+                  <span>Phone</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFieldViewportMode('desktop')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-extrabold transition-colors cursor-pointer ${
+                    fieldViewportMode === 'desktop'
+                      ? 'bg-orange-500 text-white shadow-xs'
+                      : 'text-sky-100/80 hover:text-white'
+                  }`}
+                >
+                  <Monitor className="h-3 w-3" />
+                  <span>Desktop</span>
+                </button>
+              </div>
+            )}
+
             <button
               type="button"
-              onClick={() => openTenantSurface(activeTenantId, 'public_site')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-200/25 bg-[#0B1E36]/70 hover:bg-[#1C395B]/80 text-sky-100 text-xs font-bold cursor-pointer"
+              onClick={() => selectOwnerSection('live_website')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                ownerSection === 'live_website'
+                  ? 'border-orange-400 bg-orange-500 text-white'
+                  : 'border-sky-200/25 bg-[#0B1E36]/70 hover:bg-[#1C395B]/80 text-sky-100'
+              }`}
             >
-              <Globe className="h-3.5 w-3.5 text-sky-300" />
+              <Globe className="h-3.5 w-3.5" />
               <span className="hidden md:inline">Live Website</span>
               <span className="md:hidden">Site</span>
             </button>
             <button
               type="button"
-              onClick={() => launchTenantFieldVariant(activeTenantId, 'full')}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+              onClick={() => selectOwnerSection('field_full')}
+              className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                ownerSection === 'field_full'
+                  ? 'bg-orange-500 text-white ring-1 ring-orange-300'
+                  : 'bg-orange-500/85 hover:bg-orange-500 text-white'
+              }`}
             >
               <Smartphone className="h-3.5 w-3.5" />
               <span>Full Field</span>
             </button>
             <button
               type="button"
-              onClick={() => launchTenantFieldVariant(activeTenantId, 'employee_light')}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-300/35 bg-sky-900/60 hover:bg-sky-800/80 text-sky-100 text-xs font-bold cursor-pointer"
+              onClick={() => selectOwnerSection('field_light')}
+              className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                ownerSection === 'field_light'
+                  ? 'border-sky-300 bg-sky-600 text-white'
+                  : 'border-sky-300/35 bg-sky-900/60 hover:bg-sky-800/80 text-sky-100'
+              }`}
             >
               <HardHat className="h-3.5 w-3.5" />
               <span>Employee Light</span>
@@ -1458,38 +1871,24 @@ export const PlatformOwnerConsole: React.FC = () => {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
-          {ownerSection === 'overview' && (
-            <OwnerOpeningDashboard
-              onNavigateSection={(sec) => setOwnerSection(sec)}
-              onOpenWebsite={(tid) => openTenantSurface(tid, 'public_site')}
-              onOpenWebAdmin={(tid) => openTenantSurface(tid, 'web_admin')}
-              onLaunchFullField={(tid) => launchTenantFieldVariant(tid, 'full')}
-              onLaunchEmployeeLight={(tid) => launchTenantFieldVariant(tid, 'employee_light')}
-            />
-          )}
-          {ownerSection === 'contractors' && renderContractorsTab()}
-          {ownerSection === 'analysis' && (
-            <RegistrationLayersAnalysisPanel
-              onJumpToUsers={(tid) => {
-                switchActiveTenant(tid);
-                setOwnerSection('users');
-              }}
-              onJumpToComms={(tid) => {
-                setCommsTenantFilter(tid);
-                setOwnerSection('communications');
-              }}
-              onLaunchField={(tid, variant) => launchTenantFieldVariant(tid, variant)}
-              onNavigateSection={(sec) => setOwnerSection(sec)}
-            />
-          )}
-          {ownerSection === 'communications' && (
-            <RegistrationCommsPanel initialTenantFilter={commsTenantFilter} />
-          )}
-          {ownerSection === 'users' && renderUsersTab()}
-          {ownerSection === 'domains' && renderDomainsTab()}
-          {ownerSection === 'templates' && renderTemplatesTab()}
-          {ownerSection === 'infrastructure' && renderInfrastructureTab()}
+        <main
+          className={
+            isFullBleedSurface
+              ? 'flex-1 w-full p-2 sm:p-4'
+              : `${isOpsSection ? 'admin-translucent-canvas ' : ''}flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto`
+          }
+        >
+          <Suspense
+            fallback={
+              <div className="flex items-center justify-center py-16">
+                <div className="rounded-2xl bg-[#142746]/80 border border-[#244675] px-5 py-3 text-xs font-bold text-[#EAF2FF]">
+                  Loading workspace module...
+                </div>
+              </div>
+            }
+          >
+            {renderMainContent()}
+          </Suspense>
         </main>
       </div>
 
@@ -1504,6 +1903,7 @@ export const PlatformOwnerConsole: React.FC = () => {
         />
       )}
 
+      <PdfPreviewModal />
       <SnackbarToast />
     </div>
   );

@@ -349,13 +349,21 @@ export function mergeLoadedSettings(raw: Partial<AppSettings>): AppSettings {
     raw.companyName?.trim().toUpperCase() === 'EZ ESTIMATOR'
       ? DEFAULT_APP_SETTINGS.companyName
       : raw.companyName;
+
+  const rawPresetStr = String(raw.themePreset ?? '');
+  const migratedPreset: AppThemePreset = Object.values(AppThemePreset).includes(
+    rawPresetStr as AppThemePreset
+  )
+    ? (rawPresetStr as AppThemePreset)
+    : rawPresetStr === 'workshop_pine'
+      ? AppThemePreset.MIDNIGHT_SLATE
+      : DEFAULT_APP_SETTINGS.themePreset;
+
   const merged: AppSettings = {
     ...DEFAULT_APP_SETTINGS,
     ...raw,
     companyName: migratedCompanyName ?? DEFAULT_APP_SETTINGS.companyName,
-    themePreset: Object.values(AppThemePreset).includes(raw.themePreset as AppThemePreset)
-      ? (raw.themePreset as AppThemePreset)
-      : DEFAULT_APP_SETTINGS.themePreset,
+    themePreset: migratedPreset,
     accentColor: Object.values(AppAccentColor).includes(raw.accentColor as AppAccentColor)
       ? (raw.accentColor as AppAccentColor)
       : DEFAULT_APP_SETTINGS.accentColor,
@@ -392,10 +400,16 @@ export function mergeLoadedSettings(raw: Partial<AppSettings>): AppSettings {
       : DEFAULT_APP_SETTINGS.pdfLogoMode,
     defaultEstimateSide: estimateSideFromKey(raw.defaultEstimateSide),
     customColorSchemes: Array.isArray(raw.customColorSchemes)
-      ? raw.customColorSchemes.map((s, idx) =>
-          sanitizeCustomColorScheme(s, `scheme_loaded_${idx}`)
-        )
+      ? raw.customColorSchemes.map((s, idx) => ({
+          ...sanitizeCustomColorScheme(s, `scheme_loaded_${idx}`),
+          uploadedBackdropPath:
+            typeof s?.uploadedBackdropPath === 'string' ? s.uploadedBackdropPath : undefined,
+        }))
       : [],
+    themeOverrides:
+      raw.themeOverrides && typeof raw.themeOverrides === 'object'
+        ? { ...raw.themeOverrides }
+        : {},
     renovationLowPerSqFt: Math.max(
       0,
       asNum(raw.renovationLowPerSqFt, DEFAULT_APP_SETTINGS.renovationLowPerSqFt)

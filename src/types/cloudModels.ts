@@ -20,6 +20,23 @@ export type LicenseStatus = 'active' | 'trial' | 'suspended';
 
 export type PlatformOwnerSection =
   | 'overview'
+  | 'live_website'
+  | 'field_full'
+  | 'field_light'
+  | 'ops_dashboard'
+  | 'ops_estimating'
+  | 'ops_estimate_builder'
+  | 'ops_saved_estimates'
+  | 'ops_proposals'
+  | 'ops_proposal_builder'
+  | 'ops_leads'
+  | 'ops_price_book'
+  | 'ops_customers'
+  | 'ops_time_management'
+  | 'ops_crew_hub'
+  | 'ops_reports'
+  | 'ops_google_workspace'
+  | 'ops_settings'
   | 'contractors'
   | 'analysis'
   | 'communications'
@@ -29,6 +46,7 @@ export type PlatformOwnerSection =
   | 'infrastructure';
 
 export type FieldAppLaunchVariant = 'full' | 'employee_light';
+export type FieldViewportMode = 'mobile' | 'desktop';
 
 export type RegistrationCommCategory =
   | 'onboarding'

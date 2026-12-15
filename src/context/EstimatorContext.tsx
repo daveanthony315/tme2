@@ -586,11 +586,23 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       '--tme-hover-tint',
       ColorHexCodec.hexWithAlpha(palette.accent, palette.isDark ? 0.18 : 0.12)
     );
+    // Sync legacy --thdr-* design tokens so Public Website, Owner Dashboard, and Field App all respond system-wide
+    root.style.setProperty('--thdr-midnight-navy', palette.bg);
+    root.style.setProperty('--thdr-deep-blueprint', palette.primaryDeep);
+    root.style.setProperty('--thdr-electric-blue', palette.primary);
+    root.style.setProperty('--thdr-neon-blue', palette.brandHighlight);
+    root.style.setProperty('--thdr-ice-blue', palette.textMuted);
+    root.style.setProperty('--thdr-panel-slate', palette.surface);
+    root.style.setProperty('--thdr-border-blue', palette.outline);
+    root.style.setProperty('--thdr-orange', palette.accent);
+    root.style.setProperty('--thdr-deep-orange', palette.accentSecondary);
+    root.dataset.thdrThemeMode = palette.isDark ? 'dark' : 'light';
+    root.dataset.thdrPreset = liveSettings.themePreset;
     root.style.fontSize = liveSettings.largeFieldText ? '112%' : '';
     return () => {
       root.style.fontSize = '';
     };
-  }, [palette, liveSettings.largeFieldText]);
+  }, [palette, liveSettings.largeFieldText, liveSettings.themePreset]);
 
   const takeoff = useMemo(() => {
     const discount = Math.max(0, parseFloat(draft.discountText) || 0);

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 
-export const FIELD_APP_LOADING_GIF_URL = '/assets/aistudio/1796625369730_76e94956.gif';
+export const FIELD_APP_LOADING_GIF_URL = '/assets/branding/field_loading.webp';
 
 interface FieldAppLoadingScreenProps {
   companyName?: string;

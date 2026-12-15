@@ -171,9 +171,11 @@ export const WebAdminShell: React.FC = () => {
     !liveSettings.showBlueprintBackdrop ||
     liveSettings.heroBackdropChoice === HeroBackdropChoice.GRADIENT_ONLY
       ? null
-      : liveSettings.heroBackdropChoice === HeroBackdropChoice.CUSTOM
-        ? liveSettings.customBackdropPath || safeProfileHero
-        : safeProfileHero || resolvedBackdrop || DEFAULT_BRAND_BACKGROUND;
+      : liveSettings.heroBackdropChoice === HeroBackdropChoice.ARCHITECT_REDLINE
+        ? resolvedBackdrop
+        : liveSettings.heroBackdropChoice === HeroBackdropChoice.CUSTOM
+          ? liveSettings.customBackdropPath || safeProfileHero
+          : safeProfileHero || resolvedBackdrop || DEFAULT_BRAND_BACKGROUND;
   const adminBackdropOpacity = Math.max(
     0,
     Math.min(0.72, (liveSettings.backdropOpacityPct / 100) * 0.9)

@@ -48,6 +48,17 @@ import {
   getPhotosForFolder,
 } from './WebsiteServiceGalleryViews';
 import { PWAInstallButton } from '../components/PWAInstallButton';
+import {
+  resolveBackdropSrc,
+  resolveBrandLogoSrc,
+  resolveHeaderEmblemSrc,
+} from '../components/CommonComponents';
+import {
+  BrandLogoChoice,
+  ColorHexCodec,
+  HeaderEmblemChoice,
+  HeroBackdropChoice,
+} from '../types/models';
 
 const MARQUEE_TRADES = [
   'KITCHENS & BATHROOMS',
@@ -79,7 +90,7 @@ type WebsiteView =
 
 type TopNavId = 'home' | 'services' | 'gallery' | 'contact';
 
-export const PublicWebsiteView: React.FC = () => {
+export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const {
     publicProfile,
     galleryPhotos,
@@ -95,7 +106,7 @@ export const PublicWebsiteView: React.FC = () => {
     isVerifiedContractor,
     submitPublicQuoteRequest,
   } = useCloudPlatform();
-  const { priceBook, settings } = useEstimator();
+  const { priceBook, settings, liveSettings, palette } = useEstimator();
 
   const serviceFolders = useMemo(() => buildServiceFolders(priceBook), [priceBook]);
   const interiorFolders = useMemo(
@@ -317,18 +328,25 @@ export const PublicWebsiteView: React.FC = () => {
       : publicProfile.heroFocusPosition === 'bottom'
         ? 'object-bottom'
         : 'object-center';
-  const resolvedEmblemUrl = resolveSafeBrandAssetUrl(
-    publicProfile.squareEmblemUrl,
-    DEFAULT_BRAND_EMBLEM
-  );
-  const resolvedWideLogoUrl = resolveSafeBrandAssetUrl(
-    publicProfile.wideLogoUrl,
-    DEFAULT_BRAND_LOGO
-  );
-  const resolvedHeroPhotoUrl = resolveSafeBrandAssetUrl(
-    publicProfile.heroPhotoUrl,
-    DEFAULT_BRAND_BACKGROUND
-  );
+  const themeEmblemSrc = resolveHeaderEmblemSrc(liveSettings);
+  const themeWideLogoSrc = resolveBrandLogoSrc(liveSettings);
+  const themeBackdropSrc = resolveBackdropSrc(liveSettings);
+  const resolvedEmblemUrl =
+    liveSettings.headerEmblemChoice !== HeaderEmblemChoice.DEFAULT_EMBLEM && themeEmblemSrc
+      ? themeEmblemSrc
+      : resolveSafeBrandAssetUrl(publicProfile.squareEmblemUrl, DEFAULT_BRAND_EMBLEM);
+  const resolvedWideLogoUrl =
+    liveSettings.brandLogoChoice !== BrandLogoChoice.DEFAULT_LOCKUP && themeWideLogoSrc
+      ? themeWideLogoSrc
+      : resolveSafeBrandAssetUrl(publicProfile.wideLogoUrl, DEFAULT_BRAND_LOGO);
+  const useThemeGradientOnly =
+    heroBackdropMode !== 'photo' ||
+    !liveSettings.showBlueprintBackdrop ||
+    liveSettings.heroBackdropChoice === HeroBackdropChoice.GRADIENT_ONLY;
+  const resolvedHeroPhotoUrl =
+    liveSettings.heroBackdropChoice !== HeroBackdropChoice.DEFAULT_BLUEPRINT && themeBackdropSrc
+      ? themeBackdropSrc
+      : resolveSafeBrandAssetUrl(publicProfile.heroPhotoUrl, DEFAULT_BRAND_BACKGROUND);
   const resolvedHeroBannerUrl = DEFAULT_BRAND_HERO_HEADER;
 
   const activeFolder =
@@ -619,10 +637,20 @@ export const PublicWebsiteView: React.FC = () => {
   );
 
   return (
-    <div className="relative min-h-screen bg-[#071329] text-white font-body-thdr selection:bg-[#075BFF]/40 selection:text-white">
-      {/* Fixed Illuminated Architectural House DR Wallpaper Backdrop */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        {heroBackdropMode === 'photo' ? (
+    <div
+      className={`relative ${embedded ? 'min-h-full rounded-2xl overflow-hidden shadow-2xl' : 'min-h-screen'} font-body-thdr selection:bg-[#075BFF]/40 selection:text-white transition-colors duration-200`}
+      style={{
+        backgroundColor: palette.bg,
+        color: palette.textPrimary,
+        border: embedded ? `1px solid ${ColorHexCodec.hexWithAlpha(palette.outline, 0.55)}` : undefined,
+      }}
+    >
+      {/* Illuminated Architectural Wallpaper Backdrop (Responds Live to Active Theme) */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none ${embedded ? 'absolute' : 'fixed'} inset-0 z-0 overflow-hidden`}
+      >
+        {!useThemeGradientOnly ? (
           <>
             <img
               src={resolvedHeroPhotoUrl}
@@ -631,10 +659,9 @@ export const PublicWebsiteView: React.FC = () => {
               className={`w-full h-full object-cover ${heroFocusClass}`}
             />
             <div
-              className="absolute inset-0"
+              className="absolute inset-0 thdr-blueprint-grid"
               style={{
-                background:
-                  'linear-gradient(180deg, rgba(7,19,41,0.22) 0%, rgba(11,31,69,0.34) 48%, rgba(7,19,41,0.68) 100%)',
+                background: palette.backdropGradientCss,
               }}
             />
           </>
@@ -642,16 +669,22 @@ export const PublicWebsiteView: React.FC = () => {
           <div
             className="absolute inset-0 thdr-blueprint-grid"
             style={{
-              background: 'linear-gradient(135deg, #071329 0%, #0B1F45 55%, #071329 100%)',
+              background: palette.backdropGradientCss,
             }}
           />
         )}
       </div>
 
       {/* Scrolling Page Layer */}
-      <div className="relative z-10 flex flex-col min-h-screen">
+      <div className={`relative z-10 flex flex-col ${embedded ? 'min-h-full' : 'min-h-screen'}`}>
         {/* Deep Blueprint Navigation Header */}
-        <header className="sticky top-0 z-40 bg-[#0B1F45]/92 backdrop-blur-md border-b border-[#244675] shadow-[0_6px_24px_rgba(3,10,24,0.45)]">
+        <header
+          className="sticky top-0 z-40 backdrop-blur-md shadow-[0_6px_24px_rgba(3,10,24,0.38)] text-white"
+          style={{
+            background: palette.headerGradientCss,
+            borderBottom: `1px solid ${ColorHexCodec.hexWithAlpha(palette.outline, 0.72)}`,
+          }}
+        >
           <div className="max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8 h-16 md:h-20 flex items-center justify-between gap-3 lg:gap-8">
             {/* Official House DR Logo */}
             <button
@@ -699,7 +732,11 @@ export const PublicWebsiteView: React.FC = () => {
                     {isActive && (
                       <span
                         aria-hidden="true"
-                        className="absolute left-0 right-0 -bottom-0.5 h-[2.5px] rounded-full bg-[#FF8A24] shadow-[0_0_8px_rgba(255,138,36,0.75)]"
+                        className="absolute left-0 right-0 -bottom-0.5 h-[2.5px] rounded-full"
+                        style={{
+                          backgroundColor: palette.accent,
+                          boxShadow: `0 0 8px ${ColorHexCodec.hexWithAlpha(palette.accent, 0.75)}`,
+                        }}
                       />
                     )}
                   </button>
@@ -709,7 +746,7 @@ export const PublicWebsiteView: React.FC = () => {
 
             {/* Primary CTAs & Mobile Menu Trigger */}
             <div className="flex items-center gap-2 shrink-0">
-              {isPlatformOwner && (
+              {isPlatformOwner && !embedded && (
                 <button
                   type="button"
                   onClick={() => {

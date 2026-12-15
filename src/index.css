@@ -97,7 +97,10 @@
 
 /* Shared House DR Interactive Surface & Button Primitives */
 .thdr-surface-card {
-  background: linear-gradient(180deg, rgba(20, 39, 70, 0.72) 0%, rgba(11, 31, 69, 0.68) 100%);
+  background: var(
+    --tme-card-gradient,
+    linear-gradient(180deg, rgba(20, 39, 70, 0.72) 0%, rgba(11, 31, 69, 0.68) 100%)
+  );
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   border: 1.5px solid var(--thdr-border-blue);
@@ -106,10 +109,13 @@
 }
 
 .thdr-top-card {
-  background: linear-gradient(180deg, rgba(20, 39, 70, 0.54) 0%, rgba(11, 31, 69, 0.48) 100%) !important;
+  background: var(
+    --tme-card-gradient,
+    linear-gradient(180deg, rgba(20, 39, 70, 0.54) 0%, rgba(11, 31, 69, 0.48) 100%)
+  ) !important;
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 1.5px solid rgba(36, 70, 117, 0.88);
+  border: 1.5px solid var(--thdr-border-blue);
   box-shadow: 0 12px 30px rgba(3, 10, 24, 0.34);
   transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
@@ -119,17 +125,47 @@
   box-shadow: 0 0 0 1px rgba(22, 168, 255, 0.45), 0 12px 28px rgba(7, 91, 255, 0.24);
 }
 
+/* Light Drafting Vellum Mode (Architect Redline Sketch & custom light schemes) */
+html[data-thdr-theme-mode="light"] .thdr-blueprint-grid {
+  background-image:
+    linear-gradient(to right, rgba(27, 54, 93, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(27, 54, 93, 0.065) 1px, transparent 1px),
+    linear-gradient(to right, rgba(27, 54, 93, 0.13) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(27, 54, 93, 0.13) 1px, transparent 1px);
+  background-size: 24px 24px, 24px 24px, 120px 120px, 120px 120px;
+}
+
+html[data-thdr-theme-mode="light"] .thdr-top-card,
+html[data-thdr-theme-mode="light"] .thdr-surface-card {
+  background: var(
+    --tme-card-gradient,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(240, 246, 252, 0.88) 100%)
+  ) !important;
+  border-color: var(--tme-outline, #8EA8C4);
+  color: var(--tme-text-primary, #0F223D);
+  box-shadow: 0 10px 26px rgba(15, 34, 61, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+html[data-thdr-theme-mode="light"] .thdr-surface-card-hover:hover {
+  border-color: var(--tme-accent, #C8232C);
+  box-shadow: 0 0 0 1px rgba(200, 35, 44, 0.28), 0 12px 26px rgba(27, 54, 93, 0.15);
+}
+
+html[data-thdr-theme-mode="light"] .thdr-top-card .text-white:not([data-on-dark="true"]) {
+  color: var(--tme-text-primary, #0F223D);
+}
+
 .thdr-btn-electric {
-  background: linear-gradient(180deg, #16A8FF 0%, #075BFF 100%);
-  border: 1.5px solid #16A8FF;
+  background: linear-gradient(180deg, var(--thdr-neon-blue) 0%, var(--thdr-electric-blue) 100%);
+  border: 1.5px solid var(--thdr-neon-blue);
   color: #FFFFFF;
-  box-shadow: 0 6px 20px rgba(7, 91, 255, 0.35);
+  box-shadow: 0 6px 20px rgba(7, 91, 255, 0.32);
   transition: filter 160ms ease, box-shadow 160ms ease, transform 120ms ease;
 }
 
 .thdr-btn-electric:hover {
   filter: brightness(1.08);
-  box-shadow: 0 0 0 1px #8CCBFF, 0 8px 26px rgba(22, 168, 255, 0.42);
+  box-shadow: 0 0 0 1px var(--thdr-ice-blue), 0 8px 26px rgba(22, 168, 255, 0.38);
 }
 
 .thdr-btn-electric:active {
@@ -137,20 +173,20 @@
 }
 
 .thdr-btn-orange {
-  background: linear-gradient(180deg, #FF8A24 0%, #D96A16 100%);
-  border: 1.5px solid #FF8A24;
+  background: linear-gradient(180deg, var(--thdr-orange) 0%, var(--thdr-deep-orange) 100%);
+  border: 1.5px solid var(--thdr-orange);
   color: #FFFFFF;
-  box-shadow: 0 6px 20px rgba(217, 106, 22, 0.36);
+  box-shadow: 0 6px 20px rgba(217, 106, 22, 0.32);
   transition: filter 160ms ease, box-shadow 160ms ease, transform 120ms ease;
 }
 
 .thdr-btn-orange:hover {
   filter: brightness(1.07);
-  box-shadow: 0 0 0 1px #FFB36B, 0 8px 26px rgba(255, 138, 36, 0.42);
+  box-shadow: 0 0 0 1px var(--thdr-orange), 0 8px 26px rgba(255, 138, 36, 0.38);
 }
 
 .thdr-btn-orange:active {
-  background: #D96A16;
+  background: var(--thdr-deep-orange);
   transform: scale(0.985);
 }
 

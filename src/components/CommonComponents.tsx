@@ -22,6 +22,8 @@ import {
 } from '../types/models';
 import { printHtmlViaHiddenIframe } from '../domain/printHelper';
 import {
+  ARCHITECT_REDLINE_BACKDROP,
+  ARCHITECT_REDLINE_MASCOT,
   DEFAULT_BRAND_BACKGROUND,
   DEFAULT_BRAND_EMBLEM,
   DEFAULT_BRAND_LOGO,
@@ -34,6 +36,8 @@ export function resolveHeaderEmblemSrc(settings: AppSettings): string | null {
       return null;
     case HeaderEmblemChoice.MASCOT_BADGE:
       return DEFAULT_BRAND_MASCOT;
+    case HeaderEmblemChoice.ARCHITECT_REDLINE_MASCOT:
+      return ARCHITECT_REDLINE_MASCOT;
     case HeaderEmblemChoice.FULL_LOCKUP:
       return DEFAULT_BRAND_LOGO;
     case HeaderEmblemChoice.CUSTOM:
@@ -65,6 +69,8 @@ export function resolveBackdropSrc(settings: AppSettings): string | null {
   switch (settings.heroBackdropChoice) {
     case HeroBackdropChoice.GRADIENT_ONLY:
       return null;
+    case HeroBackdropChoice.ARCHITECT_REDLINE:
+      return ARCHITECT_REDLINE_BACKDROP;
     case HeroBackdropChoice.CUSTOM:
       return settings.customBackdropPath || DEFAULT_BRAND_BACKGROUND;
     case HeroBackdropChoice.DEFAULT_BLUEPRINT:
@@ -77,6 +83,8 @@ export function resolveMascotSrc(settings: AppSettings): string | null {
   switch (settings.mascotChoice) {
     case MascotSlotChoice.HIDDEN:
       return null;
+    case MascotSlotChoice.ARCHITECT_REDLINE:
+      return ARCHITECT_REDLINE_MASCOT;
     case MascotSlotChoice.CIRCULAR_BADGE:
       return DEFAULT_BRAND_MASCOT;
     case MascotSlotChoice.COMPANY_EMBLEM:
@@ -89,7 +97,10 @@ export function resolveMascotSrc(settings: AppSettings): string | null {
   }
 }
 
-export const BlueprintBackdrop: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const BlueprintBackdrop: React.FC<{
+  children: React.ReactNode;
+  contained?: boolean;
+}> = ({ children, contained = false }) => {
   const { palette, liveSettings } = useEstimator();
   const backdropSrc = resolveBackdropSrc(liveSettings);
   // Showcase the architectural craftsman blueprint backdrop clearly while keeping forms legible
@@ -97,7 +108,7 @@ export const BlueprintBackdrop: React.FC<{ children: React.ReactNode }> = ({ chi
 
   return (
     <div
-      className="relative min-h-screen w-full overflow-x-clip flex flex-col"
+      className={`relative ${contained ? 'min-h-full' : 'min-h-screen'} w-full overflow-x-clip flex flex-col`}
       style={{
         backgroundColor: palette.bg,
         color: palette.textPrimary,
@@ -106,7 +117,7 @@ export const BlueprintBackdrop: React.FC<{ children: React.ReactNode }> = ({ chi
       {backdropSrc && (
         <div
           aria-hidden
-          className="pointer-events-none fixed inset-0 z-0 bg-cover bg-center bg-no-repeat"
+          className={`pointer-events-none ${contained ? 'absolute' : 'fixed'} inset-0 z-0 bg-cover bg-center bg-no-repeat`}
           style={{
             backgroundImage: `url("${backdropSrc}")`,
             opacity: imgOpacity,
@@ -115,17 +126,21 @@ export const BlueprintBackdrop: React.FC<{ children: React.ReactNode }> = ({ chi
       )}
       <div
         aria-hidden
-        className="pointer-events-none fixed inset-0 z-0 thdr-blueprint-grid"
+        className={`pointer-events-none ${contained ? 'absolute' : 'fixed'} inset-0 z-0 thdr-blueprint-grid`}
         style={{ background: palette.backdropGradientCss }}
       />
-      <div className="relative z-10 flex flex-1 flex-col min-h-screen">{children}</div>
+      <div className={`relative z-10 flex flex-1 flex-col ${contained ? 'min-h-full' : 'min-h-screen'}`}>
+        {children}
+      </div>
     </div>
   );
 };
 
 export const ThdrHeaderBar: React.FC = () => {
   const { palette, liveSettings, headerStatus, setRoute, route } = useEstimator();
-  const { isFieldUser } = useCloudPlatform();
+  const { isFieldUser, fieldAppVariant, fieldViewportMode } = useCloudPlatform();
+  const isMobileViewport = fieldViewportMode === 'mobile';
+  const isCrewLight = isFieldUser || fieldAppVariant === 'employee_light';
   const emblemSrc = resolveHeaderEmblemSrc(liveSettings);
   const companyName = liveSettings.companyName.trim() || 'The House DR Home Improvement';
   const companyTagline =
@@ -136,26 +151,36 @@ export const ThdrHeaderBar: React.FC = () => {
       className="thdr-safe-header sticky top-0 z-30 w-full backdrop-blur-md shadow-md"
       style={{
         background: palette.headerGradientCss,
-        borderBottom: `1.5px solid ${palette.outline}`,
+        borderBottom: palette.isDark
+          ? `1.5px solid ${palette.outline}`
+          : `2px solid ${palette.accent}`,
       }}
     >
-      <div className="thdr-header-inner mx-auto flex max-w-7xl items-center justify-between gap-3 px-3 py-2.5 sm:px-5">
+      <div
+        className={`thdr-header-inner mx-auto flex max-w-7xl items-center justify-between gap-2.5 ${
+          isMobileViewport ? 'px-3 py-2' : 'px-3 py-2.5 sm:px-5'
+        }`}
+      >
         <button
           type="button"
           onClick={() => setRoute('home')}
-          className="flex min-w-0 items-center gap-2.5 rounded-xl px-1.5 py-1 text-left transition-opacity hover:opacity-90 cursor-pointer"
+          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-1 py-0.5 text-left transition-opacity hover:opacity-90 cursor-pointer"
           title="Return to Dashboard"
         >
           {emblemSrc && (
             <img
               src={emblemSrc}
               alt="Company Emblem"
-              className="h-10 w-10 shrink-0 object-contain bg-transparent"
+              className={`${
+                isMobileViewport ? 'h-9 w-9' : 'h-10 w-10'
+              } shrink-0 object-contain bg-transparent`}
             />
           )}
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div
-              className="truncate text-base sm:text-lg font-extrabold tracking-wide leading-tight font-display-thdr"
+              className={`${
+                isMobileViewport ? 'text-[15px]' : 'text-base sm:text-lg'
+              } truncate font-extrabold tracking-wide leading-tight font-display-thdr`}
               style={{ color: palette.headerText }}
             >
               {companyName}
@@ -170,18 +195,20 @@ export const ThdrHeaderBar: React.FC = () => {
         </button>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div
-            className="hidden sm:inline-flex items-center rounded-lg border px-3 py-1.5 text-xs font-bold font-mono-num"
-            style={{
-              backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.72),
-              borderColor: palette.outline,
-              color: palette.headerMuted,
-            }}
-          >
-            {headerStatus}
-          </div>
+          {!isMobileViewport && (
+            <div
+              className="hidden sm:inline-flex items-center rounded-lg border px-3 py-1.5 text-xs font-bold font-mono-num"
+              style={{
+                backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.72),
+                borderColor: palette.outline,
+                color: palette.headerMuted,
+              }}
+            >
+              {headerStatus}
+            </div>
+          )}
 
-          {route !== 'home' && (
+          {!isMobileViewport && route !== 'home' && (
             <button
               type="button"
               onClick={() => setRoute('customers')}
@@ -205,7 +232,7 @@ export const ThdrHeaderBar: React.FC = () => {
             </button>
           )}
 
-          {!isFieldUser && route !== 'home' && (
+          {!isMobileViewport && !isCrewLight && route !== 'home' && (
             <button
               type="button"
               onClick={() => setRoute('settings')}
@@ -246,9 +273,14 @@ export const ThdrCard: React.FC<{
       style={{
         background: palette.cardGradientCss,
         border: `1.5px solid ${accentBorder ? palette.brandHighlight : palette.outline}`,
-        boxShadow: accentBorder
-          ? `0 0 0 1px ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.35)}, 0 10px 28px rgba(3, 10, 24, 0.44)`
-          : '0 10px 28px rgba(3, 10, 24, 0.36)',
+        color: palette.textPrimary,
+        boxShadow: palette.isDark
+          ? accentBorder
+            ? `0 0 0 1px ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.35)}, 0 10px 28px rgba(3, 10, 24, 0.44)`
+            : '0 10px 28px rgba(3, 10, 24, 0.36)'
+          : accentBorder
+            ? `0 0 0 1px ${ColorHexCodec.hexWithAlpha(palette.accent, 0.32)}, 0 10px 26px rgba(15, 34, 61, 0.14)`
+            : '0 10px 24px rgba(15, 34, 61, 0.10)',
       }}
     >
       {children}
