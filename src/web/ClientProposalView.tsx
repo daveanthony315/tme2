@@ -144,7 +144,7 @@ export const ClientProposalView: React.FC = () => {
       </div>
 
       {/* Top Action Bar */}
-      <header className="relative z-30 bg-[#0B1F45]/92 backdrop-blur-md border-b border-[#244675] sticky top-0 print:hidden">
+      <header className="sticky top-0 z-30 bg-[#0B1F45]/95 backdrop-blur-md border-b border-[#244675] shadow-md print:hidden">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <button
             type="button"

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -142,6 +142,9 @@ const ThdrFieldAppShell: React.FC = () => {
     };
   }, [showSplash, authReady, gifReady]);
 
+  const fieldMainRef = useRef<HTMLElement | null>(null);
+  const isCrewLightView = isFieldUser || fieldAppVariant === 'employee_light';
+
   // Always open the Field App into the Business Dashboard unless an explicit ?tab= shortcut was requested
   useEffect(() => {
     try {
@@ -155,6 +158,25 @@ const ThdrFieldAppShell: React.FC = () => {
     // Run once when the Field App shell opens
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Keep active route in sync if toggled into Employee Light mode from an admin-only screen
+  useEffect(() => {
+    if (!isCrewLightView) return;
+    if (
+      route === 'proposals' ||
+      route === 'proposal_builder' ||
+      route === 'google_workspace' ||
+      route === 'price_book' ||
+      route === 'settings'
+    ) {
+      setRoute('home');
+    }
+  }, [isCrewLightView, route, setRoute]);
+
+  // Reset main scroll container to top whenever switching Field App screens
+  useEffect(() => {
+    fieldMainRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+  }, [route]);
 
   const fieldBrandEmblem =
     publicProfile.squareEmblemUrl ||
@@ -332,7 +354,6 @@ const ThdrFieldAppShell: React.FC = () => {
     );
   }
 
-  const isCrewLightView = isFieldUser || fieldAppVariant === 'employee_light';
   const desktopNav = isCrewLightView ? FIELD_USER_NAV : ADMIN_DESKTOP_NAV;
   const mobileNav = isCrewLightView ? FIELD_USER_NAV : ADMIN_MOBILE_NAV;
 
@@ -381,140 +402,143 @@ const ThdrFieldAppShell: React.FC = () => {
 
   return (
     <>
-      <BlueprintBackdrop>
-        {/* Compact App Status / Bridge Bar */}
-        <div
-          className="w-full px-3 sm:px-4 py-1.5 border-b flex items-center justify-between gap-2 text-[11px] font-bold"
-          style={{
-            backgroundColor: palette.bg,
-            borderColor: palette.outline,
-            color: palette.textMuted,
-          }}
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <span
-              className="inline-flex items-center gap-1 uppercase tracking-wider shrink-0"
-              style={{ color: palette.accent }}
-            >
-              {isStandaloneFieldLaunch && <Smartphone className="h-3 w-3 shrink-0" />}
-              {isStandaloneFieldLaunch
-                ? isCrewLightView
-                  ? 'Employee Light App'
-                  : 'THDR EZ Estimator'
-                : isCrewLightView
-                  ? 'Employee Light Mode'
-                  : 'Full Field App'}
-            </span>
-            <span className="hidden sm:inline opacity-50">·</span>
-            <span className="hidden md:inline text-white/90 truncate">
-              {activeTenant.companyName}
-            </span>
-            <span className="hidden sm:inline opacity-50">·</span>
-            <span className="hidden sm:inline truncate" style={{ color: palette.headerMuted }}>
-              {cloudSyncState === 'syncing' ? 'Syncing with Cloud...' : 'Live Cloud Sync'}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <PWAInstallButton variant="field" />
-            <span className="inline-flex items-center gap-1" style={{ color: palette.success }}>
-              <Cloud className="h-3 w-3" />
-              <span className="hidden sm:inline">Synced</span>
-            </span>
-
-            {isPlatformOwner && !isFieldUser && (
-              <button
-                type="button"
-                onClick={() =>
-                  setFieldAppVariant(fieldAppVariant === 'employee_light' ? 'full' : 'employee_light')
-                }
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0B2A4F] border border-[#16A8FF]/45 hover:bg-[#103B6E] text-[#8CCBFF] cursor-pointer"
-                title={
-                  fieldAppVariant === 'employee_light'
-                    ? 'Switch to Full Field App'
-                    : 'Preview Employee Light Version'
-                }
+      <BlueprintBackdrop lockedViewport>
+        {/* Locked Top Chrome: Status / Bridge Bar + Brand Header */}
+        <div className="shrink-0 z-30">
+          {/* Compact App Status / Bridge Bar */}
+          <div
+            className="w-full px-3 sm:px-4 py-1.5 border-b flex items-center justify-between gap-2 text-[11px] font-bold"
+            style={{
+              backgroundColor: palette.bg,
+              borderColor: palette.outline,
+              color: palette.textMuted,
+            }}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                className="inline-flex items-center gap-1 uppercase tracking-wider shrink-0"
+                style={{ color: palette.accent }}
               >
-                <Smartphone className="h-3 w-3" />
-                <span className="hidden sm:inline">
-                  {fieldAppVariant === 'employee_light' ? 'Switch to Full' : 'Employee Light'}
-                </span>
-              </button>
-            )}
+                {isStandaloneFieldLaunch && <Smartphone className="h-3 w-3 shrink-0" />}
+                {isStandaloneFieldLaunch
+                  ? isCrewLightView
+                    ? 'Employee Light App'
+                    : 'THDR EZ Estimator'
+                  : isCrewLightView
+                    ? 'Employee Light Mode'
+                    : 'Full Field App'}
+              </span>
+              <span className="hidden sm:inline opacity-50">·</span>
+              <span className="hidden md:inline text-white/90 truncate">
+                {activeTenant.companyName}
+              </span>
+              <span className="hidden sm:inline opacity-50">·</span>
+              <span className="hidden sm:inline truncate" style={{ color: palette.headerMuted }}>
+                {cloudSyncState === 'syncing' ? 'Syncing with Cloud...' : 'Live Cloud Sync'}
+              </span>
+            </div>
 
-            {isPlatformOwner && (
-              <button
-                type="button"
-                onClick={() => {
-                  setOwnerSection('overview');
-                  setMode('platform_owner');
-                }}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#FF8A24]/20 border border-[#FF8A24]/50 hover:bg-[#FF8A24]/30 text-[#FF8A24] cursor-pointer"
-                title="Return to Owner Opening Dashboard"
-              >
-                <Shield className="h-3 w-3" />
-                <span className="hidden sm:inline">Owner Hub</span>
-              </button>
-            )}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <PWAInstallButton variant="field" />
+              <span className="inline-flex items-center gap-1" style={{ color: palette.success }}>
+                <Cloud className="h-3 w-3" />
+                <span className="hidden sm:inline">Synced</span>
+              </span>
 
-            {!isCrewLightView && (
-              <button
-                type="button"
-                onClick={() => {
-                  setAdminSection('dashboard');
-                  setMode('web_admin');
-                }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#142746] border border-[#244675] hover:border-[#16A8FF] text-white cursor-pointer transition-colors"
-              >
-                <LayoutDashboard className="h-3 w-3 text-[#16A8FF]" />
-                <span>{isStandaloneFieldLaunch ? 'Admin' : 'Full Web Portal'}</span>
-              </button>
-            )}
-
-            {!isStandaloneFieldLaunch ? (
-              <button
-                type="button"
-                onClick={() => setMode('public_site')}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/10 text-[#8CCBFF] hover:text-white cursor-pointer transition-colors"
-                title="View Public Website"
-              >
-                <Globe className="h-3 w-3" />
-                <span className="hidden sm:inline">Website</span>
-              </button>
-            ) : (
-              <>
-                {!isFieldUser && !isLockedStandaloneFieldHost && (
-                  <button
-                    type="button"
-                    onClick={() => exitStandaloneFieldMode('web_admin')}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/10 text-[#8CCBFF] hover:text-white cursor-pointer"
-                    title="Exit Standalone Field App Preview"
-                  >
-                    <ArrowLeft className="h-3 w-3" />
-                    <span className="hidden sm:inline">Exit Preview</span>
-                  </button>
-                )}
+              {isPlatformOwner && !isFieldUser && (
                 <button
                   type="button"
-                  onClick={() => void signOut()}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/10 text-[#8CCBFF] hover:text-white cursor-pointer"
-                  title={`Sign out (${user?.email ?? ''})`}
+                  onClick={() =>
+                    setFieldAppVariant(fieldAppVariant === 'employee_light' ? 'full' : 'employee_light')
+                  }
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0B2A4F] border border-[#16A8FF]/45 hover:bg-[#103B6E] text-[#8CCBFF] cursor-pointer"
+                  title={
+                    fieldAppVariant === 'employee_light'
+                      ? 'Switch to Full Field App'
+                      : 'Preview Employee Light Version'
+                  }
                 >
-                  <LogOut className="h-3 w-3" />
-                  <span className="hidden sm:inline">Sign Out</span>
+                  <Smartphone className="h-3 w-3" />
+                  <span className="hidden sm:inline">
+                    {fieldAppVariant === 'employee_light' ? 'Switch to Full' : 'Employee Light'}
+                  </span>
                 </button>
-              </>
-            )}
+              )}
+
+              {isPlatformOwner && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOwnerSection('overview');
+                    setMode('platform_owner');
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#FF8A24]/20 border border-[#FF8A24]/50 hover:bg-[#FF8A24]/30 text-[#FF8A24] cursor-pointer"
+                  title="Return to Owner Opening Dashboard"
+                >
+                  <Shield className="h-3 w-3" />
+                  <span className="hidden sm:inline">Owner Hub</span>
+                </button>
+              )}
+
+              {!isCrewLightView && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAdminSection('dashboard');
+                    setMode('web_admin');
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#142746] border border-[#244675] hover:border-[#16A8FF] text-white cursor-pointer transition-colors"
+                >
+                  <LayoutDashboard className="h-3 w-3 text-[#16A8FF]" />
+                  <span>{isStandaloneFieldLaunch ? 'Admin' : 'Full Web Portal'}</span>
+                </button>
+              )}
+
+              {!isStandaloneFieldLaunch ? (
+                <button
+                  type="button"
+                  onClick={() => setMode('public_site')}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/10 text-[#8CCBFF] hover:text-white cursor-pointer transition-colors"
+                  title="View Public Website"
+                >
+                  <Globe className="h-3 w-3" />
+                  <span className="hidden sm:inline">Website</span>
+                </button>
+              ) : (
+                <>
+                  {!isFieldUser && !isLockedStandaloneFieldHost && (
+                    <button
+                      type="button"
+                      onClick={() => exitStandaloneFieldMode('web_admin')}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/10 text-[#8CCBFF] hover:text-white cursor-pointer"
+                      title="Exit Standalone Field App Preview"
+                    >
+                      <ArrowLeft className="h-3 w-3" />
+                      <span className="hidden sm:inline">Exit Preview</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void signOut()}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/10 text-[#8CCBFF] hover:text-white cursor-pointer"
+                    title={`Sign out (${user?.email ?? ''})`}
+                  >
+                    <LogOut className="h-3 w-3" />
+                    <span className="hidden sm:inline">Sign Out</span>
+                  </button>
+                </>
+              )}
+            </div>
           </div>
+
+          <ThdrHeaderBar />
         </div>
 
-        <ThdrHeaderBar />
-
-        <div className="flex flex-1 min-h-0">
-          {/* Desktop / Tablet Navigation Rail — Electric Blue active nav */}
+        <div className="flex flex-1 min-h-0 overflow-hidden">
+          {/* Locked Desktop / Tablet Navigation Rail — Electric Blue active nav */}
           <aside
             aria-label="Primary Navigation"
-            className="hidden md:flex w-24 lg:w-52 shrink-0 flex-col gap-1.5 border-r p-2.5 backdrop-blur-md sticky top-[62px] h-[calc(100vh-62px)]"
+            className="hidden md:flex w-24 lg:w-52 shrink-0 flex-col gap-1.5 border-r p-2.5 backdrop-blur-md h-full overflow-y-auto"
             style={{
               backgroundColor: navBg,
               borderColor: palette.outline,
@@ -533,7 +557,7 @@ const ThdrFieldAppShell: React.FC = () => {
                   onClick={() =>
                     item.route === 'estimator' ? openEstimateWorkspace() : setRoute(item.route)
                   }
-                  className="flex flex-col lg:flex-row items-center gap-1.5 lg:gap-3 rounded-xl px-2.5 py-2.5 text-xs lg:text-sm font-bold transition-all cursor-pointer"
+                  className="flex flex-col lg:flex-row items-center gap-1.5 lg:gap-3 rounded-xl px-2.5 py-2.5 text-xs lg:text-sm font-bold transition-all cursor-pointer shrink-0"
                   style={{
                     background: active
                       ? `linear-gradient(90deg, ${palette.primary} 0%, ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.9)} 100%)`
@@ -552,14 +576,19 @@ const ThdrFieldAppShell: React.FC = () => {
             })}
           </aside>
 
-          {/* Main Scroll Content */}
-          <main className="thdr-safe-main flex-1 min-w-0 pb-16 md:pb-0">{renderScreen()}</main>
+          {/* Independent Main Scroll Content (Cards scroll here while chrome stays locked) */}
+          <main
+            ref={fieldMainRef}
+            className="thdr-safe-main flex-1 min-w-0 h-full overflow-y-auto overscroll-contain"
+          >
+            {renderScreen()}
+          </main>
         </div>
 
-        {/* Mobile Bottom Navigation Bar — Deep Blueprint with Electric Blue active tab */}
+        {/* Locked Mobile Bottom Navigation Bar — Deep Blueprint with Electric Blue active tab */}
         <nav
           aria-label="Mobile Navigation"
-          className="thdr-safe-bottom-nav md:hidden fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t backdrop-blur-md px-1.5 py-1.5"
+          className="thdr-safe-bottom-nav md:hidden shrink-0 z-30 grid grid-cols-5 border-t backdrop-blur-md px-1.5 py-1.5"
           style={{
             backgroundColor: navBg,
             borderColor: palette.outline,
@@ -617,8 +646,8 @@ const ThdrFieldAppShell: React.FC = () => {
 const StandalonePrivacyPolicyView: React.FC = () => {
   const { setMode, publicProfile } = useCloudPlatform();
   return (
-    <BlueprintBackdrop>
-      <div className="w-full px-4 py-3 border-b border-[#244675] bg-[#0B1F45]/95 backdrop-blur-md flex items-center justify-between gap-3">
+    <BlueprintBackdrop lockedViewport>
+      <header className="shrink-0 z-30 w-full px-4 py-3 border-b border-[#244675] bg-[#0B1F45]/95 backdrop-blur-md flex items-center justify-between gap-3">
         <div className="text-xs font-extrabold text-white truncate">
           {publicProfile.companyName} · Privacy Policy
         </div>
@@ -630,8 +659,10 @@ const StandalonePrivacyPolicyView: React.FC = () => {
           <ArrowLeft className="h-3.5 w-3.5" />
           Return to Website
         </button>
-      </div>
-      <PrivacyPolicyScreen />
+      </header>
+      <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+        <PrivacyPolicyScreen />
+      </main>
       <SnackbarToast />
     </BlueprintBackdrop>
   );

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Building2,
@@ -110,6 +110,11 @@ export const PlatformOwnerConsole: React.FC = () => {
   const { showSnackbar } = useEstimator();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const ownerMainRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    ownerMainRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+  }, [ownerSection]);
 
   // Contractors Tab State
   const [searchQuery, setSearchQuery] = useState('');
@@ -1377,7 +1382,7 @@ export const PlatformOwnerConsole: React.FC = () => {
   };
 
   return (
-    <div className="relative min-h-screen bg-[#0B1630] text-white flex">
+    <div className="relative h-dvh overflow-hidden bg-[#0B1630] text-white flex">
       {/* Fixed Blueprint Background */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
         <img src={backdropSrc} alt="" className="w-full h-full object-cover object-center" />
@@ -1390,8 +1395,8 @@ export const PlatformOwnerConsole: React.FC = () => {
         />
       </div>
 
-      {/* Desktop Sidebar */}
-      <aside className="relative z-20 hidden lg:flex w-64 shrink-0 bg-[#0E1F38]/78 backdrop-blur-md text-white sticky top-0 h-screen flex-col border-r border-sky-200/20">
+      {/* Locked Desktop Sidebar */}
+      <aside className="relative z-20 hidden lg:flex w-64 shrink-0 h-full bg-[#0E1F38]/82 backdrop-blur-md text-white flex-col border-r border-sky-200/20">
         {renderSidebar()}
       </aside>
 
@@ -1408,9 +1413,9 @@ export const PlatformOwnerConsole: React.FC = () => {
         </div>
       )}
 
-      {/* Main Workspace */}
-      <div className="relative z-10 flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 h-16 bg-[#142C4A]/70 backdrop-blur-md border-b border-sky-200/20 px-4 sm:px-6 flex items-center justify-between gap-4">
+      {/* Main Workspace (Locked Header + Independent Scrolling Cards Pane) */}
+      <div className="relative z-10 flex-1 min-w-0 flex flex-col h-full overflow-hidden">
+        <header className="shrink-0 z-30 h-16 bg-[#142C4A]/85 backdrop-blur-md border-b border-sky-200/20 px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -1458,38 +1463,43 @@ export const PlatformOwnerConsole: React.FC = () => {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
-          {ownerSection === 'overview' && (
-            <OwnerOpeningDashboard
-              onNavigateSection={(sec) => setOwnerSection(sec)}
-              onOpenWebsite={(tid) => openTenantSurface(tid, 'public_site')}
-              onOpenWebAdmin={(tid) => openTenantSurface(tid, 'web_admin')}
-              onLaunchFullField={(tid) => launchTenantFieldVariant(tid, 'full')}
-              onLaunchEmployeeLight={(tid) => launchTenantFieldVariant(tid, 'employee_light')}
-            />
-          )}
-          {ownerSection === 'contractors' && renderContractorsTab()}
-          {ownerSection === 'analysis' && (
-            <RegistrationLayersAnalysisPanel
-              onJumpToUsers={(tid) => {
-                switchActiveTenant(tid);
-                setOwnerSection('users');
-              }}
-              onJumpToComms={(tid) => {
-                setCommsTenantFilter(tid);
-                setOwnerSection('communications');
-              }}
-              onLaunchField={(tid, variant) => launchTenantFieldVariant(tid, variant)}
-              onNavigateSection={(sec) => setOwnerSection(sec)}
-            />
-          )}
-          {ownerSection === 'communications' && (
-            <RegistrationCommsPanel initialTenantFilter={commsTenantFilter} />
-          )}
-          {ownerSection === 'users' && renderUsersTab()}
-          {ownerSection === 'domains' && renderDomainsTab()}
-          {ownerSection === 'templates' && renderTemplatesTab()}
-          {ownerSection === 'infrastructure' && renderInfrastructureTab()}
+        <main
+          ref={ownerMainRef}
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain"
+        >
+          <div className="p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+            {ownerSection === 'overview' && (
+              <OwnerOpeningDashboard
+                onNavigateSection={(sec) => setOwnerSection(sec)}
+                onOpenWebsite={(tid) => openTenantSurface(tid, 'public_site')}
+                onOpenWebAdmin={(tid) => openTenantSurface(tid, 'web_admin')}
+                onLaunchFullField={(tid) => launchTenantFieldVariant(tid, 'full')}
+                onLaunchEmployeeLight={(tid) => launchTenantFieldVariant(tid, 'employee_light')}
+              />
+            )}
+            {ownerSection === 'contractors' && renderContractorsTab()}
+            {ownerSection === 'analysis' && (
+              <RegistrationLayersAnalysisPanel
+                onJumpToUsers={(tid) => {
+                  switchActiveTenant(tid);
+                  setOwnerSection('users');
+                }}
+                onJumpToComms={(tid) => {
+                  setCommsTenantFilter(tid);
+                  setOwnerSection('communications');
+                }}
+                onLaunchField={(tid, variant) => launchTenantFieldVariant(tid, variant)}
+                onNavigateSection={(sec) => setOwnerSection(sec)}
+              />
+            )}
+            {ownerSection === 'communications' && (
+              <RegistrationCommsPanel initialTenantFilter={commsTenantFilter} />
+            )}
+            {ownerSection === 'users' && renderUsersTab()}
+            {ownerSection === 'domains' && renderDomainsTab()}
+            {ownerSection === 'templates' && renderTemplatesTab()}
+            {ownerSection === 'infrastructure' && renderInfrastructureTab()}
+          </div>
         </main>
       </div>
 

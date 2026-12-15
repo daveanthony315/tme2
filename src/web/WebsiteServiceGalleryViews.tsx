@@ -191,14 +191,14 @@ export const DivisionServicesPage: React.FC<{
   );
 
   return (
-    <section className="max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8 py-7 md:py-10 space-y-7">
-      {/* Top Breadcrumb & Back Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8 pb-10 space-y-7">
+      {/* Locked Top Breadcrumb & Division Switcher Bar */}
+      <div className="sticky top-0 z-30 -mx-4 sm:-mx-6 md:-mx-8 px-4 sm:px-6 md:px-8 py-3 bg-[#071329]/92 backdrop-blur-md border-b border-[#244675]/85 shadow-[0_6px_18px_rgba(3,10,24,0.38)] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-xl border border-[#244675] bg-[#0B1F45]/85 hover:border-[#16A8FF] text-white text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-colors shrink-0"
+            className="inline-flex min-h-[40px] items-center gap-2 px-3.5 py-1.5 rounded-xl border border-[#244675] bg-[#0B1F45]/85 hover:border-[#16A8FF] text-white text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-colors shrink-0"
           >
             <ArrowLeft className="h-4 w-4 text-[#16A8FF]" />
             <span>Back</span>
@@ -217,7 +217,7 @@ export const DivisionServicesPage: React.FC<{
           <button
             type="button"
             onClick={() => onSwitchSide('interior')}
-            className={`min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold border transition-all cursor-pointer ${
+            className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-extrabold border transition-all cursor-pointer ${
               isInterior
                 ? 'bg-[#075BFF] border-[#16A8FF] text-white'
                 : 'bg-[#0B1F45]/75 border-[#244675] text-[#8CCBFF] hover:border-[#16A8FF]'
@@ -229,7 +229,7 @@ export const DivisionServicesPage: React.FC<{
           <button
             type="button"
             onClick={() => onSwitchSide('exterior')}
-            className={`min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold border transition-all cursor-pointer ${
+            className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-extrabold border transition-all cursor-pointer ${
               !isInterior
                 ? 'bg-[#075BFF] border-[#16A8FF] text-white'
                 : 'bg-[#0B1F45]/75 border-[#244675] text-[#8CCBFF] hover:border-[#16A8FF]'
@@ -406,14 +406,14 @@ export const ServiceFolderDetailPage: React.FC<{
     folder.side === 'interior' ? 'Interior Renovations' : 'Exterior Improvements';
 
   return (
-    <section className="max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8 py-7 md:py-10 space-y-8">
-      {/* Top Back & Breadcrumb Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8 pb-10 space-y-8">
+      {/* Locked Top Back, Breadcrumb & Quick Action Bar */}
+      <div className="sticky top-0 z-30 -mx-4 sm:-mx-6 md:-mx-8 px-4 sm:px-6 md:px-8 py-3 bg-[#071329]/92 backdrop-blur-md border-b border-[#244675]/85 shadow-[0_6px_18px_rgba(3,10,24,0.38)] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={() => onBackToDivision(folder.side)}
-            className="inline-flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-xl border border-[#244675] bg-[#0B1F45]/85 hover:border-[#16A8FF] text-white text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-colors shrink-0"
+            className="inline-flex min-h-[40px] items-center gap-2 px-3.5 py-1.5 rounded-xl border border-[#244675] bg-[#0B1F45]/85 hover:border-[#16A8FF] text-white text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-colors shrink-0"
           >
             <ArrowLeft className="h-4 w-4 text-[#16A8FF]" />
             <span>Back to {folder.side === 'interior' ? 'Interior' : 'Exterior'}</span>
@@ -438,6 +438,25 @@ export const ServiceFolderDetailPage: React.FC<{
             <span className="opacity-50 mx-1">/</span>
             <span className="text-white font-bold">{folder.title}</span>
           </div>
+        </div>
+
+        <div className="hidden sm:flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => onOpenQuickCalc(folder.folderId)}
+            className="inline-flex min-h-[38px] items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#244675] bg-[#0B1F45]/85 hover:border-[#16A8FF] text-[#8CCBFF] hover:text-white text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-colors"
+          >
+            <Calculator className="h-3.5 w-3.5 text-[#16A8FF]" />
+            <span>Quick Calc</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenEstimate(folder.title)}
+            className="inline-flex min-h-[38px] items-center gap-1.5 px-3.5 py-1.5 rounded-xl thdr-btn-orange text-xs font-extrabold uppercase tracking-wider cursor-pointer"
+          >
+            <CalendarCheck className="h-3.5 w-3.5" />
+            <span>Request Quote</span>
+          </button>
         </div>
       </div>
 
@@ -665,21 +684,42 @@ export const PhotoGalleryDirectoryPage: React.FC<{
   );
 
   return (
-    <section className="max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8 py-7 md:py-10 space-y-7">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8 pb-10 space-y-7">
+      {/* Locked Gallery Navigation & Division Filter Bar */}
+      <div className="sticky top-0 z-30 -mx-4 sm:-mx-6 md:-mx-8 px-4 sm:px-6 md:px-8 py-3 bg-[#071329]/92 backdrop-blur-md border-b border-[#244675]/85 shadow-[0_6px_18px_rgba(3,10,24,0.38)] flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={onBackHome}
-          className="inline-flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-xl border border-[#244675] bg-[#0B1F45]/85 hover:border-[#16A8FF] text-white text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-colors"
+          className="inline-flex min-h-[40px] items-center gap-2 px-3.5 py-1.5 rounded-xl border border-[#244675] bg-[#0B1F45]/85 hover:border-[#16A8FF] text-white text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-colors"
         >
           <ArrowLeft className="h-4 w-4 text-[#16A8FF]" />
           <span>Back to Home</span>
         </button>
 
+        <div className="flex items-center gap-1.5 overflow-x-auto">
+          {(['all', 'interior', 'exterior'] as const).map((tab) => {
+            const active = filter === tab;
+            return (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setFilter(tab)}
+                className={`min-h-[38px] px-3.5 py-1.5 rounded-xl border text-xs font-extrabold uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer ${
+                  active
+                    ? 'bg-[#075BFF] border-[#16A8FF] text-white'
+                    : 'bg-[#0B1F45]/75 border-[#244675] text-[#8CCBFF] hover:border-[#16A8FF]'
+                }`}
+              >
+                {tab === 'all' ? 'All Folders' : tab === 'interior' ? 'Interior' : 'Exterior'}
+              </button>
+            );
+          })}
+        </div>
+
         <button
           type="button"
           onClick={onOpenQuickCalc}
-          className="inline-flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-xl thdr-btn-electric font-display-thdr font-extrabold text-xs uppercase tracking-wider cursor-pointer"
+          className="hidden sm:inline-flex min-h-[40px] items-center gap-2 px-4 py-1.5 rounded-xl thdr-btn-electric font-display-thdr font-extrabold text-xs uppercase tracking-wider cursor-pointer"
         >
           <Calculator className="h-4 w-4" />
           <span>Quick Calculator</span>
@@ -689,7 +729,8 @@ export const PhotoGalleryDirectoryPage: React.FC<{
       <div className="thdr-top-card rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
         <div className="space-y-2">
           <p className="font-display-thdr text-xs font-bold uppercase tracking-[0.2em] text-[#FF8A24]">
-            Project Portfolio · {folders.length} Folders · {totalPhotos} Photos
+            Project Portfolio · {filteredFolders.length} of {folders.length} Folders · {totalPhotos}{' '}
+            Photos
           </p>
           <h1 className="font-display-thdr text-2xl sm:text-4xl font-black uppercase tracking-tight text-white">
             Photo Gallery by Service
@@ -698,26 +739,6 @@ export const PhotoGalleryDirectoryPage: React.FC<{
             Browse completed interior renovations and exterior improvements organized into clean
             service folders. Select any folder to view project photos and trade scope guides.
           </p>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {(['all', 'interior', 'exterior'] as const).map((tab) => {
-            const active = filter === tab;
-            return (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => setFilter(tab)}
-                className={`min-h-[42px] px-4 py-2 rounded-xl border text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
-                  active
-                    ? 'bg-[#075BFF] border-[#16A8FF] text-white'
-                    : 'bg-[#071329]/75 border-[#244675] text-[#8CCBFF] hover:border-[#16A8FF]'
-                }`}
-              >
-                {tab === 'all' ? 'All Folders' : tab === 'interior' ? 'Interior' : 'Exterior'}
-              </button>
-            );
-          })}
         </div>
       </div>
 
@@ -785,12 +806,12 @@ export const ContactUsHeroBanner: React.FC<{
   const cleanTel = publicProfile.phoneDisplay.replace(/[^\d+]/g, '');
 
   return (
-    <div className="max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8 pt-7 md:pt-10 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8 space-y-6">
+      <div className="sticky top-0 z-30 -mx-4 sm:-mx-6 md:-mx-8 px-4 sm:px-6 md:px-8 py-3 bg-[#071329]/92 backdrop-blur-md border-b border-[#244675]/85 shadow-[0_6px_18px_rgba(3,10,24,0.38)] flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={onBackHome}
-          className="inline-flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-xl border border-[#244675] bg-[#0B1F45]/85 hover:border-[#16A8FF] text-white text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-colors"
+          className="inline-flex min-h-[40px] items-center gap-2 px-3.5 py-1.5 rounded-xl border border-[#244675] bg-[#0B1F45]/85 hover:border-[#16A8FF] text-white text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-colors"
         >
           <ArrowLeft className="h-4 w-4 text-[#16A8FF]" />
           <span>Back to Home</span>
@@ -799,7 +820,7 @@ export const ContactUsHeroBanner: React.FC<{
         <button
           type="button"
           onClick={onOpenQuickCalc}
-          className="inline-flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-xl thdr-btn-electric font-display-thdr font-extrabold text-xs uppercase tracking-wider cursor-pointer"
+          className="inline-flex min-h-[40px] items-center gap-2 px-4 py-1.5 rounded-xl thdr-btn-electric font-display-thdr font-extrabold text-xs uppercase tracking-wider cursor-pointer"
         >
           <Calculator className="h-4 w-4" />
           <span>Quick Calculator</span>

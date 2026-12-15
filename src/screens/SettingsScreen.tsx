@@ -307,8 +307,8 @@ export const SettingsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         onChange={handleImportScheme}
       />
 
-      {/* Compact Header + Primary Save Action */}
-      <ThdrCard>
+      {/* Locked Header + Category Tabs + Primary Save Action */}
+      <ThdrCard className={embedded ? '' : 'sticky top-2 z-30'}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <Settings className="h-6 w-6 shrink-0" style={{ color: palette.brandHighlight }} />
@@ -378,7 +378,11 @@ export const SettingsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       {/* Main Split Workspace: Sticky Live Preview Screenshot + Focused Active Tab Controls */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Live Preview Screenshot Column — First on Mobile (collapsible), Sticky Right on Desktop */}
-        <div className="order-1 lg:order-2 lg:col-span-5 lg:sticky lg:top-20 z-20">
+        <div
+          className={`order-1 lg:order-2 lg:col-span-5 lg:sticky z-20 ${
+            embedded ? 'lg:top-[68px]' : 'lg:top-[148px]'
+          }`}
+        >
           <LiveSettingsPreviewCard
             draft={draft}
             palette={palette}

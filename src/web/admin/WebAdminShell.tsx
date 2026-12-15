@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   BookOpen,
@@ -152,6 +152,11 @@ export const WebAdminShell: React.FC = () => {
   } = useCloudPlatform();
   const { cloudSyncState, liveSettings, palette, ensureDraftDocType } = useEstimator();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const adminMainRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    adminMainRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+  }, [adminSection]);
 
   const sidebarEmblemSrc =
     liveSettings.headerEmblemChoice === HeaderEmblemChoice.HIDDEN
@@ -567,31 +572,35 @@ export const WebAdminShell: React.FC = () => {
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={() => launchStandaloneFieldApp()}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold cursor-pointer transition-opacity hover:opacity-90"
-          style={{
-            backgroundColor: ColorHexCodec.hexWithAlpha(palette.primary, palette.isDark ? 0.4 : 0.16),
-            border: `1px solid ${palette.outlineSubtle}`,
-            color: palette.textPrimary,
-          }}
-        >
-          <Smartphone className="h-4 w-4 shrink-0" style={{ color: palette.accent }} />
-          Full Field App
-        </button>
-        <button
-          type="button"
-          onClick={() => launchFieldAppVariant('employee_light')}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-semibold cursor-pointer transition-opacity hover:opacity-85"
-          style={{
-            borderColor: palette.outlineSubtle,
-            color: palette.textPrimary,
-          }}
-        >
-          <Users className="h-4 w-4 shrink-0" style={{ color: palette.brandHighlight }} />
-          Employee Light App
-        </button>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => launchStandaloneFieldApp()}
+            className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-bold cursor-pointer transition-opacity hover:opacity-90"
+            style={{
+              backgroundColor: ColorHexCodec.hexWithAlpha(palette.primary, palette.isDark ? 0.4 : 0.16),
+              border: `1px solid ${palette.outlineSubtle}`,
+              color: palette.textPrimary,
+            }}
+            title="Launch Full Field App"
+          >
+            <Smartphone className="h-3.5 w-3.5 shrink-0" style={{ color: palette.accent }} />
+            <span className="truncate">Full Field</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => launchFieldAppVariant('employee_light')}
+            className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border text-[11px] font-semibold cursor-pointer transition-opacity hover:opacity-85"
+            style={{
+              borderColor: palette.outlineSubtle,
+              color: palette.textPrimary,
+            }}
+            title="Launch Employee Light App"
+          >
+            <Users className="h-3.5 w-3.5 shrink-0" style={{ color: palette.brandHighlight }} />
+            <span className="truncate">Crew Light</span>
+          </button>
+        </div>
         <button
           type="button"
           onClick={() => setMode('public_site')}
@@ -653,7 +662,7 @@ export const WebAdminShell: React.FC = () => {
 
   return (
     <div
-      className="relative min-h-screen flex transition-colors duration-200"
+      className="relative h-dvh overflow-hidden flex transition-colors duration-200"
       style={{ backgroundColor: palette.bg, color: palette.textPrimary }}
     >
       {/* Fixed Preferred Background visible behind scrolling Admin workspace */}
@@ -674,9 +683,9 @@ export const WebAdminShell: React.FC = () => {
         />
       </div>
 
-      {/* Desktop Fixed Sidebar (256px) */}
+      {/* Locked Desktop Sidebar (256px — permanently pinned full viewport height) */}
       <aside
-        className="relative z-20 hidden lg:flex w-64 shrink-0 backdrop-blur-md sticky top-0 h-screen flex-col border-r transition-colors duration-200"
+        className="relative z-20 hidden lg:flex w-64 shrink-0 h-full backdrop-blur-md flex-col border-r transition-colors duration-200"
         style={{
           backgroundColor: sidebarBg,
           borderColor: palette.outlineSubtle,
@@ -704,11 +713,11 @@ export const WebAdminShell: React.FC = () => {
         </div>
       )}
 
-      {/* Main Content Area */}
-      <div className="relative z-10 flex-1 min-w-0 flex flex-col">
-        {/* Contextual Breadcrumb Header */}
+      {/* Main Content Area (Locked Header + Independent Scrolling Cards Pane) */}
+      <div className="relative z-10 flex-1 min-w-0 flex flex-col h-full overflow-hidden">
+        {/* Locked Contextual Breadcrumb Header */}
         <header
-          className="sticky top-0 z-30 h-16 backdrop-blur-md border-b px-4 sm:px-6 flex items-center justify-between gap-4 shadow-sm transition-all duration-200"
+          className="shrink-0 z-30 h-16 backdrop-blur-md border-b px-4 sm:px-6 flex items-center justify-between gap-4 shadow-sm transition-all duration-200"
           style={{
             background: palette.headerGradientCss,
             borderColor: palette.outlineSubtle,
@@ -789,9 +798,12 @@ export const WebAdminShell: React.FC = () => {
           </div>
         </header>
 
-        {/* Active Admin Workspace View */}
-        <main className="admin-translucent-canvas flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
-          {renderSection()}
+        {/* Independent Scrolling Admin Workspace View */}
+        <main
+          ref={adminMainRef}
+          className="admin-translucent-canvas flex-1 min-h-0 overflow-y-auto overscroll-contain"
+        >
+          <div className="p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">{renderSection()}</div>
         </main>
       </div>
 

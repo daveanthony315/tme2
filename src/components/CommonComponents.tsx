@@ -89,7 +89,10 @@ export function resolveMascotSrc(settings: AppSettings): string | null {
   }
 }
 
-export const BlueprintBackdrop: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const BlueprintBackdrop: React.FC<{
+  children: React.ReactNode;
+  lockedViewport?: boolean;
+}> = ({ children, lockedViewport = false }) => {
   const { palette, liveSettings } = useEstimator();
   const backdropSrc = resolveBackdropSrc(liveSettings);
   // Showcase the architectural craftsman blueprint backdrop clearly while keeping forms legible
@@ -97,7 +100,9 @@ export const BlueprintBackdrop: React.FC<{ children: React.ReactNode }> = ({ chi
 
   return (
     <div
-      className="relative min-h-screen w-full overflow-x-clip flex flex-col"
+      className={`relative w-full flex flex-col ${
+        lockedViewport ? 'h-dvh overflow-hidden' : 'min-h-screen overflow-x-clip'
+      }`}
       style={{
         backgroundColor: palette.bg,
         color: palette.textPrimary,
@@ -118,7 +123,13 @@ export const BlueprintBackdrop: React.FC<{ children: React.ReactNode }> = ({ chi
         className="pointer-events-none fixed inset-0 z-0 thdr-blueprint-grid"
         style={{ background: palette.backdropGradientCss }}
       />
-      <div className="relative z-10 flex flex-1 flex-col min-h-screen">{children}</div>
+      <div
+        className={`relative z-10 flex flex-1 flex-col ${
+          lockedViewport ? 'min-h-0 h-full overflow-hidden' : 'min-h-screen'
+        }`}
+      >
+        {children}
+      </div>
     </div>
   );
 };
@@ -133,7 +144,7 @@ export const ThdrHeaderBar: React.FC = () => {
 
   return (
     <header
-      className="thdr-safe-header sticky top-0 z-30 w-full backdrop-blur-md shadow-md"
+      className="thdr-safe-header shrink-0 z-30 w-full backdrop-blur-md shadow-md"
       style={{
         background: palette.headerGradientCss,
         borderBottom: `1.5px solid ${palette.outline}`,

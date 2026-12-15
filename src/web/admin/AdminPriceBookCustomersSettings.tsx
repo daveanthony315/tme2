@@ -38,7 +38,7 @@ export const AdminPriceBookSection: React.FC = () => {
           </p>
         </div>
       </div>
-      <div className="bg-slate-950 rounded-2xl border border-slate-800 overflow-hidden">
+      <div className="bg-slate-950 rounded-2xl border border-slate-800 overflow-x-clip">
         <PriceBookScreen />
       </div>
     </div>
@@ -357,11 +357,11 @@ export const AdminSettingsSection: React.FC<{
 
   return (
     <div className="space-y-4">
-      {/* Clean Sub-Navigation Bar for Website & Branding Controls */}
+      {/* Locked Sub-Navigation Bar for Website & Branding Controls */}
       <div
-        className="rounded-2xl p-2 backdrop-blur-md"
+        className="sticky top-0 z-20 rounded-2xl p-2 backdrop-blur-md shadow-md"
         style={{
-          backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.85),
+          backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.94),
           border: `1px solid ${palette.outlineSubtle}`,
         }}
       >

@@ -330,7 +330,7 @@ export const AdminEstimateBuilderSection: React.FC<{ modeDocType?: DocumentType 
       </div>
 
       {/* Right: Expanded Desktop Web Refinement & Client Publish Studio */}
-      <div className="xl:col-span-4 space-y-4 xl:sticky xl:top-20">
+      <div className="xl:col-span-4 space-y-4 xl:sticky xl:top-4">
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-extrabold text-slate-900">

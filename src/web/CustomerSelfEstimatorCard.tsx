@@ -1961,21 +1961,27 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
   return (
     <div
       ref={cardTopRef}
-      className="blueprint-glass-canvas border border-[#244675] rounded-3xl shadow-2xl overflow-hidden"
+      className="blueprint-glass-canvas border border-[#244675] rounded-3xl shadow-2xl overflow-x-clip scroll-mt-4"
     >
-      {/* Top Progress Header */}
-      <div className="bg-[#0B1F45]/78 border-b border-[#244675] text-white px-5 sm:px-7 py-4 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-2.5">
-          <div className="h-9 w-9 rounded-xl bg-[#075BFF]/20 border border-[#16A8FF]/50 flex items-center justify-center">
+      {/* Locked Top Progress Header (stays visible above scrolling estimator cards) */}
+      <div className="sticky top-0 z-30 rounded-t-3xl bg-[#0B1F45] border-b border-[#244675] text-white px-5 sm:px-7 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-[0_8px_22px_rgba(3,10,24,0.5)]">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="h-9 w-9 rounded-xl bg-[#075BFF]/20 border border-[#16A8FF]/50 flex items-center justify-center shrink-0">
             <Layers className="h-4 w-4 text-[#16A8FF]" />
           </div>
-          <div>
-            <div className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#8CCBFF]">
+          <div className="min-w-0">
+            <div className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#8CCBFF] truncate">
               Unified Price Book Estimator
             </div>
-            <div className="text-xs text-[#EAF2FF]/80">
+            <div className="hidden sm:block text-xs text-[#EAF2FF]/80 truncate">
               AI Guided Scope · Full Editable Measurements · Quick Ballpark · Entire Price Book
             </div>
+            {estimate.hasValidMeasurements && (
+              <div className="lg:hidden text-[11px] font-mono font-extrabold text-[#FF8A24] tabular-nums">
+                Est: {EstimatorEngine.formatMoney(estimate.lowEstimate, currencySymbol)} –{' '}
+                {EstimatorEngine.formatMoney(estimate.highEstimate, currencySymbol)}
+              </div>
+            )}
           </div>
         </div>
 
@@ -2004,8 +2010,8 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
         </div>
       </div>
 
-      {/* Two-Column Responsive Body: Guided Workflow + Continuous Live Estimate Preview */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#244675]">
+      {/* Two-Column Responsive Body: Guided Workflow + Locked Live Estimate Preview */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 lg:items-start divide-y lg:divide-y-0 lg:divide-x divide-[#244675]">
         {/* LEFT COLUMN: Active Step Workflow */}
         <div className="lg:col-span-7 p-5 sm:p-7 space-y-6">
           {/* STEP 1: UNIFIED AI GUIDE · MANUAL SELF-SERVICE · QUICK BALLPARK */}
@@ -2718,8 +2724,8 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
           )}
         </div>
 
-        {/* RIGHT COLUMN: CONTINUOUS LIVE ESTIMATE PREVIEW */}
-        <aside className="lg:col-span-5 bg-[#0B1F45]/68 p-5 sm:p-6 flex flex-col justify-between gap-5">
+        {/* RIGHT COLUMN: LOCKED LIVE ESTIMATE PREVIEW */}
+        <aside className="lg:col-span-5 lg:sticky lg:top-[65px] lg:self-start lg:max-h-[calc(100dvh-154px)] lg:overflow-y-auto bg-[#0B1F45]/82 rounded-b-3xl lg:rounded-bl-none p-5 sm:p-6 flex flex-col justify-between gap-5">
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#244675]">
               <div>

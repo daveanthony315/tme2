@@ -388,10 +388,10 @@ export const HomeScreen: React.FC = () => {
         </div>
       )}
 
-      {/* Sub-Page Navigation Tabs — Shown ONLY when inside a section, never duplicated on homepage */}
+      {/* Locked Sub-Page Navigation Tabs — Shown ONLY when inside a section, never duplicated on homepage */}
       {effectiveView !== 'tiles' && (
         <div
-          className="thdr-top-card rounded-2xl p-1.5 flex items-center gap-1.5 overflow-x-auto"
+          className="sticky top-2 z-20 thdr-top-card rounded-2xl p-1.5 flex items-center gap-1.5 overflow-x-auto shadow-[0_8px_22px_rgba(3,10,24,0.45)]"
           role="tablist"
           aria-label="Field App Section Navigation"
         >

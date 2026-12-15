@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Calculator,
@@ -77,7 +77,7 @@ type WebsiteView =
   | { page: 'gallery' }
   | { page: 'contact' };
 
-type TopNavId = 'home' | 'services' | 'gallery' | 'contact';
+type TopNavId = 'home' | 'services' | 'estimator' | 'gallery' | 'contact';
 
 export const PublicWebsiteView: React.FC = () => {
   const {
@@ -107,6 +107,7 @@ export const PublicWebsiteView: React.FC = () => {
     [serviceFolders]
   );
 
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [view, setView] = useState<WebsiteView>({ page: 'home' });
   const [activeNav, setActiveNav] = useState<TopNavId>('home');
@@ -148,9 +149,44 @@ export const PublicWebsiteView: React.FC = () => {
     [exteriorFolders, galleryPhotos]
   );
 
-  const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  const scrollToTop = (behavior: ScrollBehavior = 'auto') => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTo({ top: 0, behavior });
+    } else {
+      window.scrollTo({ top: 0, behavior });
+    }
   };
+
+  // Keep locked top navigation active indicator synced while scrolling sections on Home
+  useEffect(() => {
+    if (view.page !== 'home') return;
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const sectionOrder: { id: string; nav: TopNavId }[] = [
+      { id: 'quote-request-section', nav: 'contact' },
+      { id: 'projects', nav: 'gallery' },
+      { id: 'self-estimator', nav: 'estimator' },
+      { id: 'services', nav: 'services' },
+    ];
+
+    const onScroll = () => {
+      const containerTop = container.getBoundingClientRect().top;
+      for (const sec of sectionOrder) {
+        const el = document.getElementById(sec.id);
+        if (!el) continue;
+        const offsetFromTop = el.getBoundingClientRect().top - containerTop;
+        if (offsetFromTop <= 140) {
+          setActiveNav(sec.nav);
+          return;
+        }
+      }
+      setActiveNav('home');
+    };
+
+    container.addEventListener('scroll', onScroll, { passive: true });
+    return () => container.removeEventListener('scroll', onScroll);
+  }, [view.page]);
 
   const navigateHomeAndScroll = (sectionId?: string, navId: TopNavId = 'home') => {
     setMobileMenuOpen(false);
@@ -158,12 +194,12 @@ export const PublicWebsiteView: React.FC = () => {
     const alreadyHome = view.page === 'home';
     setView({ page: 'home' });
     if (!sectionId || sectionId === 'hero') {
-      scrollToTop();
+      scrollToTop(alreadyHome ? 'smooth' : 'auto');
       return;
     }
     const doScroll = () => {
       const el = document.getElementById(sectionId);
-      el?.scrollIntoView({ behavior: 'smooth' });
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
     if (alreadyHome) {
       doScroll();
@@ -176,21 +212,21 @@ export const PublicWebsiteView: React.FC = () => {
     setMobileMenuOpen(false);
     setActiveNav('services');
     setView({ page: 'division', side });
-    scrollToTop();
+    scrollToTop('auto');
   };
 
   const openFolderPage = (folderId: string) => {
     setMobileMenuOpen(false);
     setActiveNav(view.page === 'gallery' ? 'gallery' : 'services');
     setView({ page: 'folder', folderId });
-    scrollToTop();
+    scrollToTop('auto');
   };
 
   const openGalleryDirectory = () => {
     setMobileMenuOpen(false);
     setActiveNav('gallery');
     setView({ page: 'gallery' });
-    scrollToTop();
+    scrollToTop('auto');
   };
 
   const openContactPage = (preselectedService?: string) => {
@@ -200,24 +236,24 @@ export const PublicWebsiteView: React.FC = () => {
     }
     setActiveNav('contact');
     setView({ page: 'contact' });
-    scrollToTop();
+    scrollToTop('auto');
   };
 
   const openQuickCalculator = (folderId?: string | null) => {
     setMobileMenuOpen(false);
     setEstimatorStep1Trigger({ tab: 'quick', folderId: folderId ?? null, nonce: Date.now() });
-    navigateHomeAndScroll('self-estimator', 'services');
+    navigateHomeAndScroll('self-estimator', 'estimator');
   };
 
   const openAiEstimator = () => {
     setMobileMenuOpen(false);
     setEstimatorStep1Trigger({ tab: 'ai', folderId: null, nonce: Date.now() });
-    navigateHomeAndScroll('self-estimator', 'contact');
+    navigateHomeAndScroll('self-estimator', 'estimator');
   };
 
   const launchServiceInFullEstimator = (estimatorCategoryId: string) => {
     setExternalCategoryTrigger(null);
-    navigateHomeAndScroll('self-estimator', 'services');
+    navigateHomeAndScroll('self-estimator', 'estimator');
     requestAnimationFrame(() => {
       setTimeout(() => {
         setExternalCategoryTrigger(estimatorCategoryId);
@@ -343,6 +379,11 @@ export const PublicWebsiteView: React.FC = () => {
       label: 'Services',
       action: () => navigateHomeAndScroll('services', 'services'),
     },
+    {
+      id: 'estimator',
+      label: 'Estimator',
+      action: () => navigateHomeAndScroll('self-estimator', 'estimator'),
+    },
     { id: 'gallery', label: 'Photo Gallery', action: openGalleryDirectory },
     { id: 'contact', label: 'Contact Us', action: () => openContactPage() },
   ];
@@ -351,7 +392,7 @@ export const PublicWebsiteView: React.FC = () => {
   const renderQuoteFormSection = (standalone: boolean) => (
     <section
       id="quote-request-section"
-      className={`scroll-mt-20 ${
+      className={`scroll-mt-4 ${
         standalone ? 'py-8 md:py-12' : 'py-16 md:py-24 bg-[#0B1F45]/45 border-b border-[#244675]'
       }`}
     >
@@ -619,7 +660,7 @@ export const PublicWebsiteView: React.FC = () => {
   );
 
   return (
-    <div className="relative min-h-screen bg-[#071329] text-white font-body-thdr selection:bg-[#075BFF]/40 selection:text-white">
+    <div className="relative h-dvh overflow-hidden flex flex-col bg-[#071329] text-white font-body-thdr selection:bg-[#075BFF]/40 selection:text-white">
       {/* Fixed Illuminated Architectural House DR Wallpaper Backdrop */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
         {heroBackdropMode === 'photo' ? (
@@ -648,110 +689,40 @@ export const PublicWebsiteView: React.FC = () => {
         )}
       </div>
 
-      {/* Scrolling Page Layer */}
-      <div className="relative z-10 flex flex-col min-h-screen">
-        {/* Deep Blueprint Navigation Header */}
-        <header className="sticky top-0 z-40 bg-[#0B1F45]/92 backdrop-blur-md border-b border-[#244675] shadow-[0_6px_24px_rgba(3,10,24,0.45)]">
-          <div className="max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8 h-16 md:h-20 flex items-center justify-between gap-3 lg:gap-8">
-            {/* Official House DR Logo */}
-            <button
-              type="button"
-              onClick={() => navigateHomeAndScroll('hero', 'home')}
-              className="inline-flex items-center gap-2.5 font-display-thdr text-base sm:text-lg font-extrabold tracking-tight text-white hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              {headerLogoMode === 'wide_logo' ? (
+      {/* Locked Deep Blueprint Navigation Header (Never scrolls with page cards) */}
+      <header className="relative z-40 shrink-0 bg-[#0B1F45]/95 backdrop-blur-md border-b border-[#244675] shadow-[0_6px_24px_rgba(3,10,24,0.45)]">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8 h-16 md:h-20 flex items-center justify-between gap-3 lg:gap-8">
+          {/* Official House DR Logo */}
+          <button
+            type="button"
+            onClick={() => navigateHomeAndScroll('hero', 'home')}
+            className="inline-flex items-center gap-2.5 font-display-thdr text-base sm:text-lg font-extrabold tracking-tight text-white hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {headerLogoMode === 'wide_logo' ? (
+              <img
+                src={resolvedWideLogoUrl}
+                alt={publicProfile.companyName}
+                className="h-11 md:h-13 w-auto max-w-[205px] object-contain bg-transparent"
+              />
+            ) : headerLogoMode === 'emblem_and_text' ? (
+              <>
                 <img
-                  src={resolvedWideLogoUrl}
+                  src={resolvedEmblemUrl}
                   alt={publicProfile.companyName}
-                  className="h-11 md:h-13 w-auto max-w-[205px] object-contain bg-transparent"
+                  className="h-9 w-9 md:h-10 md:w-10 object-contain bg-transparent shrink-0"
                 />
-              ) : headerLogoMode === 'emblem_and_text' ? (
-                <>
-                  <img
-                    src={resolvedEmblemUrl}
-                    alt={publicProfile.companyName}
-                    className="h-9 w-9 md:h-10 md:w-10 object-contain bg-transparent shrink-0"
-                  />
-                  <span className="truncate">{publicProfile.companyName.toUpperCase()}</span>
-                </>
-              ) : (
-                <span>{publicProfile.companyName.toUpperCase()}</span>
-              )}
-            </button>
+                <span className="truncate">{publicProfile.companyName.toUpperCase()}</span>
+              </>
+            ) : (
+              <span>{publicProfile.companyName.toUpperCase()}</span>
+            )}
+          </button>
 
-            {/* Primary Navigation Links */}
-            <nav
-              aria-label="Website Navigation"
-              className="hidden lg:flex items-center gap-7 text-xs font-display-thdr font-bold tracking-[0.11em] uppercase"
-            >
-              {topNavItems.map((item) => {
-                const isActive = activeNav === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={item.action}
-                    className={`relative py-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      isActive ? 'text-white' : 'text-[#EAF2FF]/80 hover:text-[#16A8FF]'
-                    }`}
-                  >
-                    <span>{item.label}</span>
-                    {isActive && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute left-0 right-0 -bottom-0.5 h-[2.5px] rounded-full bg-[#FF8A24] shadow-[0_0_8px_rgba(255,138,36,0.75)]"
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-
-            {/* Primary CTAs & Mobile Menu Trigger */}
-            <div className="flex items-center gap-2 shrink-0">
-              {isPlatformOwner && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOwnerSection('overview');
-                    setMode('platform_owner');
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-[#FF8A24]/60 bg-[#FF8A24]/18 hover:bg-[#FF8A24]/30 text-[#FF8A24] hover:text-white font-display-thdr font-extrabold text-xs uppercase tracking-[0.08em] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                  title="Return to Owner Opening Dashboard"
-                >
-                  <span>Owner Hub</span>
-                </button>
-              )}
-              <PWAInstallButton variant="glass" />
-              <button
-                type="button"
-                onClick={() => openQuickCalculator()}
-                className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#244675] bg-[#142746]/85 hover:border-[#16A8FF] text-[#EAF2FF] hover:text-white font-display-thdr font-bold text-xs uppercase tracking-[0.08em] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-              >
-                <Calculator className="h-4 w-4 text-[#16A8FF] shrink-0" />
-                <span>Quick Calc</span>
-              </button>
-              <button
-                type="button"
-                onClick={openAiEstimator}
-                className="hidden sm:inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl thdr-btn-orange font-display-thdr font-extrabold text-xs uppercase tracking-[0.1em] whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <CalendarCheck className="h-4 w-4 shrink-0" />
-                <span>Get an Estimate</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(true)}
-                aria-label="Open navigation menu"
-                className="lg:hidden inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#244675] bg-[#142746]/85 text-white hover:border-[#16A8FF] cursor-pointer"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-            </div>
-          </div>
-
-          {/* Mobile Quick Tab Strip (Home / Services / Photo Gallery / Contact Us) */}
-          <div className="lg:hidden border-t border-[#244675]/75 bg-[#071329]/80 px-3 py-1.5 flex items-center justify-between gap-1 overflow-x-auto">
+          {/* Primary Navigation Links */}
+          <nav
+            aria-label="Website Navigation"
+            className="hidden lg:flex items-center gap-6 text-xs font-display-thdr font-bold tracking-[0.11em] uppercase"
+          >
             {topNavItems.map((item) => {
               const isActive = activeNav === item.id;
               return (
@@ -759,70 +730,143 @@ export const PublicWebsiteView: React.FC = () => {
                   key={item.id}
                   type="button"
                   onClick={item.action}
-                  className={`flex-1 min-h-[38px] px-2.5 py-1.5 rounded-lg text-[11px] font-display-thdr font-extrabold uppercase tracking-wider whitespace-nowrap transition-colors cursor-pointer ${
-                    isActive
-                      ? 'bg-[#075BFF] text-white'
-                      : 'text-[#8CCBFF] hover:text-white'
+                  className={`relative py-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isActive ? 'text-white' : 'text-[#EAF2FF]/80 hover:text-[#16A8FF]'
                   }`}
                 >
-                  {item.label}
+                  <span>{item.label}</span>
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-0 right-0 -bottom-0.5 h-[2.5px] rounded-full bg-[#FF8A24] shadow-[0_0_8px_rgba(255,138,36,0.75)]"
+                    />
+                  )}
                 </button>
               );
             })}
-          </div>
-        </header>
+          </nav>
 
-        {/* Mobile Navigation Drawer */}
-        {mobileMenuOpen && (
-          <div className="fixed inset-0 z-50 bg-[#071329]/98 backdrop-blur-md text-white flex flex-col lg:hidden">
-            <div className="flex items-center justify-between h-16 px-5 border-b border-[#244675] bg-[#0B1F45]">
-              <img
-                src={resolvedWideLogoUrl}
-                alt={publicProfile.companyName}
-                className="h-9 w-auto max-w-[180px] object-contain bg-transparent"
-              />
+          {/* Primary CTAs & Mobile Menu Trigger */}
+          <div className="flex items-center gap-2 shrink-0">
+            {isPlatformOwner && (
               <button
                 type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                aria-label="Close navigation menu"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#244675] text-[#EAF2FF] hover:border-[#16A8FF] cursor-pointer"
+                onClick={() => {
+                  setOwnerSection('overview');
+                  setMode('platform_owner');
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-[#FF8A24]/60 bg-[#FF8A24]/18 hover:bg-[#FF8A24]/30 text-[#FF8A24] hover:text-white font-display-thdr font-extrabold text-xs uppercase tracking-[0.08em] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                title="Return to Owner Opening Dashboard"
               >
-                <X className="h-5 w-5" />
+                <span>Owner Hub</span>
+              </button>
+            )}
+            <PWAInstallButton variant="glass" />
+            <button
+              type="button"
+              onClick={() => openQuickCalculator()}
+              className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#244675] bg-[#142746]/85 hover:border-[#16A8FF] text-[#EAF2FF] hover:text-white font-display-thdr font-bold text-xs uppercase tracking-[0.08em] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            >
+              <Calculator className="h-4 w-4 text-[#16A8FF] shrink-0" />
+              <span>Quick Calc</span>
+            </button>
+            <button
+              type="button"
+              onClick={openAiEstimator}
+              className="hidden sm:inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl thdr-btn-orange font-display-thdr font-extrabold text-xs uppercase tracking-[0.1em] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <CalendarCheck className="h-4 w-4 shrink-0" />
+              <span>Get an Estimate</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open navigation menu"
+              className="lg:hidden inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#244675] bg-[#142746]/85 text-white hover:border-[#16A8FF] cursor-pointer"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Locked Mobile Quick Tab Strip (Home / Services / Estimator / Photo Gallery / Contact Us) */}
+        <div className="lg:hidden border-t border-[#244675]/75 bg-[#071329]/88 px-3 py-1.5 flex items-center justify-between gap-1 overflow-x-auto">
+          {topNavItems.map((item) => {
+            const isActive = activeNav === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={item.action}
+                className={`flex-1 min-h-[38px] px-2.5 py-1.5 rounded-lg text-[11px] font-display-thdr font-extrabold uppercase tracking-wider whitespace-nowrap transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-[#075BFF] text-white'
+                    : 'text-[#8CCBFF] hover:text-white'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      </header>
+
+      {/* Mobile Navigation Drawer */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 bg-[#071329]/98 backdrop-blur-md text-white flex flex-col lg:hidden">
+          <div className="flex items-center justify-between h-16 px-5 border-b border-[#244675] bg-[#0B1F45] shrink-0">
+            <img
+              src={resolvedWideLogoUrl}
+              alt={publicProfile.companyName}
+              className="h-9 w-auto max-w-[180px] object-contain bg-transparent"
+            />
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-label="Close navigation menu"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#244675] text-[#EAF2FF] hover:border-[#16A8FF] cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto flex flex-col p-6 divide-y divide-[#244675]/70">
+            {topNavItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={item.action}
+                className="py-4 text-left font-display-thdr text-2xl font-extrabold text-white hover:text-[#16A8FF] transition-colors cursor-pointer"
+              >
+                {item.label}
+              </button>
+            ))}
+            <div className="pt-6 space-y-3">
+              <button
+                type="button"
+                onClick={() => openQuickCalculator()}
+                className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl thdr-btn-electric font-display-thdr font-extrabold text-sm uppercase tracking-wider cursor-pointer"
+              >
+                <Calculator className="h-4 w-4" />
+                <span>Quick Calculator (EZ Lite)</span>
+              </button>
+              <button
+                type="button"
+                onClick={openAiEstimator}
+                className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl thdr-btn-orange font-display-thdr font-extrabold text-sm uppercase tracking-wider cursor-pointer"
+              >
+                <CalendarCheck className="h-4 w-4" />
+                <span>Get an Estimate</span>
               </button>
             </div>
-            <div className="flex flex-col p-6 divide-y divide-[#244675]/70">
-              {topNavItems.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={item.action}
-                  className="py-4 text-left font-display-thdr text-2xl font-extrabold text-white hover:text-[#16A8FF] transition-colors cursor-pointer"
-                >
-                  {item.label}
-                </button>
-              ))}
-              <div className="pt-6 space-y-3">
-                <button
-                  type="button"
-                  onClick={() => openQuickCalculator()}
-                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl thdr-btn-electric font-display-thdr font-extrabold text-sm uppercase tracking-wider cursor-pointer"
-                >
-                  <Calculator className="h-4 w-4" />
-                  <span>Quick Calculator (EZ Lite)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={openAiEstimator}
-                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl thdr-btn-orange font-display-thdr font-extrabold text-sm uppercase tracking-wider cursor-pointer"
-                >
-                  <CalendarCheck className="h-4 w-4" />
-                  <span>Get an Estimate</span>
-                </button>
-              </div>
-            </div>
           </div>
-        )}
+        </div>
+      )}
 
+      {/* Independent Scrolling Page Layer (Header stays locked above) */}
+      <div
+        ref={scrollContainerRef}
+        className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col"
+      >
         {/* MAIN VIEW ROUTER */}
         <div className="flex-1">
           {view.page === 'division' && (
@@ -983,7 +1027,7 @@ export const PublicWebsiteView: React.FC = () => {
                   </div>
 
                   {/* Step 1: Selectable Interior Renovations & Exterior Renovations Gateway Cards */}
-                  <div id="services" className="scroll-mt-24 mt-12 md:mt-16">
+                  <div id="services" className="scroll-mt-4 mt-12 md:mt-16">
                     <div className="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                       <div>
                         <p className="font-display-thdr text-xs font-bold uppercase tracking-[0.2em] text-[#16A8FF]">
@@ -1132,7 +1176,7 @@ export const PublicWebsiteView: React.FC = () => {
               {/* Unified Full Customer Self-Service & AI Estimator */}
               <section
                 id="self-estimator"
-                className="scroll-mt-20 py-16 md:py-24 bg-[#071329]/48 thdr-blueprint-grid border-b border-[#244675]"
+                className="scroll-mt-4 py-14 md:py-20 bg-[#071329]/48 thdr-blueprint-grid border-b border-[#244675]"
               >
                 <div className="max-w-[1160px] mx-auto px-4 sm:px-6 md:px-8 space-y-8">
                   <div className="space-y-2.5">
@@ -1373,11 +1417,19 @@ export const PublicWebsiteView: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => openContactPage()}
+                      onClick={openAiEstimator}
                       className="inline-flex min-h-[48px] items-center gap-2 px-7 py-3.5 rounded-xl thdr-btn-orange font-display-thdr font-extrabold text-xs sm:text-sm uppercase tracking-wider cursor-pointer"
                     >
                       <span>Get an Estimate</span>
                       <ArrowRight className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openContactPage()}
+                      className="inline-flex min-h-[48px] items-center gap-2 px-6 py-3.5 rounded-xl border border-[#244675] bg-[#0B1F45]/85 hover:border-[#16A8FF] text-white font-display-thdr font-extrabold text-xs sm:text-sm uppercase tracking-wider cursor-pointer transition-colors"
+                    >
+                      <Phone className="h-4 w-4 text-[#16A8FF]" />
+                      <span>Schedule Walkthrough</span>
                     </button>
                   </div>
                 </div>
@@ -1534,15 +1586,6 @@ export const PublicWebsiteView: React.FC = () => {
                       </button>
                     </li>
                   )}
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() => setMode('privacy_policy')}
-                      className="hover:text-white transition-colors cursor-pointer"
-                    >
-                      Privacy Policy
-                    </button>
-                  </li>
                 </ul>
               </div>
             </div>
