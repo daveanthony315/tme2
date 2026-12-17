@@ -202,17 +202,17 @@ export const AiProjectIntakeTab: React.FC<AiProjectIntakeTabProps> = ({
       {/* Phase 1: Plain-English Description Box */}
       {!analysis && (
         <form onSubmit={(e) => void handleAnalyze(e)} className="space-y-4">
-          <div className="rounded-2xl border border-[#16A8FF]/45 bg-gradient-to-br from-[#0B1F45]/95 to-[#142746]/85 p-4 sm:p-5 space-y-3.5 shadow-[0_0_24px_rgba(7,91,255,0.18)]">
+          <div className="rounded-[10px] border border-[#0078FF]/45 bg-gradient-to-br from-[#0B1F3B]/95 to-[#10284B]/90 p-4 sm:p-5 space-y-3.5 shadow-[0_0_24px_rgba(0,120,255,0.18)]">
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#FF8A24]">
-                  <Sparkles className="h-3.5 w-3.5" />
+                <div className="inline-flex items-center gap-1.5 font-nav-thdr text-[11px] font-semibold uppercase tracking-[0.16em] text-[#4DA3FF]">
+                  <Sparkles className="h-3.5 w-3.5 text-[#0078FF]" />
                   <span>Step 1 · AI Guided Scope Intake</span>
                 </div>
-                <h3 className="font-display-thdr text-lg sm:text-xl font-extrabold text-white">
+                <h3 className="font-display-thdr text-lg sm:text-xl font-bold text-white">
                   Tell us what you&apos;re looking to do in plain English
                 </h3>
-                <p className="text-xs text-[#EAF2FF]/80 leading-relaxed">
+                <p className="text-xs text-[#E6E6E6]/85 leading-relaxed">
                   Don&apos;t worry about trade terms or exact square footage. Describe your goals or
                   issues below — our AI estimator will ask a few easy questions, identify what&apos;s
                   actually needed, and pre-fill your editable estimate automatically.
@@ -228,12 +228,12 @@ export const AiProjectIntakeTab: React.FC<AiProjectIntakeTabProps> = ({
                 if (error) setError(null);
               }}
               placeholder="Example: Our downstairs bathroom shower is leaking and dated, we want new tile walls, fresh paint, and a new vanity. Not totally sure on the exact dimensions..."
-              className="w-full rounded-xl border border-[#244675] bg-[#071329]/95 px-3.5 py-3 text-sm text-white placeholder-[#64748B] focus:outline-none focus:border-[#16A8FF] focus:ring-2 focus:ring-[#16A8FF]/25"
+              className="w-full rounded-[8px] border border-[#2A4E7D] bg-[#08172E]/95 px-3.5 py-3 text-sm text-white placeholder-[#E6E6E6]/45 focus:outline-none focus:border-[#0078FF] focus:ring-2 focus:ring-[#0078FF]/25"
             />
 
             {/* Starter Prompt Chips */}
             <div className="space-y-1.5">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[#8CCBFF]">
+              <div className="font-nav-thdr text-[11px] font-semibold uppercase tracking-wider text-[#E6E6E6]/85">
                 Or tap a common project to start:
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -245,7 +245,7 @@ export const AiProjectIntakeTab: React.FC<AiProjectIntakeTabProps> = ({
                       setDescription(sample);
                       setError(null);
                     }}
-                    className="rounded-lg border border-[#244675] bg-[#071329]/80 hover:border-[#16A8FF] hover:bg-[#075BFF]/20 px-2.5 py-1.5 text-[11px] text-[#EAF2FF]/90 text-left transition-colors cursor-pointer"
+                    className="rounded-[6px] border border-[#2A4E7D] bg-[#08172E]/85 hover:border-[#0078FF] hover:bg-[#0078FF]/20 px-2.5 py-1.5 text-[11px] text-[#E6E6E6] text-left transition-colors cursor-pointer"
                   >
                     {sample}
                   </button>
@@ -254,8 +254,8 @@ export const AiProjectIntakeTab: React.FC<AiProjectIntakeTabProps> = ({
             </div>
 
             {error && (
-              <div className="rounded-xl border border-[#EF4444]/50 bg-[#EF4444]/15 px-3.5 py-2.5 flex items-start gap-2 text-xs text-red-100">
-                <AlertCircle className="h-4 w-4 text-[#EF4444] shrink-0 mt-0.5" />
+              <div className="rounded-[8px] border border-[#E6E6E6]/45 bg-[#10284B] px-3.5 py-2.5 flex items-start gap-2 text-xs text-white">
+                <AlertCircle className="h-4 w-4 text-[#4DA3FF] shrink-0 mt-0.5" />
                 <span>{error}</span>
               </div>
             )}
@@ -264,7 +264,7 @@ export const AiProjectIntakeTab: React.FC<AiProjectIntakeTabProps> = ({
               <button
                 type="submit"
                 disabled={analyzing || description.trim().length < 4}
-                className="inline-flex min-h-[46px] items-center justify-center gap-2 px-5 py-2.5 rounded-xl thdr-btn-orange disabled:opacity-50 text-xs sm:text-sm font-extrabold uppercase tracking-wider cursor-pointer"
+                className="inline-flex min-h-[46px] items-center justify-center gap-2 px-5 py-2.5 rounded-[8px] thdr-btn-electric disabled:opacity-50 font-nav-thdr text-xs sm:text-sm font-semibold uppercase tracking-wider cursor-pointer"
               >
                 {analyzing ? (
                   <>
@@ -283,9 +283,9 @@ export const AiProjectIntakeTab: React.FC<AiProjectIntakeTabProps> = ({
               <button
                 type="button"
                 onClick={onSwitchToManual}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-[#8CCBFF] hover:text-white cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 font-nav-thdr text-xs font-semibold text-[#E6E6E6] hover:text-white cursor-pointer"
               >
-                <Wrench className="h-3.5 w-3.5" />
+                <Wrench className="h-3.5 w-3.5 text-[#4DA3FF]" />
                 <span>Prefer Manual Self-Service?</span>
               </button>
             </div>
@@ -297,24 +297,24 @@ export const AiProjectIntakeTab: React.FC<AiProjectIntakeTabProps> = ({
       {analysis && (
         <div className="space-y-4">
           {/* AI Understanding Summary */}
-          <div className="rounded-2xl border border-[#16A8FF]/50 bg-[#0B1F45]/95 p-4 space-y-2.5">
+          <div className="rounded-[10px] border border-[#0078FF]/55 bg-[#0B1F3B]/95 p-4 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="inline-flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-lg bg-[#075BFF]/30 border border-[#16A8FF]/50 px-2.5 py-1 text-[11px] font-extrabold text-[#8CCBFF]">
-                  <Sparkles className="h-3 w-3 text-[#FF8A24]" />
+                <span className="inline-flex items-center gap-1 rounded-[6px] bg-[#0078FF]/25 border border-[#0078FF]/55 px-2.5 py-1 font-nav-thdr text-[11px] font-semibold text-white">
+                  <Sparkles className="h-3 w-3 text-[#4DA3FF]" />
                   {analysis.detectedTradeLabel}
                 </span>
-                <span className="text-[11px] font-bold text-emerald-300 inline-flex items-center gap-1">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
+                <span className="font-nav-thdr text-[11px] font-semibold text-[#4DA3FF] inline-flex items-center gap-1">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-[#0078FF]" />
                   Price Book Matched
                 </span>
               </div>
               <button
                 type="button"
                 onClick={handleReset}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#8CCBFF] hover:text-white cursor-pointer"
+                className="inline-flex items-center gap-1 font-nav-thdr text-[11px] font-semibold text-[#E6E6E6] hover:text-white cursor-pointer"
               >
-                <RotateCcw className="h-3 w-3" />
+                <RotateCcw className="h-3 w-3 text-[#4DA3FF]" />
                 Edit Description
               </button>
             </div>
@@ -323,24 +323,24 @@ export const AiProjectIntakeTab: React.FC<AiProjectIntakeTabProps> = ({
               {analysis.friendlySummary}
             </p>
             {analysis.confidenceNote && (
-              <p className="text-[11px] text-[#8CCBFF]/90">{analysis.confidenceNote}</p>
+              <p className="text-[11px] text-[#E6E6E6]/85">{analysis.confidenceNote}</p>
             )}
           </div>
 
           {/* What's Typically Needed (Contractor Trade Knowledge) */}
           {analysis.whatIsNeededChecklist && analysis.whatIsNeededChecklist.length > 0 && (
-            <div className="rounded-2xl border border-[#244675] bg-[#142746]/80 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#FF8A24]">
-                <ClipboardList className="h-4 w-4" />
+            <div className="rounded-[10px] border border-[#2A4E7D] bg-[#10284B]/85 p-4 space-y-2">
+              <div className="flex items-center gap-2 font-nav-thdr text-xs font-semibold uppercase tracking-wider text-[#4DA3FF]">
+                <ClipboardList className="h-4 w-4 text-[#0078FF]" />
                 <span>What&apos;s Typically Needed for This Job</span>
               </div>
               <ul className="space-y-1.5">
                 {analysis.whatIsNeededChecklist.map((item, idx) => (
                   <li
                     key={idx}
-                    className="flex items-start gap-2 text-xs text-[#EAF2FF]/90 leading-snug"
+                    className="flex items-start gap-2 text-xs text-[#E6E6E6] leading-snug"
                   >
-                    <Check className="h-3.5 w-3.5 text-[#16A8FF] shrink-0 mt-0.5" />
+                    <Check className="h-3.5 w-3.5 text-[#0078FF] shrink-0 mt-0.5" />
                     <span>{item}</span>
                   </li>
                 ))}
@@ -352,10 +352,10 @@ export const AiProjectIntakeTab: React.FC<AiProjectIntakeTabProps> = ({
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <div className="text-xs font-extrabold uppercase tracking-wider text-[#16A8FF]">
+                <div className="font-nav-thdr text-xs font-semibold uppercase tracking-wider text-[#4DA3FF]">
                   Quick Follow-Up Questions ({answeredCount}/{analysis.questions.length})
                 </div>
-                <p className="text-[11px] text-[#EAF2FF]/75">
+                <p className="text-[11px] text-[#E6E6E6]/80">
                   Tap the closest option below — we&apos;ll automatically fill out your full editable
                   estimate on the next step.
                 </p>
@@ -367,14 +367,14 @@ export const AiProjectIntakeTab: React.FC<AiProjectIntakeTabProps> = ({
               return (
                 <div
                   key={q.id}
-                  className="rounded-2xl border border-[#244675] bg-[#0B1F45]/85 p-4 space-y-2.5"
+                  className="rounded-[10px] border border-[#2A4E7D] bg-[#0B1F3B]/90 p-4 space-y-2.5"
                 >
                   <div>
-                    <div className="text-sm font-extrabold text-white">
+                    <div className="font-nav-thdr text-sm font-semibold text-white">
                       {qIdx + 1}. {q.question}
                     </div>
                     {q.helper && (
-                      <div className="text-[11px] text-[#8CCBFF]/85 mt-0.5">{q.helper}</div>
+                      <div className="text-[11px] text-[#E6E6E6]/80 mt-0.5">{q.helper}</div>
                     )}
                   </div>
 
@@ -391,14 +391,14 @@ export const AiProjectIntakeTab: React.FC<AiProjectIntakeTabProps> = ({
                               [q.id]: opt,
                             }))
                           }
-                          className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition-all cursor-pointer ${
+                          className={`flex items-center justify-between gap-2 rounded-[8px] border px-3 py-2.5 text-left text-xs font-semibold transition-all cursor-pointer ${
                             picked
-                              ? 'border-[#16A8FF] bg-[#075BFF]/28 text-white ring-1 ring-[#16A8FF]'
-                              : 'border-[#244675] bg-[#142746]/80 text-[#EAF2FF] hover:border-[#16A8FF]/70'
+                              ? 'border-[#0078FF] bg-[#0078FF]/28 text-white ring-1 ring-[#0078FF]'
+                              : 'border-[#2A4E7D] bg-[#10284B]/85 text-[#E6E6E6] hover:border-[#0078FF]/70'
                           }`}
                         >
                           <span>{opt}</span>
-                          {picked && <Check className="h-3.5 w-3.5 text-[#FF8A24] shrink-0" />}
+                          {picked && <Check className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />}
                         </button>
                       );
                     })}
@@ -412,7 +412,7 @@ export const AiProjectIntakeTab: React.FC<AiProjectIntakeTabProps> = ({
                         setCustomNotes((prev) => ({ ...prev, [q.id]: e.target.value }))
                       }
                       placeholder="Optional exact size or extra detail..."
-                      className="w-full rounded-xl border border-[#244675] bg-[#071329] px-3 py-2 text-xs text-white placeholder-[#64748B] focus:outline-none focus:border-[#16A8FF]"
+                      className="w-full rounded-[8px] border border-[#2A4E7D] bg-[#08172E] px-3 py-2 text-xs text-white placeholder-[#E6E6E6]/45 focus:outline-none focus:border-[#0078FF]"
                     />
                   )}
                 </div>
@@ -421,19 +421,19 @@ export const AiProjectIntakeTab: React.FC<AiProjectIntakeTabProps> = ({
           </div>
 
           {error && (
-            <div className="rounded-xl border border-[#EF4444]/50 bg-[#EF4444]/15 px-3.5 py-2.5 flex items-start gap-2 text-xs text-red-100">
-              <AlertCircle className="h-4 w-4 text-[#EF4444] shrink-0 mt-0.5" />
+            <div className="rounded-[8px] border border-[#E6E6E6]/45 bg-[#10284B] px-3.5 py-2.5 flex items-start gap-2 text-xs text-white">
+              <AlertCircle className="h-4 w-4 text-[#4DA3FF] shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
           {/* Action Buttons */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-[#244675]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-[#2A4E7D]">
             <button
               type="button"
               disabled={finalizing}
               onClick={() => emitCompleted(analysis, description.trim())}
-              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-[#244675] bg-[#0B1F45] hover:border-[#16A8FF] text-xs font-bold text-[#8CCBFF] hover:text-white cursor-pointer"
+              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 px-4 py-2 rounded-[8px] thdr-btn-steel font-nav-thdr text-xs font-semibold text-[#E6E6E6] hover:text-white cursor-pointer"
             >
               Skip Questions &amp; Fill Now
             </button>
@@ -442,7 +442,7 @@ export const AiProjectIntakeTab: React.FC<AiProjectIntakeTabProps> = ({
               type="button"
               disabled={finalizing}
               onClick={() => void handleFinalize()}
-              className="inline-flex min-h-[46px] items-center justify-center gap-2 px-6 py-2.5 rounded-xl thdr-btn-orange disabled:opacity-50 text-xs sm:text-sm font-extrabold uppercase tracking-wider cursor-pointer"
+              className="inline-flex min-h-[46px] items-center justify-center gap-2 px-6 py-2.5 rounded-[8px] thdr-btn-electric disabled:opacity-50 font-nav-thdr text-xs sm:text-sm font-semibold uppercase tracking-wider cursor-pointer"
             >
               {finalizing ? (
                 <>

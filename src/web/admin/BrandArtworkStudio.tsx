@@ -607,7 +607,7 @@ export const BrandArtworkStudio: React.FC = () => {
             type="button"
             disabled={saving}
             onClick={() => void handlePublishAll()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white text-xs font-bold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] disabled:opacity-60 text-white text-xs font-bold transition-colors cursor-pointer"
           >
             {saving ? (
               <span>Publishing...</span>
@@ -622,10 +622,10 @@ export const BrandArtworkStudio: React.FC = () => {
       </div>
 
       {/* Sticky Live 4-Surface Frameless Preview Strip */}
-      <div className="lg:sticky lg:top-16 z-20 px-4 sm:px-6 py-3.5 bg-slate-50/95 backdrop-blur-md border-b border-slate-200 shadow-sm space-y-3">
+      <div className="lg:sticky lg:top-[60px] z-10 px-4 sm:px-6 py-3.5 bg-slate-50/95 backdrop-blur-md border-b border-slate-200 shadow-sm space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="inline-flex h-2 w-2 rounded-full bg-orange-500 animate-pulse" />
+            <span className="inline-flex h-2 w-2 rounded-full bg-[#0078FF] animate-pulse" />
             <span className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
               Live Preview Screenshot
             </span>
@@ -763,7 +763,7 @@ export const BrandArtworkStudio: React.FC = () => {
                 </div>
               </div>
               <div className="space-y-1 text-[10px] text-slate-400">
-                <div className="px-2 py-1 rounded bg-orange-500 text-white font-bold">Dashboard</div>
+                <div className="px-2 py-1 rounded bg-[#0078FF] text-white font-bold">Dashboard</div>
                 <div className="px-2 py-0.5">Settings &amp; Storefront</div>
               </div>
             </div>
@@ -828,12 +828,12 @@ export const BrandArtworkStudio: React.FC = () => {
             <div className="bg-white p-2.5 flex flex-col gap-2">
               {draft.pdfLogoMode !== PdfLogoMode.HIDDEN &&
                 draft.pdfLogoMode !== PdfLogoMode.TEXT_BADGE && (
-                  <div className="rounded-md overflow-hidden border border-[#244675] border-b-2 border-b-[#FF8A24] bg-[#071329]">
+                  <div className="rounded-md overflow-hidden border border-[#2A4E7D] border-b-2 border-b-[#0078FF] bg-[#08172E]">
                     <img
                       src={previewPdfLogo}
                       alt="PDF Header Banner Preview"
                       referrerPolicy="no-referrer"
-                      className="block w-full h-14 object-contain object-center bg-[#071329]"
+                      className="block w-full h-14 object-contain object-center bg-[#08172E]"
                     />
                   </div>
                 )}
@@ -852,7 +852,7 @@ export const BrandArtworkStudio: React.FC = () => {
                 </div>
               </div>
               <div className="h-1.5 w-full rounded bg-slate-100 overflow-hidden">
-                <div className="h-full w-2/5 bg-[#075BFF]" />
+                <div className="h-full w-2/5 bg-[#0078FF]" />
               </div>
             </div>
           </div>
@@ -869,7 +869,7 @@ export const BrandArtworkStudio: React.FC = () => {
           className="w-full px-6 py-3.5 flex items-center justify-between gap-3 bg-white hover:bg-slate-50 text-left transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-2 text-xs font-extrabold text-slate-800">
-            <Info className="h-4 w-4 text-orange-500 shrink-0" />
+            <Info className="h-4 w-4 text-[#4DA3FF] shrink-0" />
             <span>Quick Artwork Size &amp; Placement Guide (6 Slots)</span>
           </div>
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
@@ -942,7 +942,7 @@ export const BrandArtworkStudio: React.FC = () => {
               }}
               className={`rounded-xl border transition-colors p-4 flex flex-col justify-between gap-4 ${
                 isDragging
-                  ? 'border-orange-500 bg-orange-50/40'
+                  ? 'border-[#0078FF]/55 bg-[#0078FF]/15'
                   : 'border-slate-200 bg-white'
               }`}
             >
@@ -957,7 +957,7 @@ export const BrandArtworkStudio: React.FC = () => {
                   </div>
                   <span
                     className={`text-[11px] font-bold shrink-0 ${
-                      isCustom ? 'text-emerald-700' : 'text-slate-400'
+                      isCustom ? 'text-[#4DA3FF]' : 'text-slate-400'
                     }`}
                   >
                     {isCustom ? 'Custom Active' : 'Built-In Default'}
@@ -1013,7 +1013,7 @@ export const BrandArtworkStudio: React.FC = () => {
                 {/* Live Dimensions & Aspect Ratio Hint */}
                 {meta && (
                   <div className="text-[11px] text-slate-600 space-y-0.5 font-mono tabular-nums">
-                    <div className="flex items-center gap-1.5 text-emerald-700 font-semibold">
+                    <div className="flex items-center gap-1.5 text-[#4DA3FF] font-semibold">
                       <Check className="h-3.5 w-3.5 shrink-0" />
                       <span>
                         Ready: {meta.outputWidth}×{meta.outputHeight} px · ~{meta.approxKb} KB
@@ -1021,7 +1021,7 @@ export const BrandArtworkStudio: React.FC = () => {
                       </span>
                     </div>
                     {meta.ratioHint && (
-                      <p className="font-sans text-[11px] text-amber-700">{meta.ratioHint}</p>
+                      <p className="font-sans text-[11px] text-[#4DA3FF]">{meta.ratioHint}</p>
                     )}
                   </div>
                 )}
@@ -1149,7 +1149,7 @@ export const BrandArtworkStudio: React.FC = () => {
                             onChange={(e) =>
                               patchDraft({ heroOverlayStrength: Number(e.target.value) })
                             }
-                            className="w-full accent-orange-500 cursor-pointer"
+                            className="w-full accent-[#0078FF] cursor-pointer"
                           />
                         </div>
                       </div>
@@ -1200,7 +1200,7 @@ export const BrandArtworkStudio: React.FC = () => {
                           onChange={(e) =>
                             patchDraft({ fieldBackdropOpacity: Number(e.target.value) })
                           }
-                          className="w-full accent-orange-500 cursor-pointer"
+                          className="w-full accent-[#0078FF] cursor-pointer"
                         />
                       </div>
                     )}
@@ -1286,7 +1286,7 @@ export const BrandArtworkStudio: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleResetSlot(spec.id)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-[#E6E6E6] hover:bg-[#10284B]/80 transition-colors cursor-pointer"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Reset Default

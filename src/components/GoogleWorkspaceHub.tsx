@@ -547,7 +547,7 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
       <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm text-slate-900">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="text-[11px] font-extrabold uppercase tracking-wider text-orange-600">
+            <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#4DA3FF]">
               Google Workspace Integration
             </div>
             <h1 className="text-xl font-extrabold text-slate-900 mt-0.5">
@@ -591,15 +591,15 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
       </div>
 
       {errorMsg && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-800 flex items-center justify-between gap-3">
+        <div className="rounded-xl border border-[#4DA3FF]/55 bg-[#10284B]/80 px-4 py-3 text-xs font-semibold text-[#E6E6E6] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" />
+            <AlertTriangle className="h-4 w-4 shrink-0 text-[#E6E6E6]" />
             <span>{errorMsg}</span>
           </div>
           <button
             type="button"
             onClick={() => setErrorMsg(null)}
-            className="text-red-500 hover:text-red-700 cursor-pointer"
+            className="text-[#E6E6E6] hover:text-[#E6E6E6] cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -610,7 +610,7 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
       {!accessToken ? (
         <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm text-slate-900">
           <div className="mx-auto max-w-lg space-y-4">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 border border-orange-200 text-orange-600">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0078FF]/15 border border-[#0078FF]/55 text-[#4DA3FF]">
               {activeTab === 'forms' ? (
                 <ClipboardList className="h-6 w-6" />
               ) : (
@@ -654,7 +654,7 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
                 <button
                   type="button"
                   onClick={() => setCreateFormOpen(true)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>New Form</span>
@@ -731,7 +731,7 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
                     <div
                       key={f.id}
                       className={`py-2.5 flex items-center justify-between gap-2 ${
-                        selected ? 'bg-orange-50/70 -mx-2 px-2 rounded-lg' : ''
+                        selected ? 'bg-[#0078FF]/15 -mx-2 px-2 rounded-lg' : ''
                       }`}
                     >
                       <button
@@ -749,7 +749,7 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
                       <button
                         type="button"
                         onClick={() => requestDeleteForm(f.id, f.name)}
-                        className="p-1.5 text-slate-400 hover:text-red-600 cursor-pointer shrink-0"
+                        className="p-1.5 text-slate-400 hover:text-[#E6E6E6] cursor-pointer shrink-0"
                         title={`Delete ${f.name}`}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -780,7 +780,7 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
                 <button
                   type="button"
                   onClick={() => setCreateFormOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                   <span>Create Contractor Intake Form</span>
@@ -805,7 +805,7 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-800 cursor-pointer"
                       >
                         {copiedResponder ? (
-                          <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          <Check className="h-3.5 w-3.5 text-[#4DA3FF]" />
                         ) : (
                           <Copy className="h-3.5 w-3.5" />
                         )}
@@ -876,7 +876,7 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
                             <div className="flex items-center justify-between gap-2">
                               <div className="text-xs font-bold text-slate-900">
                                 {idx + 1}. {q.title}
-                                {q.required && <span className="text-red-500 ml-1">*</span>}
+                                {q.required && <span className="text-[#E6E6E6] ml-1">*</span>}
                               </div>
                               <span className="text-[11px] font-semibold text-slate-500 shrink-0">
                                 {q.kindLabel}
@@ -938,7 +938,7 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
                         <button
                           type="button"
                           onClick={requestAddQuestion}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
                         >
                           <Plus className="h-3.5 w-3.5" />
                           <span>Add Question</span>
@@ -979,7 +979,7 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
                             <button
                               type="button"
                               onClick={() => handleConvertResponseToEstimate(resp)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
                             >
                               <span>Create Estimate from Response</span>
                               <ArrowRight className="h-3.5 w-3.5" />
@@ -1028,7 +1028,7 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
                     handleSelectDocTemplate(CONTRACTOR_DOC_TEMPLATES[0].id);
                     setCreateDocOpen(true);
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
                 >
                   <FilePlus2 className="h-3.5 w-3.5" />
                   <span>New Doc</span>
@@ -1045,7 +1045,7 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
                   handleSelectSavedDocForExport(String(savedProposals[0].id));
                   setCreateDocOpen(true);
                 }}
-                className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-orange-300 bg-orange-50 hover:bg-orange-100 text-orange-800 text-xs font-bold cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-[#0078FF]/55 bg-[#0078FF]/15 hover:bg-[#0078FF]/15 text-[#4DA3FF] text-xs font-bold cursor-pointer"
               >
                 <FileText className="h-3.5 w-3.5" />
                 <span>Export Estimate / Proposal to Google Docs</span>
@@ -1122,7 +1122,7 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
                     <div
                       key={d.id}
                       className={`py-2.5 flex items-center justify-between gap-2 ${
-                        selected ? 'bg-orange-50/70 -mx-2 px-2 rounded-lg' : ''
+                        selected ? 'bg-[#0078FF]/15 -mx-2 px-2 rounded-lg' : ''
                       }`}
                     >
                       <button
@@ -1140,7 +1140,7 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
                       <button
                         type="button"
                         onClick={() => requestDeleteDoc(d.id, d.name)}
-                        className="p-1.5 text-slate-400 hover:text-red-600 cursor-pointer shrink-0"
+                        className="p-1.5 text-slate-400 hover:text-[#E6E6E6] cursor-pointer shrink-0"
                         title={`Delete ${d.name}`}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -1177,7 +1177,7 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
                       handleSelectDocTemplate(CONTRACTOR_DOC_TEMPLATES[0].id);
                       setCreateDocOpen(true);
                     }}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
                   >
                     <FilePlus2 className="h-4 w-4" />
                     <span>Create Contractor Doc</span>
@@ -1241,7 +1241,7 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
                       <button
                         type="button"
                         onClick={requestSaveEditedDoc}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
                       >
                         <Save className="h-3.5 w-3.5" />
                         <span>Save to Google Docs</span>
@@ -1312,7 +1312,7 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
                       onClick={() => handleSelectFormTemplate(tpl.id)}
                       className={`rounded-xl border p-3 text-left cursor-pointer transition-colors ${
                         active
-                          ? 'border-orange-500 bg-orange-50'
+                          ? 'border-[#0078FF]/55 bg-[#0078FF]/15'
                           : 'border-slate-200 hover:bg-slate-50'
                       }`}
                     >
@@ -1360,7 +1360,7 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
               <button
                 type="button"
                 onClick={requestCreateForm}
-                className="px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
               >
                 Continue
               </button>
@@ -1428,7 +1428,7 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
                       onClick={() => handleSelectDocTemplate(tpl.id)}
                       className={`rounded-xl border p-3 text-left cursor-pointer ${
                         active
-                          ? 'border-orange-500 bg-orange-50'
+                          ? 'border-[#0078FF]/55 bg-[#0078FF]/15'
                           : 'border-slate-200 hover:bg-slate-50'
                       }`}
                     >
@@ -1495,7 +1495,7 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
               <button
                 type="button"
                 onClick={requestCreateDoc}
-                className="px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
               >
                 Continue
               </button>
@@ -1512,8 +1512,8 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
               <div
                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                   confirmState.destructive
-                    ? 'bg-red-100 text-red-600'
-                    : 'bg-orange-100 text-orange-600'
+                    ? 'bg-[#10284B]/80 text-[#E6E6E6]'
+                    : 'bg-[#0078FF]/15 text-[#4DA3FF]'
                 }`}
               >
                 <AlertTriangle className="h-5 w-5" />
@@ -1541,8 +1541,8 @@ export const GoogleWorkspaceHub: React.FC<{ variant: 'admin' | 'field' }> = ({ v
                 onClick={() => void executeConfirmedAction()}
                 className={`px-4 py-2 rounded-lg text-xs font-bold text-white cursor-pointer disabled:opacity-50 ${
                   confirmState.destructive
-                    ? 'bg-red-600 hover:bg-red-700'
-                    : 'bg-orange-500 hover:bg-orange-600'
+                    ? 'bg-[#10284B] hover:bg-[#10284B]'
+                    : 'bg-[#0078FF] hover:bg-[#0078FF]'
                 }`}
               >
                 {confirmBusy ? 'Working...' : confirmState.confirmLabel}

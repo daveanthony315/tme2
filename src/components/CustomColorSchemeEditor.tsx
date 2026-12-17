@@ -45,7 +45,7 @@ const CURATED_SWATCH_HEXES = [
   '#CDE3F5',
   '#E6E7EA',
   '#FFFFFF',
-  '#F5832B',
+  '#0078FF',
   '#E8A460',
   '#FFD88A',
   '#6B8A54',
@@ -476,7 +476,7 @@ export const CustomColorSchemeEditorDialog: React.FC<{
                     isDark: false,
                     primaryHex: '#2F5D8A',
                     secondaryHex: '#5E8FB9',
-                    accentHex: '#F5832B',
+                    accentHex: '#0078FF',
                     backgroundHex: '#E6E7EA',
                     surfaceHex: '#FFFFFF',
                     textPrimaryHex: '#1D2B3A',
@@ -496,7 +496,7 @@ export const CustomColorSchemeEditorDialog: React.FC<{
                     isDark: true,
                     primaryHex: '#2F5D8A',
                     secondaryHex: '#5E8FB9',
-                    accentHex: '#F5832B',
+                    accentHex: '#0078FF',
                     backgroundHex: '#1B334D',
                     surfaceHex: '#233F5E',
                     textPrimaryHex: '#FFFFFF',
@@ -589,7 +589,7 @@ export const CustomColorSchemeEditorDialog: React.FC<{
                   max={360}
                   value={hsv[0]}
                   onChange={(e) => applyHsv(Number(e.target.value), hsv[1], hsv[2])}
-                  className="w-full accent-orange-500 touch-pan-x"
+                  className="w-full accent-[#0078FF] touch-pan-x"
                 />
               </label>
               <label className="block">
@@ -602,7 +602,7 @@ export const CustomColorSchemeEditorDialog: React.FC<{
                   max={100}
                   value={Math.round(hsv[1] * 100)}
                   onChange={(e) => applyHsv(hsv[0], Number(e.target.value) / 100, hsv[2])}
-                  className="w-full accent-orange-500 touch-pan-x"
+                  className="w-full accent-[#0078FF] touch-pan-x"
                 />
               </label>
               <label className="block">
@@ -615,7 +615,7 @@ export const CustomColorSchemeEditorDialog: React.FC<{
                   max={100}
                   value={Math.round(hsv[2] * 100)}
                   onChange={(e) => applyHsv(hsv[0], hsv[1], Number(e.target.value) / 100)}
-                  className="w-full accent-orange-500 touch-pan-x"
+                  className="w-full accent-[#0078FF] touch-pan-x"
                 />
               </label>
             </div>
@@ -651,7 +651,7 @@ export const CustomColorSchemeEditorDialog: React.FC<{
                   onChange={(e) =>
                     setDraft({ ...draft, cardOpacityPct: Number(e.target.value) })
                   }
-                  className="mt-1 w-full accent-orange-500 touch-pan-x"
+                  className="mt-1 w-full accent-[#0078FF] touch-pan-x"
                 />
               </label>
               <label className="block">
@@ -666,7 +666,7 @@ export const CustomColorSchemeEditorDialog: React.FC<{
                   onChange={(e) =>
                     setDraft({ ...draft, navOpacityPct: Number(e.target.value) })
                   }
-                  className="mt-1 w-full accent-orange-500 touch-pan-x"
+                  className="mt-1 w-full accent-[#0078FF] touch-pan-x"
                 />
               </label>
             </div>

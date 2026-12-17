@@ -61,7 +61,6 @@ import {
 } from '../types/models';
 import {
   ARCHITECT_REDLINE_BACKDROP,
-  ARCHITECT_REDLINE_MASCOT,
   DEFAULT_BRAND_BACKGROUND,
 } from '../domain/brandDefaults';
 import { downloadTextFile, readFileAsText } from '../domain/codec';
@@ -443,7 +442,7 @@ export const SettingsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       />
 
       {/* Compact Header + 3 Unified Category Tabs */}
-      <ThdrCard>
+      <ThdrCard className={embedded ? '' : 'sticky top-2 z-30'}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <Settings className="h-6 w-6 shrink-0" style={{ color: palette.brandHighlight }} />
@@ -513,7 +512,11 @@ export const SettingsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
 
       {/* Main Split Workspace: Sticky Live Preview + Unified Controls */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div className="order-1 lg:order-2 lg:col-span-5 lg:sticky lg:top-20 z-20">
+        <div
+          className={`order-1 lg:order-2 lg:col-span-5 lg:sticky z-20 ${
+            embedded ? 'lg:top-[68px]' : 'lg:top-[148px]'
+          }`}
+        >
           <LiveSettingsPreviewCard
             draft={draft}
             palette={palette}
@@ -611,30 +614,23 @@ export const SettingsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                             {/* Visual Mini Header Strip */}
                             <div className="relative h-14 w-full overflow-hidden rounded-lg border border-black/15 mb-2">
                               {isRedline ? (
-                                <div className="flex h-full w-full">
-                                  <img
-                                    src={ARCHITECT_REDLINE_BACKDROP}
-                                    alt="Redline House"
-                                    className="h-full w-2/3 object-cover"
-                                  />
-                                  <img
-                                    src={ARCHITECT_REDLINE_MASCOT}
-                                    alt="Sketch Mascot"
-                                    className="h-full w-1/3 object-cover object-top bg-white border-l border-[#8EA8C4]"
-                                  />
-                                </div>
+                                <img
+                                  src={ARCHITECT_REDLINE_BACKDROP}
+                                  alt="THDR Light Steel Blueprint"
+                                  className="h-full w-full object-cover"
+                                />
                               ) : isMaster ? (
                                 <img
                                   src={DEFAULT_BRAND_BACKGROUND}
-                                  alt="House DR Master"
+                                  alt="THDR Blueprint Master"
                                   className="h-full w-full object-cover"
                                 />
                               ) : (
                                 <div
-                                  className="h-full w-full"
+                                  className="h-full w-full thdr-blueprint-grid"
                                   style={{
                                     background:
-                                      'linear-gradient(135deg, #10141A 0%, #1E242D 55%, #334155 100%)',
+                                      'linear-gradient(135deg, #08172E 0%, #0B1F3B 55%, #10284B 100%)',
                                   }}
                                 />
                               )}

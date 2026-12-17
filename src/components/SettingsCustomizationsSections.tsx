@@ -173,7 +173,7 @@ export const BrandingImagesStudioSection: React.FC<{
             className="cursor-pointer"
           >
             <div className="flex items-center gap-2 mb-1.5">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-orange-500/20 text-[10px] font-black text-orange-400">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#0078FF]/20 text-[10px] font-black text-[#4DA3FF]">
                 1
               </span>
               <div className="text-xs font-extrabold">Top Header Emblem</div>
@@ -231,7 +231,7 @@ export const BrandingImagesStudioSection: React.FC<{
             className="cursor-pointer"
           >
             <div className="flex items-center gap-2 mb-1.5">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-orange-500/20 text-[10px] font-black text-orange-400">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#0078FF]/20 text-[10px] font-black text-[#4DA3FF]">
                 2
               </span>
               <div className="text-xs font-extrabold">Home Hero Brand Logo</div>
@@ -289,7 +289,7 @@ export const BrandingImagesStudioSection: React.FC<{
             className="cursor-pointer"
           >
             <div className="flex items-center gap-2 mb-1.5">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-orange-500/20 text-[10px] font-black text-orange-400">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#0078FF]/20 text-[10px] font-black text-[#4DA3FF]">
                 3
               </span>
               <div className="text-xs font-extrabold">Mascot Artwork &amp; Placement</div>
@@ -346,7 +346,7 @@ export const BrandingImagesStudioSection: React.FC<{
             className="cursor-pointer"
           >
             <div className="flex items-center gap-2 mb-1.5">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-orange-500/20 text-[10px] font-black text-orange-400">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#0078FF]/20 text-[10px] font-black text-[#4DA3FF]">
                 4
               </span>
               <div className="text-xs font-extrabold">Blueprint / Background Scene</div>
@@ -389,7 +389,7 @@ export const BrandingImagesStudioSection: React.FC<{
                   onHighlightSlot?.('backdrop');
                   onChange({ backdropOpacityPct: Number(e.target.value) });
                 }}
-                className="mt-1 w-full accent-orange-500 touch-pan-x"
+                className="mt-1 w-full accent-[#0078FF] touch-pan-x"
               />
             </div>
             <div className="mt-2">
@@ -470,9 +470,9 @@ export const PdfCustomizerSection: React.FC<{
       >
         {draft.pdfShowBrandBadge && draft.pdfLogoMode !== PdfLogoMode.HIDDEN && (
           <div
-            className="mb-2 overflow-hidden rounded-lg border bg-[#071329]"
+            className="mb-2 overflow-hidden rounded-lg border bg-[#08172E]"
             style={{
-              borderColor: '#244675',
+              borderColor: '#2A4E7D',
               borderBottomWidth: 3,
               borderBottomColor: pdfPal.accentHex,
             }}
@@ -485,13 +485,13 @@ export const PdfCustomizerSection: React.FC<{
               }
               alt="PDF Header Preview"
               referrerPolicy="no-referrer"
-              className="block w-full h-32 sm:h-36 object-contain object-center bg-[#071329]"
+              className="block w-full h-32 sm:h-36 object-contain object-center bg-[#08172E]"
             />
           </div>
         )}
         <div className="flex items-center justify-between gap-2 rounded-lg border bg-white px-2.5 py-2" style={{ borderColor: pdfPal.steelHex }}>
           <div>
-            <div className="text-[11px] font-black uppercase text-[#0B1F45]">
+            <div className="text-[11px] font-black uppercase text-[#0B1F3B]">
               {draft.pdfCompanyTitleOverride.trim() || draft.companyName || 'The House DR Home Improvement'}
             </div>
             <div className="text-[11px] font-bold" style={{ color: pdfPal.primaryHex }}>
@@ -503,7 +503,7 @@ export const PdfCustomizerSection: React.FC<{
               className="ml-auto mb-1 h-1 w-10 rounded"
               style={{ backgroundColor: pdfPal.accentHex }}
             />
-            <div className="font-bold text-[#0B1F45]">
+            <div className="font-bold text-[#0B1F3B]">
               {(draft.pdfDocNumberPrefix || 'THDR').toUpperCase()}-EST-2026-001
             </div>
           </div>

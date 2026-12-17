@@ -608,7 +608,7 @@ export const EstimatorScreen: React.FC<{
                     : { ...draft, docType: effectiveDocType }
                 )
               }
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold text-white transition-all hover:border-[#16A8FF] cursor-pointer"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold text-white transition-all hover:border-[#4DA3FF] cursor-pointer"
               style={{
                 backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.9),
                 borderColor: palette.outline,
@@ -728,7 +728,7 @@ export const EstimatorScreen: React.FC<{
               <div className="space-y-1">
                 {breakdownEntries.map(([svc, amt]) => (
                   <div key={svc} className="flex justify-between text-xs">
-                    <span className="truncate pr-2 text-[#EAF2FF]">{svc}</span>
+                    <span className="truncate pr-2 text-[#E6E6E6]">{svc}</span>
                     <span className="font-bold font-mono-num text-white">
                       {EstimatorEngine.formatMoney(amt, settings.currencySymbol)}
                     </span>

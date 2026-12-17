@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   BookOpen,
@@ -27,6 +27,7 @@ import {
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
 import { useEstimator } from '../../context/EstimatorContext';
 import {
+  DEFAULT_BRAND_AUTH_LOADING_BG,
   DEFAULT_BRAND_BACKGROUND,
   DEFAULT_BRAND_EMBLEM,
   resolveSafeBrandAssetUrl,
@@ -152,6 +153,11 @@ export const WebAdminShell: React.FC = () => {
   } = useCloudPlatform();
   const { cloudSyncState, liveSettings, palette, ensureDraftDocType } = useEstimator();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const adminMainRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    adminMainRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+  }, [adminSection]);
 
   const sidebarEmblemSrc =
     liveSettings.headerEmblemChoice === HeaderEmblemChoice.HIDDEN
@@ -197,8 +203,8 @@ export const WebAdminShell: React.FC = () => {
   // Enforce strict authentication & 3-tier RBAC before rendering Admin Portal
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[#071329] text-white flex items-center justify-center p-6">
-        <div className="rounded-2xl bg-[#142746]/78 backdrop-blur-md border border-[#244675] px-6 py-5 text-sm font-bold text-[#EAF2FF]">
+      <div className="min-h-screen bg-[#0B1F3B] text-white flex items-center justify-center p-6">
+        <div className="thdr-top-card rounded-[10px] px-6 py-5 font-nav-thdr text-sm font-semibold text-white">
           Verifying contractor credentials...
         </div>
       </div>
@@ -207,18 +213,16 @@ export const WebAdminShell: React.FC = () => {
 
   if (!user) {
     return (
-      <div className="relative min-h-screen bg-[#071329] text-white flex items-center justify-center p-5">
+      <div className="relative min-h-screen bg-[#0B1F3B] text-white flex items-center justify-center p-5">
         <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-          {adminBackdropSrc && (
-            <img
-              src={adminBackdropSrc}
-              alt=""
-              className="w-full h-full object-cover object-center opacity-60"
-            />
-          )}
-          <div className="absolute inset-0 bg-[#071329]/48 thdr-blueprint-grid" />
+          <img
+            src={DEFAULT_BRAND_AUTH_LOADING_BG}
+            alt=""
+            className="w-full h-full object-cover object-center opacity-50"
+          />
+          <div className="absolute inset-0 bg-[#0B1F3B]/68 thdr-blueprint-grid" />
         </div>
-        <div className="thdr-top-card relative z-10 w-full max-w-md rounded-3xl p-7 space-y-5 shadow-2xl">
+        <div className="thdr-top-card relative z-10 w-full max-w-md rounded-[10px] p-7 space-y-5 shadow-2xl">
           <div className="flex items-center gap-3">
             {sidebarEmblemSrc && (
               <img
@@ -228,18 +232,20 @@ export const WebAdminShell: React.FC = () => {
               />
             )}
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-widest text-[#FF8A24]">
+              <div className="font-nav-thdr text-[11px] font-semibold uppercase tracking-widest text-[#4DA3FF]">
                 Contractor Admin Portal
               </div>
-              <h1 className="text-lg font-extrabold text-white">{activeTenant.companyName}</h1>
+              <h1 className="font-display-thdr text-lg font-bold text-white uppercase">
+                {activeTenant.companyName}
+              </h1>
             </div>
           </div>
-          <p className="text-xs text-[#EAF2FF]/85 leading-relaxed">
+          <p className="text-xs text-[#E6E6E6]/88 leading-relaxed">
             Sign in with your authorized Google account to access company estimates, Price Book
             rates, customer leads, time approvals, financials, and storefront branding.
           </p>
           {authError && (
-            <div className="rounded-xl border border-[#EF4444]/50 bg-[#EF4444]/15 px-3.5 py-2.5 text-xs text-red-100 font-semibold">
+            <div className="rounded-[8px] border border-[#E6E6E6]/45 bg-[#10284B] px-3.5 py-2.5 text-xs text-white font-semibold">
               {authError}
             </div>
           )}
@@ -248,7 +254,7 @@ export const WebAdminShell: React.FC = () => {
               type="button"
               disabled={authBusy}
               onClick={() => void signIn()}
-              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF8A24] hover:bg-[#D96A16] disabled:opacity-50 text-white text-xs font-bold cursor-pointer transition-colors"
+              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[8px] thdr-btn-electric disabled:opacity-50 font-nav-thdr text-xs font-semibold uppercase tracking-wider cursor-pointer"
             >
               <LogIn className="h-4 w-4" />
               {authBusy ? 'Signing In...' : 'Contractor Google Sign-In'}
@@ -256,7 +262,7 @@ export const WebAdminShell: React.FC = () => {
             <button
               type="button"
               onClick={() => setMode('public_site')}
-              className="px-4 py-2.5 rounded-xl border border-[#244675] bg-[#0B1F45]/80 hover:border-[#16A8FF] text-[#EAF2FF] text-xs font-bold cursor-pointer transition-colors"
+              className="px-4 py-2.5 rounded-[8px] thdr-btn-steel font-nav-thdr text-xs font-semibold cursor-pointer"
             >
               Back to Website
             </button>
@@ -269,30 +275,30 @@ export const WebAdminShell: React.FC = () => {
   // Enforce 3-tier RBAC: Contractor Field Users cannot enter the Web Admin Portal
   if (isFieldUser) {
     return (
-      <div className="relative min-h-screen bg-[#071329] text-white flex items-center justify-center p-5">
+      <div className="relative min-h-screen bg-[#0B1F3B] text-white flex items-center justify-center p-5">
         <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-          {adminBackdropSrc && (
-            <img
-              src={adminBackdropSrc}
-              alt=""
-              className="w-full h-full object-cover object-center opacity-45"
-            />
-          )}
-          <div className="absolute inset-0 bg-[#071329]/75 thdr-blueprint-grid" />
+          <img
+            src={DEFAULT_BRAND_AUTH_LOADING_BG}
+            alt=""
+            className="w-full h-full object-cover object-center opacity-45"
+          />
+          <div className="absolute inset-0 bg-[#0B1F3B]/75 thdr-blueprint-grid" />
         </div>
-        <div className="relative z-10 w-full max-w-md rounded-3xl bg-[#142746]/95 backdrop-blur-md border border-[#244675] p-7 space-y-4 shadow-2xl">
+        <div className="thdr-top-card relative z-10 w-full max-w-md rounded-[10px] p-7 space-y-4 shadow-2xl">
           <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-2xl bg-[#075BFF]/20 border border-[#16A8FF]/50 flex items-center justify-center text-[#16A8FF]">
+            <div className="h-11 w-11 rounded-[8px] bg-[#0078FF]/20 border border-[#0078FF]/55 flex items-center justify-center text-[#4DA3FF]">
               <Lock className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-widest text-[#8CCBFF]">
+              <div className="font-nav-thdr text-[11px] font-semibold uppercase tracking-widest text-[#4DA3FF]">
                 Contractor Field User Access
               </div>
-              <h1 className="text-lg font-extrabold text-white">Field App Workspace Only</h1>
+              <h1 className="font-display-thdr text-lg font-bold text-white uppercase">
+                Field App Workspace Only
+              </h1>
             </div>
           </div>
-          <p className="text-xs text-[#EAF2FF]/85 leading-relaxed">
+          <p className="text-xs text-[#E6E6E6]/88 leading-relaxed">
             Your account on <span className="font-bold text-white">{activeTenant.companyName}</span>{' '}
             is scoped to field estimates, room measurements, Crew Hub checklists &amp; messages,
             material calculators, and daily time logging. Admin pricing, financials, and storefront
@@ -302,7 +308,7 @@ export const WebAdminShell: React.FC = () => {
             <button
               type="button"
               onClick={() => launchStandaloneFieldApp()}
-              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF8A24] hover:bg-[#D96A16] text-white text-xs font-bold cursor-pointer transition-colors"
+              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[8px] thdr-btn-electric font-nav-thdr text-xs font-semibold uppercase tracking-wider cursor-pointer"
             >
               <Smartphone className="h-4 w-4" />
               Open Standalone Field App
@@ -310,7 +316,7 @@ export const WebAdminShell: React.FC = () => {
             <button
               type="button"
               onClick={() => setMode('public_site')}
-              className="px-4 py-2.5 rounded-xl border border-[#244675] bg-[#0B1F45]/80 hover:border-[#16A8FF] text-[#EAF2FF] text-xs font-bold cursor-pointer transition-colors"
+              className="px-4 py-2.5 rounded-[8px] thdr-btn-steel font-nav-thdr text-xs font-semibold cursor-pointer"
             >
               Website
             </button>
@@ -323,30 +329,30 @@ export const WebAdminShell: React.FC = () => {
   // Block signed-in Google accounts that are not invited as Contractor Admin / Platform Owner
   if (!isContractorAdmin) {
     return (
-      <div className="relative min-h-screen bg-[#071329] text-white flex items-center justify-center p-5">
+      <div className="relative min-h-screen bg-[#0B1F3B] text-white flex items-center justify-center p-5">
         <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-          {adminBackdropSrc && (
-            <img
-              src={adminBackdropSrc}
-              alt=""
-              className="w-full h-full object-cover object-center opacity-45"
-            />
-          )}
-          <div className="absolute inset-0 bg-[#071329]/75 thdr-blueprint-grid" />
+          <img
+            src={DEFAULT_BRAND_AUTH_LOADING_BG}
+            alt=""
+            className="w-full h-full object-cover object-center opacity-45"
+          />
+          <div className="absolute inset-0 bg-[#0B1F3B]/75 thdr-blueprint-grid" />
         </div>
-        <div className="relative z-10 w-full max-w-md rounded-3xl bg-[#142746]/95 backdrop-blur-md border border-[#244675] p-7 space-y-4 shadow-2xl">
+        <div className="thdr-top-card relative z-10 w-full max-w-md rounded-[10px] p-7 space-y-4 shadow-2xl">
           <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-2xl bg-[#FF8A24]/20 border border-[#FF8A24]/50 flex items-center justify-center text-[#FF8A24]">
+            <div className="h-11 w-11 rounded-[8px] bg-[#0078FF]/20 border border-[#0078FF]/55 flex items-center justify-center text-[#4DA3FF]">
               <Lock className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-widest text-[#FF8A24]">
+              <div className="font-nav-thdr text-[11px] font-semibold uppercase tracking-widest text-[#4DA3FF]">
                 Admin Access Restricted
               </div>
-              <h1 className="text-lg font-extrabold text-white">Account Not Authorized</h1>
+              <h1 className="font-display-thdr text-lg font-bold text-white uppercase">
+                Account Not Authorized
+              </h1>
             </div>
           </div>
-          <p className="text-xs text-[#EAF2FF]/85 leading-relaxed">
+          <p className="text-xs text-[#E6E6E6]/88 leading-relaxed">
             Signed in as <span className="font-mono font-bold text-white">{user.email}</span>. This
             Google account is not currently assigned as a Contractor Admin for{' '}
             <span className="font-bold text-white">{activeTenant.companyName}</span>. Ask your
@@ -356,7 +362,7 @@ export const WebAdminShell: React.FC = () => {
             <button
               type="button"
               onClick={() => void signOut()}
-              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF8A24] hover:bg-[#D96A16] text-white text-xs font-bold cursor-pointer transition-colors"
+              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[8px] thdr-btn-electric font-nav-thdr text-xs font-semibold uppercase tracking-wider cursor-pointer"
             >
               <LogOut className="h-4 w-4" />
               Switch Google Account
@@ -364,7 +370,7 @@ export const WebAdminShell: React.FC = () => {
             <button
               type="button"
               onClick={() => setMode('public_site')}
-              className="px-4 py-2.5 rounded-xl border border-[#244675] bg-[#0B1F45]/80 hover:border-[#16A8FF] text-[#EAF2FF] text-xs font-bold cursor-pointer transition-colors"
+              className="px-4 py-2.5 rounded-[8px] thdr-btn-steel font-nav-thdr text-xs font-semibold cursor-pointer"
             >
               Back to Website
             </button>
@@ -569,31 +575,35 @@ export const WebAdminShell: React.FC = () => {
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={() => launchStandaloneFieldApp()}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold cursor-pointer transition-opacity hover:opacity-90"
-          style={{
-            backgroundColor: ColorHexCodec.hexWithAlpha(palette.primary, palette.isDark ? 0.4 : 0.16),
-            border: `1px solid ${palette.outlineSubtle}`,
-            color: palette.textPrimary,
-          }}
-        >
-          <Smartphone className="h-4 w-4 shrink-0" style={{ color: palette.accent }} />
-          Full Field App
-        </button>
-        <button
-          type="button"
-          onClick={() => launchFieldAppVariant('employee_light')}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-semibold cursor-pointer transition-opacity hover:opacity-85"
-          style={{
-            borderColor: palette.outlineSubtle,
-            color: palette.textPrimary,
-          }}
-        >
-          <Users className="h-4 w-4 shrink-0" style={{ color: palette.brandHighlight }} />
-          Employee Light App
-        </button>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => launchStandaloneFieldApp()}
+            className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-bold cursor-pointer transition-opacity hover:opacity-90"
+            style={{
+              backgroundColor: ColorHexCodec.hexWithAlpha(palette.primary, palette.isDark ? 0.4 : 0.16),
+              border: `1px solid ${palette.outlineSubtle}`,
+              color: palette.textPrimary,
+            }}
+            title="Launch Full Field App"
+          >
+            <Smartphone className="h-3.5 w-3.5 shrink-0" style={{ color: palette.accent }} />
+            <span className="truncate">Full Field</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => launchFieldAppVariant('employee_light')}
+            className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border text-[11px] font-semibold cursor-pointer transition-opacity hover:opacity-85"
+            style={{
+              borderColor: palette.outlineSubtle,
+              color: palette.textPrimary,
+            }}
+            title="Launch Employee Light App"
+          >
+            <Users className="h-3.5 w-3.5 shrink-0" style={{ color: palette.brandHighlight }} />
+            <span className="truncate">Crew Light</span>
+          </button>
+        </div>
         <button
           type="button"
           onClick={() => setMode('public_site')}
@@ -655,7 +665,7 @@ export const WebAdminShell: React.FC = () => {
 
   return (
     <div
-      className="relative min-h-screen flex transition-colors duration-200"
+      className="relative h-dvh overflow-hidden flex transition-colors duration-200"
       style={{ backgroundColor: palette.bg, color: palette.textPrimary }}
     >
       {/* Fixed Preferred Background visible behind scrolling Admin workspace */}
@@ -676,9 +686,9 @@ export const WebAdminShell: React.FC = () => {
         />
       </div>
 
-      {/* Desktop Fixed Sidebar (256px) */}
+      {/* Locked Desktop Sidebar (256px — permanently pinned full viewport height) */}
       <aside
-        className="relative z-20 hidden lg:flex w-64 shrink-0 backdrop-blur-md sticky top-0 h-screen flex-col border-r transition-colors duration-200"
+        className="relative z-20 hidden lg:flex w-64 shrink-0 h-full backdrop-blur-md flex-col border-r transition-colors duration-200"
         style={{
           backgroundColor: sidebarBg,
           borderColor: palette.outlineSubtle,
@@ -706,11 +716,11 @@ export const WebAdminShell: React.FC = () => {
         </div>
       )}
 
-      {/* Main Content Area */}
-      <div className="relative z-10 flex-1 min-w-0 flex flex-col">
-        {/* Contextual Breadcrumb Header */}
+      {/* Main Content Area (Locked Header + Independent Scrolling Cards Pane) */}
+      <div className="relative z-10 flex-1 min-w-0 flex flex-col h-full overflow-hidden">
+        {/* Locked Contextual Breadcrumb Header */}
         <header
-          className="sticky top-0 z-30 h-16 backdrop-blur-md border-b px-4 sm:px-6 flex items-center justify-between gap-4 shadow-sm transition-all duration-200"
+          className="shrink-0 z-30 h-16 backdrop-blur-md border-b px-4 sm:px-6 flex items-center justify-between gap-4 shadow-sm transition-all duration-200"
           style={{
             background: palette.headerGradientCss,
             borderColor: palette.outlineSubtle,
@@ -791,9 +801,12 @@ export const WebAdminShell: React.FC = () => {
           </div>
         </header>
 
-        {/* Active Admin Workspace View */}
-        <main className="admin-translucent-canvas flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
-          {renderSection()}
+        {/* Independent Scrolling Admin Workspace View */}
+        <main
+          ref={adminMainRef}
+          className="admin-translucent-canvas flex-1 min-h-0 overflow-y-auto overscroll-contain"
+        >
+          <div className="p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">{renderSection()}</div>
         </main>
       </div>
 

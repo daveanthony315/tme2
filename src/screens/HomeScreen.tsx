@@ -38,7 +38,6 @@ import {
 } from '../types/models';
 import {
   ARCHITECT_REDLINE_BACKDROP,
-  ARCHITECT_REDLINE_MASCOT,
   DEFAULT_BRAND_HERO_HEADER,
 } from '../domain/brandDefaults';
 import { EstimatorEngine } from '../domain/estimatorEngine';
@@ -371,24 +370,24 @@ export const HomeScreen: React.FC = () => {
     if (!palette.isDark) {
       switch (accent) {
         case 'orange':
-          return palette.accent;
+          return palette.primary;
         case 'emerald':
-          return '#1D8A56';
+          return palette.brandHighlight;
         case 'cyan':
-          return '#1B365D';
+          return '#0B1F3B';
         default:
-          return '#3B6998';
+          return '#0052B8';
       }
     }
     switch (accent) {
       case 'orange':
-        return '#FF8A24';
+        return '#0078FF';
       case 'emerald':
-        return '#26B765';
+        return '#4DA3FF';
       case 'cyan':
-        return '#16A8FF';
+        return '#4DA3FF';
       default:
-        return '#8CCBFF';
+        return '#E6E6E6';
     }
   };
 
@@ -400,100 +399,81 @@ export const HomeScreen: React.FC = () => {
           : 'mx-auto flex w-full max-w-6xl flex-col gap-4 px-5 py-4 pb-10'
       }
     >
-      {/* Dashboard Hero Banner — switches cleanly to bespoke Architect Redline Sketch showcase when that theme is active */}
+      {/* Unified THDR Architectural Blueprint Hero Banner (Dark Midnight Navy & Light Steel variants) */}
       {effectiveView === 'tiles' && settings.showHomeHeroBanner && (
-        isArchitectRedlineTheme ? (
+        <div className="space-y-3">
           <div
-            className="relative overflow-hidden rounded-2xl shadow-lg"
+            className="thdr-top-card relative overflow-hidden rounded-[10px] shadow-xl"
             style={{
-              backgroundColor: '#FFFFFF',
               border: `1.5px solid ${palette.outline}`,
-              boxShadow: '0 12px 30px rgba(15, 34, 61, 0.14)',
+              boxShadow: palette.isDark
+                ? `0 0 0 1px ${ColorHexCodec.hexWithAlpha(palette.primary, 0.32)}, 0 14px 32px rgba(6, 17, 36, 0.52)`
+                : '0 12px 28px rgba(11, 31, 59, 0.14)',
             }}
           >
-            {/* Redline architectural drafting top accent rule */}
-            <div className="h-1 w-full" style={{ backgroundColor: palette.accent }} />
-            <div className="relative overflow-hidden">
+            <div className="relative w-full" style={{ backgroundColor: palette.bg }}>
               <img
-                src={ARCHITECT_REDLINE_BACKDROP}
-                alt="Architect Redline Craftsman House Blueprint"
-                className={`block w-full object-cover object-center ${
-                  isMobileViewport ? 'h-44' : 'h-56 sm:h-64'
+                src={isArchitectRedlineTheme ? ARCHITECT_REDLINE_BACKDROP : DEFAULT_BRAND_HERO_HEADER}
+                alt={`${settings.companyName.trim() || 'The House DR Home Improvement'} Architectural Blueprint`}
+                className={`block w-full object-cover object-right ${
+                  isMobileViewport ? 'h-36' : 'h-48 sm:h-56'
                 }`}
               />
               <div
+                aria-hidden="true"
                 className="pointer-events-none absolute inset-0"
                 style={{
-                  background:
-                    'linear-gradient(90deg, rgba(16, 35, 62, 0.88) 0%, rgba(27, 54, 93, 0.62) 48%, rgba(255, 255, 255, 0.12) 100%)',
+                  background: isArchitectRedlineTheme
+                    ? 'linear-gradient(90deg, rgba(11,31,59,0.92) 0%, rgba(11,31,59,0.62) 52%, rgba(230,230,230,0.12) 100%)'
+                    : 'linear-gradient(90deg, rgba(11,31,59,0.92) 0%, rgba(11,31,59,0.58) 52%, rgba(11,31,59,0.12) 100%)',
                 }}
               />
               <div
-                className={`absolute inset-0 flex items-center justify-between gap-3 ${
+                className={`absolute inset-0 flex flex-col justify-center ${
                   isMobileViewport ? 'p-3.5' : 'p-5 sm:p-6'
                 }`}
               >
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <div
-                    className="inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-sm"
-                    data-on-dark="true"
-                    style={{ backgroundColor: palette.accent }}
-                  >
-                    Architect Redline Series
-                  </div>
-                  <h2
-                    className={`font-display-thdr font-extrabold tracking-tight text-white leading-tight drop-shadow-sm ${
-                      isMobileViewport ? 'text-lg' : 'text-xl sm:text-2xl'
-                    }`}
-                    data-on-dark="true"
-                  >
-                    {settings.companyName.trim() || 'The House DR Home Improvement'}
-                  </h2>
-                  <p
-                    className="text-xs font-semibold text-[#E4ECF5] max-w-md leading-snug"
-                    data-on-dark="true"
-                  >
-                    {settings.companyTagline.trim() || 'The Right Prescription for Your Home.'}
-                  </p>
-                </div>
                 <div
-                  className={`shrink-0 overflow-hidden rounded-xl bg-white shadow-xl border-2 ${
-                    isMobileViewport ? 'h-32 w-24' : 'h-44 w-32 sm:h-52 sm:w-40'
-                  }`}
-                  style={{ borderColor: palette.accent }}
+                  className="font-nav-thdr text-[10px] font-semibold uppercase tracking-[0.2em] text-[#4DA3FF]"
+                  data-on-dark="true"
                 >
-                  <img
-                    src={ARCHITECT_REDLINE_MASCOT}
-                    alt="House DR Architectural Drafting Mascot"
-                    className="h-full w-full object-cover object-top"
-                  />
+                  {isCrewLight ? 'Field Crew Edition' : 'THDR Command Workspace'}
                 </div>
+                <h2
+                  className={`font-display-thdr font-bold uppercase tracking-tight text-white leading-tight mt-0.5 max-w-[78%] ${
+                    isMobileViewport ? 'text-base' : 'text-xl sm:text-2xl'
+                  }`}
+                  data-on-dark="true"
+                >
+                  {settings.companyName.trim() || 'The House DR Home Improvement'}
+                </h2>
+                <p
+                  className="text-[11px] sm:text-xs text-[#E6E6E6]/90 mt-1 max-w-md line-clamp-2"
+                  data-on-dark="true"
+                >
+                  {settings.companyTagline.trim() || 'The Right Prescription for Your Home.'}
+                </p>
               </div>
             </div>
           </div>
-        ) : (
-          <div
-            className="thdr-top-card relative overflow-hidden rounded-2xl shadow-xl"
-            style={{
-              border: `1.5px solid ${palette.outline}`,
-              boxShadow: `0 0 0 1px ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.25)}, 0 14px 32px rgba(3, 10, 24, 0.45)`,
-            }}
+
+          {/* Primary Illuminated Estimate CTA matching THDR Mobile Rendition */}
+          <button
+            type="button"
+            onClick={() => openEstimateWorkspace()}
+            className="w-full min-h-[48px] rounded-[8px] thdr-btn-electric px-4 py-3 flex items-center justify-center gap-2.5 font-display-thdr text-xs sm:text-sm font-bold uppercase tracking-[0.12em] cursor-pointer"
           >
-            <div className="relative w-full bg-[#071329]/70">
-              <img
-                src={DEFAULT_BRAND_HERO_HEADER}
-                alt={`${settings.companyName.trim() || 'The House DR Home Improvement'} Hero`}
-                className="block w-full h-auto object-contain"
-              />
-            </div>
-          </div>
-        )
+            <Ruler className="h-4 w-4 shrink-0" />
+            <span>{hasActiveDraft ? 'Resume Active Estimate' : 'Get an Estimate'}</span>
+            <ArrowRight className="h-4 w-4 shrink-0" />
+          </button>
+        </div>
       )}
 
       {/* Sub-Page Navigation Tabs — Shown ONLY when inside a section, never duplicated on homepage */}
       {effectiveView !== 'tiles' && (
         <div
-          className="thdr-top-card rounded-2xl p-1.5 flex items-center gap-1.5 overflow-x-auto"
+          className="thdr-top-card sticky top-2 z-20 rounded-[10px] p-1.5 flex items-center gap-1.5 overflow-x-auto shadow-[0_8px_22px_rgba(6,17,36,0.45)]"
           role="tablist"
           aria-label="Field App Section Navigation"
         >
@@ -507,7 +487,7 @@ export const HomeScreen: React.FC = () => {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveView(tab.id)}
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-extrabold whitespace-nowrap shrink-0 transition-all cursor-pointer"
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-[8px] px-3.5 py-2 font-nav-thdr text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer"
                 style={{
                   background: active
                     ? `linear-gradient(90deg, ${palette.primary} 0%, ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.92)} 100%)`
@@ -528,13 +508,13 @@ export const HomeScreen: React.FC = () => {
                 }}
               >
                 <Icon
-                  className={`h-4 w-4 shrink-0 ${tab.id === 'tiles' ? 'text-[#16A8FF]' : ''}`}
+                  className={`h-4 w-4 shrink-0 ${tab.id === 'tiles' ? 'text-[#4DA3FF]' : ''}`}
                 />
                 <span>{tab.label}</span>
                 {typeof tab.count === 'number' && tab.count > 0 && (
                   <span
                     className="font-mono-num text-[11px] font-bold opacity-85"
-                    style={{ color: active ? '#FFFFFF' : palette.accent }}
+                    style={{ color: active ? '#FFFFFF' : palette.brandHighlight }}
                   >
                     · {tab.count}
                   </span>
@@ -562,28 +542,28 @@ export const HomeScreen: React.FC = () => {
                 key={tile.id}
                 type="button"
                 onClick={tile.action}
-                className={`group thdr-top-card thdr-surface-card-hover rounded-2xl flex flex-col items-center justify-center text-center active:scale-[0.98] transition-all cursor-pointer ${
+                className={`group thdr-top-card thdr-surface-card-hover rounded-[10px] flex flex-col items-center justify-center text-center active:scale-[0.98] transition-all cursor-pointer ${
                   isMobileViewport
-                    ? 'p-3.5 min-h-[118px] gap-2'
-                    : 'p-4 sm:p-5 min-h-[134px] gap-2.5'
+                    ? 'p-3.5 min-h-[112px] gap-2'
+                    : 'p-4 sm:p-5 min-h-[128px] gap-2.5'
                 }`}
               >
                 <div
-                  className={`flex items-center justify-center rounded-2xl border transition-transform duration-200 group-hover:scale-105 shrink-0 ${
+                  className={`flex items-center justify-center rounded-[8px] border transition-transform duration-200 group-hover:scale-105 shrink-0 ${
                     isMobileViewport ? 'h-11 w-11' : 'h-12 w-12'
                   }`}
                   style={{
                     backgroundColor: ColorHexCodec.hexWithAlpha(accentColor, 0.16),
-                    borderColor: ColorHexCodec.hexWithAlpha(accentColor, 0.45),
-                    color: accentColor,
+                    borderColor: ColorHexCodec.hexWithAlpha(accentColor, 0.48),
+                    color: palette.isDark ? '#FFFFFF' : accentColor,
                   }}
                 >
                   <Icon className={isMobileViewport ? 'h-5 w-5' : 'h-6 w-6'} />
                 </div>
                 <div className="w-full space-y-1 px-0.5">
                   <div
-                    className={`font-display-thdr font-extrabold leading-snug line-clamp-2 ${
-                      isMobileViewport ? 'text-[13px]' : 'text-xs sm:text-sm'
+                    className={`font-nav-thdr font-semibold uppercase tracking-wide leading-snug line-clamp-2 ${
+                      isMobileViewport ? 'text-[12px]' : 'text-xs sm:text-sm'
                     }`}
                     style={{ color: palette.textPrimary }}
                   >
@@ -613,36 +593,36 @@ export const HomeScreen: React.FC = () => {
                   : 'grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4'
               }
             >
-              <div className="thdr-top-card rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between">
+              <div className="thdr-top-card rounded-[10px] p-3.5 sm:p-5 flex flex-col justify-between">
                 <div
-                  className="flex items-center justify-between text-xs font-bold"
+                  className="flex items-center justify-between font-nav-thdr text-xs font-semibold uppercase tracking-wider"
                   style={{ color: palette.textMuted }}
                 >
                   <span>Approved</span>
-                  <DollarSign className="h-4 w-4 text-[#26B765]" />
+                  <DollarSign className="h-4 w-4 text-[#4DA3FF]" />
                 </div>
-                <div className="font-mono-num text-lg sm:text-2xl font-extrabold text-white mt-2">
+                <div className="font-mono-num text-lg sm:text-2xl font-bold text-white mt-2">
                   {EstimatorEngine.formatMoney(metrics.approvedRevenue, cur)}
                 </div>
                 <div className="mt-1.5 text-[11px]" style={{ color: palette.textMuted }}>
                   Win rate{' '}
-                  <span className="font-mono-num font-bold text-[#26B765]">
+                  <span className="font-mono-num font-bold text-[#4DA3FF]">
                     {metrics.winRate}%
                   </span>
                 </div>
               </div>
 
-              <div className="thdr-top-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+              <div className="thdr-top-card rounded-[10px] p-4 sm:p-5 flex flex-col justify-between">
                 <div
-                  className="flex items-center justify-between text-xs font-bold"
+                  className="flex items-center justify-between font-nav-thdr text-xs font-semibold uppercase tracking-wider"
                   style={{ color: palette.textMuted }}
                 >
                   <span>Net Profit</span>
-                  <TrendingUp className="h-4 w-4 text-[#FF8A24]" />
+                  <TrendingUp className="h-4 w-4 text-[#4DA3FF]" />
                 </div>
                 <div
-                  className={`font-mono-num text-lg sm:text-2xl font-extrabold mt-2 ${
-                    metrics.netProfit >= 0 ? 'text-[#26B765]' : 'text-[#EF4444]'
+                  className={`font-mono-num text-lg sm:text-2xl font-bold mt-2 ${
+                    metrics.netProfit >= 0 ? 'text-[#4DA3FF]' : 'text-[#E6E6E6]'
                   }`}
                 >
                   {EstimatorEngine.formatMoney(metrics.netProfit, cur)}
@@ -652,15 +632,15 @@ export const HomeScreen: React.FC = () => {
                 </div>
               </div>
 
-              <div className="thdr-top-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+              <div className="thdr-top-card rounded-[10px] p-4 sm:p-5 flex flex-col justify-between">
                 <div
-                  className="flex items-center justify-between text-xs font-bold"
+                  className="flex items-center justify-between font-nav-thdr text-xs font-semibold uppercase tracking-wider"
                   style={{ color: palette.textMuted }}
                 >
                   <span>Pipeline</span>
-                  <FileCheck2 className="h-4 w-4 text-[#16A8FF]" />
+                  <FileCheck2 className="h-4 w-4 text-[#4DA3FF]" />
                 </div>
-                <div className="font-mono-num text-lg sm:text-2xl font-extrabold text-white mt-2">
+                <div className="font-mono-num text-lg sm:text-2xl font-bold text-white mt-2">
                   {EstimatorEngine.formatMoney(metrics.openPipeline, cur)}
                 </div>
                 <div className="mt-1.5 text-[11px]" style={{ color: palette.textMuted }}>
@@ -668,19 +648,19 @@ export const HomeScreen: React.FC = () => {
                 </div>
               </div>
 
-              <div className="thdr-top-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+              <div className="thdr-top-card rounded-[10px] p-4 sm:p-5 flex flex-col justify-between">
                 <div
-                  className="flex items-center justify-between text-xs font-bold"
+                  className="flex items-center justify-between font-nav-thdr text-xs font-semibold uppercase tracking-wider"
                   style={{ color: palette.textMuted }}
                 >
                   <span>Hours &amp; Leads</span>
-                  <Clock className="h-4 w-4 text-[#8CCBFF]" />
+                  <Clock className="h-4 w-4 text-[#4DA3FF]" />
                 </div>
-                <div className="font-mono-num text-lg sm:text-2xl font-extrabold text-white mt-2">
+                <div className="font-mono-num text-lg sm:text-2xl font-bold text-white mt-2">
                   {metrics.totalHours.toFixed(1)} hrs
                 </div>
                 <div className="mt-1.5 text-[11px]" style={{ color: palette.textMuted }}>
-                  <span className="font-mono-num font-bold text-[#FF8A24]">
+                  <span className="font-mono-num font-bold text-[#4DA3FF]">
                     {metrics.newLeadsCount} new
                   </span>{' '}
                   · {metrics.activeEmployeesCount} crew
@@ -693,31 +673,31 @@ export const HomeScreen: React.FC = () => {
                 isMobileViewport ? 'grid grid-cols-2 gap-2.5' : 'grid grid-cols-2 sm:grid-cols-3 gap-3'
               }
             >
-              <div className="thdr-top-card rounded-2xl p-4">
-                <div className="text-xs font-bold" style={{ color: palette.textMuted }}>
+              <div className="thdr-top-card rounded-[10px] p-4">
+                <div className="font-nav-thdr text-xs font-semibold uppercase" style={{ color: palette.textMuted }}>
                   Shift Hours
                 </div>
-                <div className="font-mono-num text-xl font-extrabold text-white mt-1.5">
+                <div className="font-mono-num text-xl font-bold text-white mt-1.5">
                   {metrics.totalHours.toFixed(1)} hrs
                 </div>
               </div>
-              <div className="thdr-top-card rounded-2xl p-4">
-                <div className="text-xs font-bold" style={{ color: palette.textMuted }}>
+              <div className="thdr-top-card rounded-[10px] p-4">
+                <div className="font-nav-thdr text-xs font-semibold uppercase" style={{ color: palette.textMuted }}>
                   Open Checklists
                 </div>
-                <div className="font-mono-num text-xl font-extrabold text-white mt-1.5">
+                <div className="font-mono-num text-xl font-bold text-white mt-1.5">
                   {openChecklistsCount}
                 </div>
               </div>
               <div
-                className={`thdr-top-card rounded-2xl p-4 ${
+                className={`thdr-top-card rounded-[10px] p-4 ${
                   isMobileViewport ? 'col-span-2' : 'col-span-2 sm:col-span-1'
                 }`}
               >
-                <div className="text-xs font-bold" style={{ color: palette.textMuted }}>
+                <div className="font-nav-thdr text-xs font-semibold uppercase" style={{ color: palette.textMuted }}>
                   Field Estimates
                 </div>
-                <div className="font-mono-num text-xl font-extrabold text-white mt-1.5">
+                <div className="font-mono-num text-xl font-bold text-white mt-1.5">
                   {savedEstimatesCount}
                 </div>
               </div>
@@ -748,14 +728,14 @@ export const HomeScreen: React.FC = () => {
                 onClick={() => void syncLocalDataToCloud()}
                 className={`${
                   isMobileViewport ? 'col-span-2' : 'col-span-2 sm:col-span-1'
-                } inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-bold whitespace-nowrap transition-colors hover:border-[#16A8FF] cursor-pointer`}
+                } inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[8px] border px-4 py-2 font-nav-thdr text-xs font-semibold whitespace-nowrap transition-colors hover:border-[#0078FF] cursor-pointer`}
                 style={{
-                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.65),
+                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.72),
                   borderColor: palette.outline,
                   color: palette.textPrimary,
                 }}
               >
-                <Cloud className="h-4 w-4 text-[#26B765]" />
+                <Cloud className="h-4 w-4 text-[#4DA3FF]" />
                 <span>
                   {cloudSyncState === 'syncing' ? 'Syncing Cloud...' : 'Push Local to Cloud'}
                 </span>
@@ -774,12 +754,12 @@ export const HomeScreen: React.FC = () => {
               >
                 <div className="min-w-0">
                   <div
-                    className="text-xs font-extrabold tracking-wide"
+                    className="font-nav-thdr text-xs font-semibold uppercase tracking-wide"
                     style={{ color: palette.brandHighlight }}
                   >
                     Active {documentTypeTitle(draft.docType)} Draft
                   </div>
-                  <div className="mt-0.5 truncate text-base font-extrabold text-white">
+                  <div className="mt-0.5 truncate text-base font-bold text-white">
                     {draft.project.trim() || 'Untitled Project'}
                     {draft.customer.trim() ? ` — ${draft.customer.trim()}` : ''}
                   </div>
@@ -788,7 +768,7 @@ export const HomeScreen: React.FC = () => {
                     style={{ color: palette.textMuted }}
                   >
                     {draft.rooms.length} room{draft.rooms.length === 1 ? '' : 's'} · Total{' '}
-                    <span className="font-extrabold" style={{ color: palette.accent }}>
+                    <span className="font-bold text-[#4DA3FF]">
                       {EstimatorEngine.formatMoney(takeoff.grandTotal, cur)}
                     </span>
                   </div>
@@ -817,7 +797,7 @@ export const HomeScreen: React.FC = () => {
                 style={{ borderColor: palette.outlineSubtle }}
               >
                 <div>
-                  <h3 className="text-sm sm:text-base font-extrabold text-white font-display-thdr">
+                  <h3 className="text-sm sm:text-base font-bold text-white font-display-thdr uppercase">
                     Recent Estimates &amp; Proposals
                   </h3>
                   <p className="text-xs mt-0.5" style={{ color: palette.textMuted }}>
@@ -827,8 +807,7 @@ export const HomeScreen: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setRoute('saved_estimates')}
-                  className="inline-flex items-center gap-1 text-xs font-extrabold whitespace-nowrap hover:underline cursor-pointer"
-                  style={{ color: palette.accent }}
+                  className="inline-flex items-center gap-1 font-nav-thdr text-xs font-semibold whitespace-nowrap hover:underline cursor-pointer text-[#4DA3FF]"
                 >
                   <span>View All</span>
                   <ArrowUpRight className="h-3.5 w-3.5" />
@@ -841,7 +820,7 @@ export const HomeScreen: React.FC = () => {
                     className="h-8 w-8 mx-auto opacity-65"
                     style={{ color: palette.brandHighlight }}
                   />
-                  <div className="text-sm font-extrabold text-white">No estimates saved yet</div>
+                  <div className="text-sm font-bold text-white">No estimates saved yet</div>
                   <div className="pt-1">
                     <ThdrPrimaryButton orangeAccent onClick={() => startNewEstimate(null)}>
                       <FilePlus2 className="h-4 w-4" />
@@ -854,7 +833,7 @@ export const HomeScreen: React.FC = () => {
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr
-                        className="border-b font-bold"
+                        className="border-b font-semibold"
                         style={{
                           borderColor: palette.outlineSubtle,
                           backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.45),
@@ -871,16 +850,16 @@ export const HomeScreen: React.FC = () => {
                       {recentDocs.map((doc) => {
                         const statusColor =
                           doc.status === ProposalStatus.APPROVED
-                            ? '#26B765'
+                            ? '#4DA3FF'
                             : doc.status === ProposalStatus.SENT
-                              ? '#FF8A24'
+                              ? '#FFFFFF'
                               : doc.status === ProposalStatus.DECLINED
-                                ? '#EF4444'
-                                : '#8CCBFF';
+                                ? '#9BB4D4'
+                                : '#E6E6E6';
                         return (
                           <tr
                             key={doc.id}
-                            className="transition-colors hover:bg-[#16A8FF]/10"
+                            className="transition-colors hover:bg-[#0078FF]/12"
                             style={{ borderColor: palette.outlineSubtle }}
                           >
                             <td className="py-3 px-4">
@@ -890,27 +869,26 @@ export const HomeScreen: React.FC = () => {
                               </div>
                             </td>
                             <td
-                              className="py-3 px-3 font-bold capitalize"
+                              className="py-3 px-3 font-nav-thdr font-semibold capitalize"
                               style={{ color: statusColor }}
                             >
                               {doc.status}
                             </td>
-                            <td className="py-3 px-3 text-right font-mono-num font-extrabold text-white">
+                            <td className="py-3 px-3 text-right font-mono-num font-bold text-white">
                               {EstimatorEngine.formatMoney(doc.total, cur)}
                             </td>
                             <td className="py-3 px-4 text-right whitespace-nowrap space-x-3">
                               <button
                                 type="button"
                                 onClick={() => loadSavedProposal(doc, true)}
-                                className="font-extrabold hover:underline cursor-pointer"
-                                style={{ color: palette.accent }}
+                                className="font-nav-thdr font-semibold hover:underline cursor-pointer text-[#4DA3FF]"
                               >
                                 Open
                               </button>
                               <button
                                 type="button"
                                 onClick={() => printSavedProposal(doc)}
-                                className="font-bold text-[#8CCBFF] hover:text-white cursor-pointer"
+                                className="font-nav-thdr font-semibold text-[#E6E6E6] hover:text-white cursor-pointer"
                               >
                                 PDF
                               </button>
@@ -935,8 +913,8 @@ export const HomeScreen: React.FC = () => {
                   style={{ borderColor: palette.outlineSubtle }}
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <Inbox className="h-4 w-4 text-[#FF8A24] shrink-0" />
-                    <h3 className="text-sm sm:text-base font-extrabold text-white font-display-thdr truncate">
+                    <Inbox className="h-4 w-4 text-[#4DA3FF] shrink-0" />
+                    <h3 className="text-sm sm:text-base font-bold text-white font-display-thdr uppercase truncate">
                       Website Quote Leads
                     </h3>
                   </div>
@@ -946,8 +924,7 @@ export const HomeScreen: React.FC = () => {
                       setBusinessSubView('leads');
                       setActiveView('leads_reports');
                     }}
-                    className="text-xs font-extrabold whitespace-nowrap hover:underline cursor-pointer"
-                    style={{ color: palette.accent }}
+                    className="font-nav-thdr text-xs font-semibold whitespace-nowrap hover:underline cursor-pointer text-[#4DA3FF]"
                   >
                     Manage
                   </button>
@@ -970,17 +947,17 @@ export const HomeScreen: React.FC = () => {
                           setBusinessSubView('leads');
                           setActiveView('leads_reports');
                         }}
-                        className="w-full text-left p-4 space-y-1 transition-colors hover:bg-[#16A8FF]/10 cursor-pointer"
+                        className="w-full text-left p-4 space-y-1 transition-colors hover:bg-[#0078FF]/12 cursor-pointer"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-extrabold text-white truncate">
+                          <span className="text-xs font-bold text-white truncate">
                             {lead.name}
                           </span>
-                          <span className="text-[11px] font-bold capitalize text-[#FF8A24] shrink-0">
+                          <span className="font-nav-thdr text-[11px] font-semibold capitalize text-[#4DA3FF] shrink-0">
                             {lead.status}
                           </span>
                         </div>
-                        <div className="text-xs font-semibold text-[#8CCBFF]">
+                        <div className="text-xs font-medium text-[#E6E6E6]/85">
                           {lead.serviceType}
                         </div>
                       </button>
@@ -998,11 +975,7 @@ export const HomeScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openPdfPreview()}
-                    className="w-full min-h-[40px] rounded-xl border px-3 py-2 text-xs font-extrabold text-white hover:border-[#16A8FF] transition-colors cursor-pointer"
-                    style={{
-                      backgroundColor: ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.72),
-                      borderColor: palette.outline,
-                    }}
+                    className="w-full min-h-[40px] rounded-[8px] thdr-btn-steel px-3 py-2 font-nav-thdr text-xs font-semibold text-white cursor-pointer"
                   >
                     Preview Active Draft PDF
                   </button>

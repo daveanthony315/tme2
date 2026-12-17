@@ -164,12 +164,12 @@ export const CrewHubScreen: React.FC = () => {
   };
 
   const inputClass =
-    'w-full rounded-xl border border-sky-200/30 bg-[#0B1B32]/55 px-3 py-2 text-xs sm:text-sm text-white placeholder:text-sky-200/50 focus:outline-none focus:border-orange-400';
+    'w-full rounded-xl border border-sky-200/30 bg-[#0B1B32]/55 px-3 py-2 text-xs sm:text-sm text-white placeholder:text-sky-200/50 focus:outline-none focus:border-[#0078FF]/55';
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 sm:px-5 pb-24 md:pb-8">
-      {/* Header & Segmented View Switcher */}
-      <ThdrCard accentBorder>
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 sm:px-5 pb-10">
+      {/* Locked Header & Segmented View Switcher */}
+      <ThdrCard accentBorder className="sticky top-2 z-20">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div
@@ -194,7 +194,7 @@ export const CrewHubScreen: React.FC = () => {
               onClick={() => setActiveTab('checklists')}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
                 activeTab === 'checklists'
-                  ? 'bg-orange-500 text-white'
+                  ? 'bg-[#0078FF] text-white'
                   : 'text-sky-100/80 hover:text-white'
               }`}
             >
@@ -206,7 +206,7 @@ export const CrewHubScreen: React.FC = () => {
               onClick={() => setActiveTab('messages')}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
                 activeTab === 'messages'
-                  ? 'bg-orange-500 text-white'
+                  ? 'bg-[#0078FF] text-white'
                   : 'text-sky-100/80 hover:text-white'
               }`}
             >
@@ -231,7 +231,7 @@ export const CrewHubScreen: React.FC = () => {
                     onClick={() => setStatusFilter(st)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
                       statusFilter === st
-                        ? 'bg-orange-500 text-white'
+                        ? 'bg-[#0078FF] text-white'
                         : 'bg-[#0B1B32]/50 text-sky-100/80 hover:text-white border border-sky-200/20'
                     }`}
                   >
@@ -320,13 +320,13 @@ export const CrewHubScreen: React.FC = () => {
                       onChange={(e) => setChkAssignedTo(e.target.value)}
                       className={inputClass}
                     >
-                      <option value="All Crew" className="bg-[#0B1630]">
+                      <option value="All Crew" className="bg-[#08172E]">
                         All Crew
                       </option>
                       {employees
                         .filter((e) => e.active)
                         .map((emp) => (
-                          <option key={emp.id} value={emp.name} className="bg-[#0B1630]">
+                          <option key={emp.id} value={emp.name} className="bg-[#08172E]">
                             {emp.name} ({emp.role})
                           </option>
                         ))}
@@ -348,10 +348,10 @@ export const CrewHubScreen: React.FC = () => {
                       onChange={(e) => setChkPriority(e.target.value as CrewChecklistPriority)}
                       className={inputClass}
                     >
-                      <option value="standard" className="bg-[#0B1630]">
+                      <option value="standard" className="bg-[#08172E]">
                         Standard
                       </option>
-                      <option value="urgent" className="bg-[#0B1630]">
+                      <option value="urgent" className="bg-[#08172E]">
                         Urgent / Priority
                       </option>
                     </select>
@@ -425,7 +425,7 @@ export const CrewHubScreen: React.FC = () => {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2 text-xs text-sky-200/80">
                             {chk.priority === 'urgent' && (
-                              <span className="inline-flex items-center gap-1 font-extrabold text-amber-300">
+                              <span className="inline-flex items-center gap-1 font-extrabold text-[#4DA3FF]">
                                 <AlertTriangle className="h-3.5 w-3.5" />
                                 Urgent
                               </span>
@@ -433,7 +433,7 @@ export const CrewHubScreen: React.FC = () => {
                             {chk.projectName && (
                               <>
                                 {chk.priority === 'urgent' && <span aria-hidden="true">·</span>}
-                                <span className="font-bold text-orange-300">{chk.projectName}</span>
+                                <span className="font-bold text-[#4DA3FF]">{chk.projectName}</span>
                               </>
                             )}
                             <span aria-hidden="true">·</span>
@@ -451,7 +451,7 @@ export const CrewHubScreen: React.FC = () => {
                         <div className="flex items-center gap-2 shrink-0">
                           <span
                             className={`text-xs font-mono font-extrabold tabular-nums ${
-                              chk.status === 'completed' ? 'text-emerald-300' : 'text-sky-100'
+                              chk.status === 'completed' ? 'text-[#4DA3FF]' : 'text-sky-100'
                             }`}
                           >
                             {done}/{total} ({pct}%)
@@ -461,7 +461,7 @@ export const CrewHubScreen: React.FC = () => {
                               type="button"
                               onClick={() => void deleteCrewChecklist(chk.id)}
                               title="Delete Checklist"
-                              className="p-1.5 rounded-lg text-sky-200/60 hover:text-red-300 hover:bg-white/10 cursor-pointer"
+                              className="p-1.5 rounded-lg text-sky-200/60 hover:text-[#E6E6E6] hover:bg-white/10 cursor-pointer"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -473,7 +473,7 @@ export const CrewHubScreen: React.FC = () => {
                       <div className="h-1.5 w-full rounded-full bg-[#0B1B32]/70 overflow-hidden">
                         <div
                           className={`h-full transition-all duration-200 ${
-                            chk.status === 'completed' ? 'bg-emerald-400' : 'bg-orange-400'
+                            chk.status === 'completed' ? 'bg-[#4DA3FF]' : 'bg-[#4DA3FF]'
                           }`}
                           style={{ width: `${pct}%` }}
                         />
@@ -489,7 +489,7 @@ export const CrewHubScreen: React.FC = () => {
                             className="w-full py-2.5 flex items-start gap-3 text-left hover:bg-white/5 px-1.5 rounded-lg transition-colors cursor-pointer"
                           >
                             {item.done ? (
-                              <CheckSquare className="h-5 w-5 text-emerald-400 shrink-0 mt-0.5" />
+                              <CheckSquare className="h-5 w-5 text-[#4DA3FF] shrink-0 mt-0.5" />
                             ) : (
                               <Square className="h-5 w-5 text-sky-200/60 shrink-0 mt-0.5" />
                             )}
@@ -502,7 +502,7 @@ export const CrewHubScreen: React.FC = () => {
                                 {item.label}
                               </div>
                               {item.done && item.completedBy && (
-                                <div className="text-[11px] text-emerald-300/80 mt-0.5">
+                                <div className="text-[11px] text-[#4DA3FF] mt-0.5">
                                   Checked off by {item.completedBy}
                                   {item.completedAt ? ` · ${item.completedAt}` : ''}
                                 </div>
@@ -534,7 +534,7 @@ export const CrewHubScreen: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => void handleSaveNotes(chk.id)}
-                                className="px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-xs font-bold text-white cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-xs font-bold text-white cursor-pointer"
                               >
                                 Save Notes
                               </button>
@@ -552,7 +552,7 @@ export const CrewHubScreen: React.FC = () => {
                                 setEditingNotesId(chk.id);
                                 setNotesDraft(chk.notes || '');
                               }}
-                              className="text-xs font-bold text-orange-300 hover:underline shrink-0 cursor-pointer"
+                              className="text-xs font-bold text-[#4DA3FF] hover:underline shrink-0 cursor-pointer"
                             >
                               {chk.notes ? 'Edit Notes' : 'Add Note'}
                             </button>
@@ -591,7 +591,7 @@ export const CrewHubScreen: React.FC = () => {
                   >
                     {(Object.keys(CREW_MESSAGE_CHANNEL_LABELS) as CrewMessageChannel[]).map(
                       (ch) => (
-                        <option key={ch} value={ch} className="bg-[#0B1630]">
+                        <option key={ch} value={ch} className="bg-[#08172E]">
                           {CREW_MESSAGE_CHANNEL_LABELS[ch]}
                         </option>
                       )
@@ -631,7 +631,7 @@ export const CrewHubScreen: React.FC = () => {
                       type="checkbox"
                       checked={msgUrgent}
                       onChange={(e) => setMsgUrgent(e.target.checked)}
-                      className="h-4 w-4 accent-orange-500"
+                      className="h-4 w-4 accent-[#0078FF]"
                     />
                     <span className="font-semibold">Flag Urgent</span>
                   </label>
@@ -641,7 +641,7 @@ export const CrewHubScreen: React.FC = () => {
                         type="checkbox"
                         checked={msgPinned}
                         onChange={(e) => setMsgPinned(e.target.checked)}
-                        className="h-4 w-4 accent-orange-500"
+                        className="h-4 w-4 accent-[#0078FF]"
                       />
                       <span className="font-semibold">Pin Office Announcement</span>
                     </label>
@@ -663,8 +663,8 @@ export const CrewHubScreen: React.FC = () => {
               onClick={() => setChannelFilter('all')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
                 channelFilter === 'all'
-                  ? 'bg-orange-500 text-white'
-                  : 'bg-[#10243E]/70 text-sky-100/80 border border-sky-200/20 hover:text-white'
+                  ? 'bg-[#0078FF] text-white'
+                  : 'bg-[#10284B]/70 text-sky-100/80 border border-sky-200/20 hover:text-white'
               }`}
             >
               All Channels
@@ -676,8 +676,8 @@ export const CrewHubScreen: React.FC = () => {
                 onClick={() => setChannelFilter(ch)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
                   channelFilter === ch
-                    ? 'bg-orange-500 text-white'
-                    : 'bg-[#10243E]/70 text-sky-100/80 border border-sky-200/20 hover:text-white'
+                    ? 'bg-[#0078FF] text-white'
+                    : 'bg-[#10284B]/70 text-sky-100/80 border border-sky-200/20 hover:text-white'
                 }`}
               >
                 {CREW_MESSAGE_CHANNEL_LABELS[ch]}
@@ -716,7 +716,7 @@ export const CrewHubScreen: React.FC = () => {
                           <span aria-hidden="true">·</span>
                           <span className="font-semibold text-sky-200">{roleLabel}</span>
                           <span aria-hidden="true">·</span>
-                          <span className="font-semibold text-orange-300">
+                          <span className="font-semibold text-[#4DA3FF]">
                             {CREW_MESSAGE_CHANNEL_LABELS[msg.channel]}
                           </span>
                           {msg.projectName && (
@@ -738,7 +738,7 @@ export const CrewHubScreen: React.FC = () => {
                               onClick={() => void toggleCrewMessagePinned(msg.id)}
                               title={msg.pinned ? 'Unpin message' : 'Pin announcement'}
                               className={`p-1.5 rounded-lg hover:bg-white/10 cursor-pointer ${
-                                msg.pinned ? 'text-orange-400' : 'text-sky-200/55 hover:text-white'
+                                msg.pinned ? 'text-[#4DA3FF]' : 'text-sky-200/55 hover:text-white'
                               }`}
                             >
                               <Pin className="h-3.5 w-3.5" />
@@ -749,7 +749,7 @@ export const CrewHubScreen: React.FC = () => {
                               type="button"
                               onClick={() => void deleteCrewMessage(msg.id)}
                               title="Delete message"
-                              className="p-1.5 rounded-lg text-sky-200/55 hover:text-red-300 hover:bg-white/10 cursor-pointer"
+                              className="p-1.5 rounded-lg text-sky-200/55 hover:text-[#E6E6E6] hover:bg-white/10 cursor-pointer"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -760,13 +760,13 @@ export const CrewHubScreen: React.FC = () => {
                       {(msg.pinned || msg.urgent) && (
                         <div className="flex flex-wrap items-center gap-3 text-[11px] font-bold">
                           {msg.pinned && (
-                            <span className="inline-flex items-center gap-1 text-orange-300">
+                            <span className="inline-flex items-center gap-1 text-[#4DA3FF]">
                               <Pin className="h-3 w-3" />
                               Pinned Office Announcement
                             </span>
                           )}
                           {msg.urgent && (
-                            <span className="inline-flex items-center gap-1 text-amber-300">
+                            <span className="inline-flex items-center gap-1 text-[#4DA3FF]">
                               <AlertTriangle className="h-3 w-3" />
                               Urgent Attention Needed
                             </span>
@@ -788,7 +788,7 @@ export const CrewHubScreen: React.FC = () => {
 
       {/* Subtle status confirmation footer */}
       <div className="flex items-center gap-2 text-[11px] text-sky-200/70 px-1">
-        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+        <CheckCircle2 className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
         <span>
           Checklists and crew messages stay isolated to your company workspace and sync live across
           Field App and Admin Portal.

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   BarChart3,
@@ -44,7 +44,12 @@ import {
 } from 'lucide-react';
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
 import { useEstimator } from '../../context/EstimatorContext';
-import { DEFAULT_BRAND_BACKGROUND, DEFAULT_BRAND_EMBLEM } from '../../domain/brandDefaults';
+import {
+  DEFAULT_BRAND_AUTH_LOADING_BG,
+  DEFAULT_BRAND_BACKGROUND,
+  DEFAULT_BRAND_EMBLEM,
+  resolveSafeBrandAssetUrl,
+} from '../../domain/brandDefaults';
 import {
   FOUNDING_TENANT_DOMAIN,
   FOUNDING_TENANT_ID,
@@ -187,9 +192,9 @@ const PLAN_LABELS: Record<LicensePlanTier, string> = {
 };
 
 const STATUS_COLORS: Record<LicenseStatus, string> = {
-  active: 'text-emerald-300',
-  trial: 'text-sky-300',
-  suspended: 'text-red-300',
+  active: 'text-[#4DA3FF]',
+  trial: 'text-[#E6E6E6]',
+  suspended: 'text-[#9BB4D4]',
 };
 
 export const PlatformOwnerConsole: React.FC = () => {
@@ -230,6 +235,11 @@ export const PlatformOwnerConsole: React.FC = () => {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const ownerMainRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    ownerMainRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+  }, [ownerSection]);
   const [openGroups, setOpenGroups] = useState<Record<OwnerNavGroupKey, boolean>>({
     platform: true,
     operations: false,
@@ -267,9 +277,9 @@ export const PlatformOwnerConsole: React.FC = () => {
   const [showTemplateForm, setShowTemplateForm] = useState(false);
   const [tplName, setTplName] = useState('');
   const [tplDesc, setTplDesc] = useState('');
-  const [tplAccent, setTplAccent] = useState('#F5832B');
-  const [tplSurface, setTplSurface] = useState('#1C395B');
-  const [tplBg, setTplBg] = useState('#0B1630');
+  const [tplAccent, setTplAccent] = useState('#0078FF');
+  const [tplSurface, setTplSurface] = useState('#10284B');
+  const [tplBg, setTplBg] = useState('#0B1F3B');
   const [tplOverlay, setTplOverlay] = useState(54);
   const [applyTargetTenantId, setApplyTargetTenantId] = useState<string>(activeTenantId);
   const [templateBusy, setTemplateBusy] = useState(false);
@@ -287,7 +297,10 @@ export const PlatformOwnerConsole: React.FC = () => {
       : activeThemeBackdrop &&
           liveSettings.heroBackdropChoice !== HeroBackdropChoice.DEFAULT_BLUEPRINT
         ? activeThemeBackdrop
-        : publicProfile.heroPhotoUrl || activeThemeBackdrop || DEFAULT_BRAND_BACKGROUND;
+        : resolveSafeBrandAssetUrl(
+            publicProfile.heroPhotoUrl,
+            activeThemeBackdrop || DEFAULT_BRAND_BACKGROUND
+          );
   const ownerBackdropOpacity = Math.max(
     0.16,
     Math.min(0.95, liveSettings.backdropOpacityPct / 100 + (palette.isDark ? 0.52 : 0.28))
@@ -483,8 +496,16 @@ export const PlatformOwnerConsole: React.FC = () => {
   // Strict Platform Owner Gate
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[#0B1630] text-white flex items-center justify-center p-6">
-        <div className="rounded-2xl bg-[#10243E]/70 backdrop-blur-md border border-sky-200/25 px-6 py-5 text-sm font-bold text-sky-100">
+      <div className="relative min-h-screen bg-[#0B1F3B] text-white flex items-center justify-center p-6 overflow-hidden">
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+          <img
+            src={DEFAULT_BRAND_AUTH_LOADING_BG}
+            alt=""
+            className="w-full h-full object-cover object-center opacity-55"
+          />
+          <div className="absolute inset-0 bg-[#0B1F3B]/72 thdr-blueprint-grid" />
+        </div>
+        <div className="relative z-10 thdr-top-card rounded-[10px] px-6 py-5 text-sm font-nav-thdr font-bold text-[#E6E6E6]">
           Verifying Platform Owner credentials...
         </div>
       </div>
@@ -493,19 +514,16 @@ export const PlatformOwnerConsole: React.FC = () => {
 
   if (!isPlatformOwner) {
     return (
-      <div className="relative min-h-screen bg-[#0B1630] text-white flex items-center justify-center p-5">
+      <div className="relative min-h-screen bg-[#0B1F3B] text-white flex items-center justify-center p-5 overflow-hidden">
         <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        {backdropSrc && (
           <img
-            src={backdropSrc}
+            src={DEFAULT_BRAND_AUTH_LOADING_BG}
             alt=""
-            className="w-full h-full object-cover object-center"
-            style={{ opacity: ownerBackdropOpacity }}
+            className="w-full h-full object-cover object-center opacity-60"
           />
-        )}
-          <div className="absolute inset-0 bg-[#0B1630]/60" />
+          <div className="absolute inset-0 bg-[#0B1F3B]/72 thdr-blueprint-grid" />
         </div>
-        <div className="relative z-10 w-full max-w-md rounded-3xl bg-[#10243E]/82 backdrop-blur-md border border-sky-200/30 p-7 space-y-5 shadow-2xl">
+        <div className="relative z-10 w-full max-w-md thdr-top-card rounded-[10px] p-7 space-y-5 shadow-2xl">
           <div className="flex items-center gap-3">
             <img
               src={DEFAULT_BRAND_EMBLEM}
@@ -513,31 +531,33 @@ export const PlatformOwnerConsole: React.FC = () => {
               className="h-11 w-11 object-contain shrink-0"
             />
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-widest text-orange-300">
+              <div className="text-[11px] font-nav-thdr font-bold uppercase tracking-widest text-[#4DA3FF]">
                 Owner-Only Entry · Unified Platform
               </div>
-              <h1 className="text-lg font-extrabold text-white">Owner Command Dashboard</h1>
+              <h1 className="text-lg font-display-thdr font-bold uppercase tracking-wide text-white">
+                Owner Command Dashboard
+              </h1>
             </div>
           </div>
 
-          <p className="text-xs text-sky-100/80 leading-relaxed">
+          <p className="text-sm text-[#E6E6E6] leading-relaxed">
             Sign in with your verified Owner Google account to access your unified Owner Platform,
             live storefront, Full &amp; Employee Light Field Apps, estimating operations, and
             subscriber governance.
           </p>
 
           {user ? (
-            <div className="rounded-xl border border-amber-400/35 bg-amber-950/45 p-3.5 text-xs text-amber-200 flex items-start gap-2.5">
-              <Lock className="h-4 w-4 shrink-0 mt-0.5 text-amber-300" />
+            <div className="rounded-[8px] border border-[#0078FF]/45 bg-[#08172E]/85 p-3.5 text-xs text-[#E6E6E6] flex items-start gap-2.5">
+              <Lock className="h-4 w-4 shrink-0 mt-0.5 text-[#4DA3FF]" />
               <span>
-                Signed in as <span className="font-mono font-bold">{user.email}</span>, which does
-                not hold Owner Dashboard access.
+                Signed in as <span className="font-mono font-bold text-white">{user.email}</span>,
+                which does not hold Owner Dashboard access.
               </span>
             </div>
           ) : null}
 
           {authError ? (
-            <div className="rounded-xl border border-red-400/45 bg-red-950/50 px-3.5 py-2.5 text-xs text-red-100 font-semibold">
+            <div className="rounded-[8px] border border-[#4DA3FF]/50 bg-[#08172E]/90 px-3.5 py-2.5 text-xs text-white font-semibold">
               {authError}
             </div>
           ) : null}
@@ -548,7 +568,7 @@ export const PlatformOwnerConsole: React.FC = () => {
                 type="button"
                 disabled={authBusy}
                 onClick={() => void signIn()}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer transition-colors"
+                className="w-full thdr-btn-electric inline-flex items-center justify-center gap-2 px-4 py-3 text-xs font-extrabold cursor-pointer disabled:opacity-50"
               >
                 <LogIn className="h-4 w-4" />
                 {authBusy ? 'Signing In...' : 'Sign In to Owner Dashboard'}
@@ -557,7 +577,7 @@ export const PlatformOwnerConsole: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void signOut()}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-extrabold cursor-pointer transition-colors"
+                className="w-full thdr-btn-electric inline-flex items-center justify-center gap-2 px-4 py-3 text-xs font-extrabold cursor-pointer"
               >
                 <LogOut className="h-4 w-4" />
                 Switch Google Account
@@ -570,10 +590,10 @@ export const PlatformOwnerConsole: React.FC = () => {
   }
 
   const inputCls =
-    'w-full rounded-xl border border-sky-200/30 bg-[#0B1C32]/55 px-3 py-2 text-xs text-white placeholder:text-sky-100/50 focus:outline-none focus:border-orange-400';
+    'w-full rounded-[8px] border border-[#2A4E7D] bg-[#08172E]/85 px-3 py-2 text-xs text-white placeholder:text-[#9BB4D4] focus:outline-none focus:border-[#0078FF]';
 
   const glassCardCls =
-    'rounded-2xl bg-[#10243E]/68 backdrop-blur-md border border-sky-200/25 p-5 sm:p-6 shadow-lg';
+    'thdr-top-card rounded-[10px] p-5 sm:p-6 shadow-lg';
 
   const toggleNavGroup = (key: OwnerNavGroupKey) => {
     setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -594,8 +614,10 @@ export const PlatformOwnerConsole: React.FC = () => {
             className="h-8 w-8 object-contain shrink-0"
           />
           <div className="min-w-0">
-            <div className="text-sm font-extrabold text-white truncate">Owner Platform</div>
-            <div className="text-[10px] font-semibold text-orange-300 truncate">
+            <div className="font-display-thdr text-sm font-bold uppercase tracking-wide text-white truncate">
+              Owner Platform
+            </div>
+            <div className="font-nav-thdr text-[10px] font-semibold uppercase tracking-wider text-[#4DA3FF] truncate">
               Unified Master Hub
             </div>
           </div>
@@ -611,11 +633,11 @@ export const PlatformOwnerConsole: React.FC = () => {
       </div>
 
       {/* Left Drop-Down Platform & Subscriber Selector */}
-      <div className="px-3 py-3 border-b border-sky-200/20 bg-[#0B1C32]/55 space-y-2.5 shrink-0">
+      <div className="px-3 py-3 border-b border-sky-200/20 bg-[#08172E]/55 space-y-2.5 shrink-0">
         <div>
           <label
             htmlFor="owner-platform-selector"
-            className="block px-1 mb-1 text-[10px] font-bold uppercase tracking-widest text-orange-300"
+            className="block px-1 mb-1 text-[10px] font-bold uppercase tracking-widest text-[#4DA3FF]"
           >
             Owner Platform Selection
           </label>
@@ -623,19 +645,19 @@ export const PlatformOwnerConsole: React.FC = () => {
             id="owner-platform-selector"
             value={ownerSection === 'ops_proposal_builder' ? 'ops_proposals' : ownerSection}
             onChange={(e) => selectOwnerSection(e.target.value as PlatformOwnerSection)}
-            className="w-full rounded-xl border border-orange-400/45 bg-[#0B1630] px-2.5 py-2 text-xs font-extrabold text-white cursor-pointer focus:outline-none focus:border-orange-400"
+            className="w-full rounded-xl border border-[#0078FF]/45 bg-[#08172E] px-2.5 py-2 text-xs font-extrabold text-white cursor-pointer focus:outline-none focus:border-[#0078FF]/55"
           >
             {OWNER_NAV_GROUPS.map((group) => (
               <optgroup
                 key={group.key}
                 label={group.label}
-                className="bg-[#0B1630] text-sky-200 font-bold"
+                className="bg-[#08172E] text-sky-200 font-bold"
               >
                 {group.items.map((item) => (
                   <option
                     key={item.id}
                     value={item.id}
-                    className="bg-[#0B1630] text-white font-semibold"
+                    className="bg-[#08172E] text-white font-semibold"
                   >
                     {item.label}
                   </option>
@@ -659,10 +681,10 @@ export const PlatformOwnerConsole: React.FC = () => {
               switchActiveTenant(e.target.value);
               setApplyTargetTenantId(e.target.value);
             }}
-            className="w-full rounded-xl border border-sky-200/25 bg-[#0B1630] px-2.5 py-2 text-xs font-bold text-white cursor-pointer focus:outline-none focus:border-orange-400"
+            className="w-full rounded-xl border border-sky-200/25 bg-[#08172E] px-2.5 py-2 text-xs font-bold text-white cursor-pointer focus:outline-none focus:border-[#0078FF]/55"
           >
             {tenants.map((t) => (
-              <option key={t.id} value={t.id} className="bg-[#0B1630] text-white">
+              <option key={t.id} value={t.id} className="bg-[#08172E] text-white">
                 {t.companyName}
                 {t.id === FOUNDING_TENANT_ID ? ' (Founding)' : ''}
               </option>
@@ -684,7 +706,7 @@ export const PlatformOwnerConsole: React.FC = () => {
           return (
             <div
               key={group.key}
-              className="rounded-xl border border-sky-200/15 bg-[#0B1C32]/35 overflow-hidden"
+              className="rounded-xl border border-sky-200/15 bg-[#08172E]/35 overflow-hidden"
             >
               <button
                 type="button"
@@ -694,7 +716,7 @@ export const PlatformOwnerConsole: React.FC = () => {
               >
                 <span
                   className={`text-[10px] font-extrabold uppercase tracking-widest ${
-                    hasActiveItem ? 'text-orange-300' : 'text-sky-200/80'
+                    hasActiveItem ? 'text-[#4DA3FF]' : 'text-sky-200/80'
                   }`}
                 >
                   {group.label}
@@ -729,7 +751,7 @@ export const PlatformOwnerConsole: React.FC = () => {
                         onClick={() => selectOwnerSection(item.id)}
                         className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                           active
-                            ? 'bg-orange-500 text-white shadow-sm'
+                            ? 'bg-[#0078FF] text-white shadow-sm'
                             : 'text-sky-100/80 hover:bg-white/10 hover:text-white'
                         }`}
                       >
@@ -742,7 +764,7 @@ export const PlatformOwnerConsole: React.FC = () => {
                             className={`px-1.5 py-0.5 rounded-md font-mono text-[10px] font-extrabold shrink-0 ${
                               active
                                 ? 'bg-white/25 text-white'
-                                : 'bg-orange-500/25 text-orange-200'
+                                : 'bg-[#0078FF]/25 text-[#4DA3FF]'
                             }`}
                           >
                             {badgeCount}
@@ -814,25 +836,25 @@ export const PlatformOwnerConsole: React.FC = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search contractor name, slug, domain, or email..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl border border-sky-200/25 bg-[#0B1C32]/55 text-xs text-white placeholder:text-sky-100/50 focus:outline-none focus:border-orange-400"
+              className="w-full pl-9 pr-3 py-2 rounded-xl border border-sky-200/25 bg-[#08172E]/55 text-xs text-white placeholder:text-sky-100/50 focus:outline-none focus:border-[#0078FF]/55"
             />
           </div>
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as 'all' | LicenseStatus)}
-            className="rounded-xl border border-sky-200/25 bg-[#0B1C32]/55 px-3 py-2 text-xs font-bold text-white cursor-pointer"
+            className="rounded-xl border border-sky-200/25 bg-[#08172E]/55 px-3 py-2 text-xs font-bold text-white cursor-pointer"
           >
-            <option value="all" className="bg-[#0B1630]">All Statuses</option>
-            <option value="active" className="bg-[#0B1630]">Active</option>
-            <option value="trial" className="bg-[#0B1630]">Trial</option>
-            <option value="suspended" className="bg-[#0B1630]">Suspended</option>
+            <option value="all" className="bg-[#08172E]">All Statuses</option>
+            <option value="active" className="bg-[#08172E]">Active</option>
+            <option value="trial" className="bg-[#08172E]">Trial</option>
+            <option value="suspended" className="bg-[#08172E]">Suspended</option>
           </select>
         </div>
 
         <button
           type="button"
           onClick={() => setShowCreateForm((v) => !v)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           {showCreateForm ? 'Close Form' : 'Provision Contractor'}
@@ -900,10 +922,10 @@ export const PlatformOwnerConsole: React.FC = () => {
                 onChange={(e) => setNewPlan(e.target.value as LicensePlanTier)}
                 className={inputCls}
               >
-                <option value="starter" className="bg-[#0B1630]">Starter</option>
-                <option value="pro" className="bg-[#0B1630]">Pro</option>
-                <option value="enterprise" className="bg-[#0B1630]">Enterprise</option>
-                <option value="founder" className="bg-[#0B1630]">Founder</option>
+                <option value="starter" className="bg-[#08172E]">Starter</option>
+                <option value="pro" className="bg-[#08172E]">Pro</option>
+                <option value="enterprise" className="bg-[#08172E]">Enterprise</option>
+                <option value="founder" className="bg-[#08172E]">Founder</option>
               </select>
             </div>
             <div>
@@ -913,9 +935,9 @@ export const PlatformOwnerConsole: React.FC = () => {
                 onChange={(e) => setNewStatus(e.target.value as LicenseStatus)}
                 className={inputCls}
               >
-                <option value="active" className="bg-[#0B1630]">Active</option>
-                <option value="trial" className="bg-[#0B1630]">Trial</option>
-                <option value="suspended" className="bg-[#0B1630]">Suspended</option>
+                <option value="active" className="bg-[#08172E]">Active</option>
+                <option value="trial" className="bg-[#08172E]">Trial</option>
+                <option value="suspended" className="bg-[#08172E]">Suspended</option>
               </select>
             </div>
             <div>
@@ -939,7 +961,7 @@ export const PlatformOwnerConsole: React.FC = () => {
                 className={inputCls}
               >
                 {masterTemplates.map((tpl) => (
-                  <option key={tpl.id} value={tpl.id} className="bg-[#0B1630]">
+                  <option key={tpl.id} value={tpl.id} className="bg-[#08172E]">
                     {tpl.name}
                   </option>
                 ))}
@@ -1004,7 +1026,7 @@ export const PlatformOwnerConsole: React.FC = () => {
             <button
               type="submit"
               disabled={creatingTenant}
-              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#0078FF] hover:bg-[#0078FF] disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
             >
               <Check className="h-4 w-4" />
               {creatingTenant ? 'Provisioning...' : 'Create Contractor Environment'}
@@ -1023,7 +1045,7 @@ export const PlatformOwnerConsole: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-sky-200/20 bg-[#0B1C32]/50 text-[10px] font-bold uppercase tracking-wider text-sky-200/75">
+                <tr className="border-b border-sky-200/20 bg-[#08172E]/50 text-[10px] font-bold uppercase tracking-wider text-sky-200/75">
                   <th className="py-3 px-4">Contractor Business</th>
                   <th className="py-3 px-3">Domain &amp; Share Link</th>
                   <th className="py-3 px-3">License &amp; Seats</th>
@@ -1043,7 +1065,7 @@ export const PlatformOwnerConsole: React.FC = () => {
                           <div className="font-extrabold text-white flex items-center gap-2">
                             <span>{tenant.companyName}</span>
                             {tenant.id === FOUNDING_TENANT_ID && (
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-orange-300">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-[#4DA3FF]">
                                 · Founding
                               </span>
                             )}
@@ -1097,7 +1119,7 @@ export const PlatformOwnerConsole: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => launchTenantFieldVariant(tenant.id, 'full')}
-                            className="px-2.5 py-1.5 rounded-lg bg-orange-500/85 hover:bg-orange-500 text-white font-bold cursor-pointer"
+                            className="px-2.5 py-1.5 rounded-lg bg-[#0078FF]/85 hover:bg-[#0078FF] text-white font-bold cursor-pointer"
                             title="Launch Full Field App"
                           >
                             Full Field
@@ -1123,7 +1145,7 @@ export const PlatformOwnerConsole: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => setPendingDeleteTenant(tenant)}
-                              className="p-1.5 rounded-lg text-sky-200/70 hover:text-red-300 hover:bg-red-950/45 cursor-pointer align-middle"
+                              className="p-1.5 rounded-lg text-sky-200/70 hover:text-[#E6E6E6] hover:bg-[#08172E]/90 cursor-pointer align-middle"
                               title={`Delete subscriber ${tenant.companyName}`}
                             >
                               <Trash2 className="h-3.5 w-3.5 inline" />
@@ -1160,7 +1182,7 @@ export const PlatformOwnerConsole: React.FC = () => {
         <div className={`${glassCardCls} space-y-4`}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-widest text-orange-300">
+              <div className="text-[11px] font-bold uppercase tracking-widest text-[#4DA3FF]">
                 Founding Domain Cutover · IONOS DNS
               </div>
               <h2 className="text-base font-extrabold text-white mt-0.5">
@@ -1170,15 +1192,15 @@ export const PlatformOwnerConsole: React.FC = () => {
             <button
               type="button"
               onClick={() => void copyText(`https://${selectedDomain}/`, 'domain URL')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-200/25 bg-[#0B1C32]/55 hover:bg-white/10 text-xs font-bold text-sky-100 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-200/25 bg-[#08172E]/55 hover:bg-white/10 text-xs font-bold text-sky-100 cursor-pointer"
             >
-              <Copy className="h-3.5 w-3.5 text-orange-400" />
+              <Copy className="h-3.5 w-3.5 text-[#4DA3FF]" />
               https://{selectedDomain}/
             </button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-            <div className="rounded-xl border border-sky-200/20 bg-[#0B1C32]/45 p-4 space-y-1.5">
+            <div className="rounded-xl border border-sky-200/20 bg-[#08172E]/45 p-4 space-y-1.5">
               <div className="font-extrabold text-white">1. Map Custom Domain in Host</div>
               <p className="text-sky-100/80 leading-relaxed">
                 In your live deployment host (Google Cloud Run Domain Mappings or Firebase Hosting),
@@ -1187,7 +1209,7 @@ export const PlatformOwnerConsole: React.FC = () => {
                 exact A/AAAA and CNAME records.
               </p>
             </div>
-            <div className="rounded-xl border border-sky-200/20 bg-[#0B1C32]/45 p-4 space-y-1.5">
+            <div className="rounded-xl border border-sky-200/20 bg-[#08172E]/45 p-4 space-y-1.5">
               <div className="font-extrabold text-white">2. Update IONOS DNS Records</div>
               <p className="text-sky-100/80 leading-relaxed">
                 In IONOS Domains &amp; SSL → DNS, add the TXT verification record, set apex{' '}
@@ -1196,7 +1218,7 @@ export const PlatformOwnerConsole: React.FC = () => {
                 provisions automatically once DNS propagates.
               </p>
             </div>
-            <div className="rounded-xl border border-sky-200/20 bg-[#0B1C32]/45 p-4 space-y-1.5">
+            <div className="rounded-xl border border-sky-200/20 bg-[#08172E]/45 p-4 space-y-1.5">
               <div className="font-extrabold text-white">3. Authorize Firebase Auth</div>
               <p className="text-sky-100/80 leading-relaxed">
                 In Firebase Console → Authentication → Settings → Authorized Domains, add{' '}
@@ -1234,7 +1256,7 @@ export const PlatformOwnerConsole: React.FC = () => {
                 className={inputCls}
               >
                 {tenants.map((t) => (
-                  <option key={t.id} value={t.id} className="bg-[#0B1630]">
+                  <option key={t.id} value={t.id} className="bg-[#08172E]">
                     {t.companyName} ({t.slug})
                   </option>
                 ))}
@@ -1244,7 +1266,7 @@ export const PlatformOwnerConsole: React.FC = () => {
               <button
                 type="submit"
                 disabled={bindingBusy}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#0078FF] hover:bg-[#0078FF] disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 {bindingBusy ? 'Saving...' : 'Bind'}
@@ -1266,7 +1288,7 @@ export const PlatformOwnerConsole: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-sky-200/20 bg-[#0B1C32]/50 text-[10px] font-bold uppercase tracking-wider text-sky-200/75">
+                  <tr className="border-b border-sky-200/20 bg-[#08172E]/50 text-[10px] font-bold uppercase tracking-wider text-sky-200/75">
                     <th className="py-2.5 px-4">Hostname</th>
                     <th className="py-2.5 px-3">Routed Contractor</th>
                     <th className="py-2.5 px-3">Status</th>
@@ -1282,7 +1304,7 @@ export const PlatformOwnerConsole: React.FC = () => {
                         <span className="text-sky-200/65 font-mono"> · {b.tenantId}</span>
                       </td>
                       <td className="py-3 px-3">
-                        <span className="text-emerald-300 font-bold">
+                        <span className="text-[#4DA3FF] font-bold">
                           {b.active ? 'Active Route' : 'Inactive'}
                         </span>
                       </td>
@@ -1297,7 +1319,7 @@ export const PlatformOwnerConsole: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => void unbindDomain(b.hostname)}
-                          className="p-1.5 rounded-lg text-sky-200/70 hover:text-red-300 hover:bg-red-950/40 cursor-pointer align-middle"
+                          className="p-1.5 rounded-lg text-sky-200/70 hover:text-[#E6E6E6] hover:bg-[#08172E]/90 cursor-pointer align-middle"
                           title="Remove domain binding"
                         >
                           <Trash2 className="h-3.5 w-3.5 inline" />
@@ -1331,10 +1353,10 @@ export const PlatformOwnerConsole: React.FC = () => {
           <select
             value={applyTargetTenantId}
             onChange={(e) => setApplyTargetTenantId(e.target.value)}
-            className="rounded-xl border border-sky-200/25 bg-[#0B1C32]/65 px-3 py-2 text-xs font-bold text-white cursor-pointer"
+            className="rounded-xl border border-sky-200/25 bg-[#08172E]/65 px-3 py-2 text-xs font-bold text-white cursor-pointer"
           >
             {tenants.map((t) => (
-              <option key={t.id} value={t.id} className="bg-[#0B1630]">
+              <option key={t.id} value={t.id} className="bg-[#08172E]">
                 Target: {t.companyName}
               </option>
             ))}
@@ -1342,7 +1364,7 @@ export const PlatformOwnerConsole: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowTemplateForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             {showTemplateForm ? 'Close' : 'New Template'}
@@ -1406,7 +1428,7 @@ export const PlatformOwnerConsole: React.FC = () => {
                 max={85}
                 value={tplOverlay}
                 onChange={(e) => setTplOverlay(Number(e.target.value))}
-                className="mt-3 block w-full accent-orange-500"
+                className="mt-3 block w-full accent-[#0078FF]"
               />
             </label>
           </div>
@@ -1414,7 +1436,7 @@ export const PlatformOwnerConsole: React.FC = () => {
             <button
               type="submit"
               disabled={templateBusy}
-              className="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
             >
               {templateBusy ? 'Saving...' : 'Save Master Template'}
             </button>
@@ -1468,7 +1490,7 @@ export const PlatformOwnerConsole: React.FC = () => {
                     );
                   }
                 }}
-                className="flex-1 px-3 py-2 rounded-xl bg-orange-500/85 hover:bg-orange-500 text-white text-xs font-bold cursor-pointer"
+                className="flex-1 px-3 py-2 rounded-xl bg-[#0078FF]/85 hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
               >
                 Apply to Selected Tenant
               </button>
@@ -1476,7 +1498,7 @@ export const PlatformOwnerConsole: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void deleteMasterTemplate(tpl.id)}
-                  className="p-2 rounded-xl border border-sky-200/20 text-sky-200/70 hover:text-red-300 hover:bg-red-950/40 cursor-pointer"
+                  className="p-2 rounded-xl border border-sky-200/20 text-sky-200/70 hover:text-[#E6E6E6] hover:bg-[#08172E]/90 cursor-pointer"
                   title="Delete template"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -1502,7 +1524,7 @@ export const PlatformOwnerConsole: React.FC = () => {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <Database className="h-4 w-4 text-orange-400" />
+                <Database className="h-4 w-4 text-[#4DA3FF]" />
                 <h2 className="text-sm sm:text-base font-extrabold text-white">
                   Legacy Single-Tenant → Founding Tenant Data Migration
                 </h2>
@@ -1518,7 +1540,7 @@ export const PlatformOwnerConsole: React.FC = () => {
               type="button"
               disabled={migrating}
               onClick={() => void handleRunMigration()}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-bold cursor-pointer shrink-0"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0078FF] hover:bg-[#0078FF] disabled:opacity-50 text-white text-xs font-bold cursor-pointer shrink-0"
             >
               <RefreshCw className={`h-4 w-4 ${migrating ? 'animate-spin' : ''}`} />
               {migrating ? 'Migrating Data...' : 'Run Safe Legacy Migration'}
@@ -1526,14 +1548,14 @@ export const PlatformOwnerConsole: React.FC = () => {
           </div>
 
           {migrationError && (
-            <div className="rounded-xl border border-red-400/40 bg-red-950/55 px-4 py-3 text-xs text-red-200 font-semibold">
+            <div className="rounded-xl border border-[#4DA3FF]/40 bg-[#08172E]/90 px-4 py-3 text-xs text-[#E6E6E6] font-semibold">
               {migrationError}
             </div>
           )}
 
           {migrationReport && (
-            <div className="rounded-xl border border-emerald-400/35 bg-emerald-950/45 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-extrabold text-emerald-300">
+            <div className="rounded-xl border border-[#0078FF]/35 bg-[#08172E]/85 p-4 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-extrabold text-[#4DA3FF]">
                 <CheckCircle2 className="h-4 w-4" />
                 Migration Completed · {migrationReport.completedAt}
               </div>
@@ -1562,7 +1584,7 @@ export const PlatformOwnerConsole: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-            <div className="rounded-xl border border-sky-200/20 bg-[#0B1C32]/45 p-4 space-y-2">
+            <div className="rounded-xl border border-sky-200/20 bg-[#08172E]/45 p-4 space-y-2">
               <div className="font-extrabold text-white">Isolated Multi-Tenant Firestore Paths</div>
               <div className="font-mono text-[11px] text-sky-200/85 space-y-1">
                 <div>/tenants/{'{tenantId}'}/estimates</div>
@@ -1575,7 +1597,7 @@ export const PlatformOwnerConsole: React.FC = () => {
               </div>
             </div>
 
-            <div className="rounded-xl border border-sky-200/20 bg-[#0B1C32]/45 p-4 space-y-2.5">
+            <div className="rounded-xl border border-sky-200/20 bg-[#08172E]/45 p-4 space-y-2.5">
               <div className="font-extrabold text-white">
                 Google Play Store Privacy Policy Endpoint
               </div>
@@ -1587,9 +1609,9 @@ export const PlatformOwnerConsole: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void copyText(foundingPrivacyUrl, 'Play Store Privacy URL')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1C395B]/70 border border-sky-200/25 hover:bg-white/10 text-[11px] font-mono text-white cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#10284B]/70 border border-sky-200/25 hover:bg-white/10 text-[11px] font-mono text-white cursor-pointer"
                 >
-                  <Copy className="h-3.5 w-3.5 text-orange-400" />
+                  <Copy className="h-3.5 w-3.5 text-[#4DA3FF]" />
                   {foundingPrivacyUrl}
                 </button>
                 <button
@@ -1698,7 +1720,7 @@ export const PlatformOwnerConsole: React.FC = () => {
 
   return (
     <div
-      className="relative min-h-screen flex transition-colors duration-200"
+      className="relative h-dvh overflow-hidden flex transition-colors duration-200"
       style={{ backgroundColor: palette.bg, color: palette.textPrimary }}
     >
       {/* Fixed Live Theme Blueprint Background */}
@@ -1719,10 +1741,10 @@ export const PlatformOwnerConsole: React.FC = () => {
         />
       </div>
 
-      {/* Desktop Left Drop-Down Panel */}
+      {/* Locked Desktop Left Drop-Down Panel */}
       {!sidebarCollapsed && (
         <aside
-          className="relative z-20 hidden lg:flex w-72 shrink-0 backdrop-blur-md text-white sticky top-0 h-screen flex-col"
+          className="relative z-20 hidden lg:flex w-72 shrink-0 h-full backdrop-blur-md text-white flex-col"
           style={{
             background: palette.headerGradientCss,
             borderRight: `1px solid ${ColorHexCodec.hexWithAlpha(palette.outline, 0.55)}`,
@@ -1751,10 +1773,10 @@ export const PlatformOwnerConsole: React.FC = () => {
         </div>
       )}
 
-      {/* Main Unified Owner Workspace */}
-      <div className="relative z-10 flex-1 min-w-0 flex flex-col">
+      {/* Main Unified Owner Workspace (Locked Header + Independent Scrolling Cards Pane) */}
+      <div className="relative z-10 flex-1 min-w-0 flex flex-col h-full overflow-hidden">
         <header
-          className="sticky top-0 z-30 h-16 backdrop-blur-md px-3 sm:px-5 flex items-center justify-between gap-3 text-white"
+          className="shrink-0 z-30 h-16 backdrop-blur-md px-3 sm:px-5 flex items-center justify-between gap-3 text-white"
           style={{
             background: palette.headerGradientCss,
             borderBottom: `1px solid ${ColorHexCodec.hexWithAlpha(palette.outline, 0.55)}`,
@@ -1777,20 +1799,20 @@ export const PlatformOwnerConsole: React.FC = () => {
               aria-label={sidebarCollapsed ? 'Expand Left Owner Panel' : 'Collapse Left Owner Panel'}
             >
               {sidebarCollapsed ? (
-                <PanelLeftOpen className="h-4 w-4 text-orange-300" />
+                <PanelLeftOpen className="h-4 w-4 text-[#4DA3FF]" />
               ) : (
                 <PanelLeftClose className="h-4 w-4" />
               )}
             </button>
             <div className="flex items-center gap-2 text-xs sm:text-sm min-w-0">
-              <span className="text-orange-300 font-bold hidden sm:inline shrink-0">
+              <span className="font-nav-thdr text-[#4DA3FF] font-bold uppercase tracking-wider hidden sm:inline shrink-0">
                 Owner Platform
               </span>
-              <span className="text-sky-200/50 hidden sm:inline">/</span>
-              <h1 className="font-extrabold text-white truncate">
+              <span className="text-[#E6E6E6]/45 hidden sm:inline">/</span>
+              <h1 className="font-display-thdr font-bold uppercase tracking-wide text-white truncate">
                 {SECTION_LABELS[ownerSection] || 'Owner Dashboard'}
               </h1>
-              <span className="hidden xl:inline text-xs font-semibold text-sky-200/70 truncate">
+              <span className="hidden xl:inline text-xs font-semibold text-[#E6E6E6]/75 truncate">
                 · {activeTenant.companyName}
               </span>
             </div>
@@ -1800,7 +1822,7 @@ export const PlatformOwnerConsole: React.FC = () => {
             {/* Field App Phone <-> Desktop Quick Toggle in Owner Header */}
             {isFieldSection && (
               <div
-                className="inline-flex items-center rounded-lg border border-sky-200/25 bg-[#0B1E36]/80 p-0.5"
+                className="inline-flex items-center rounded-lg border border-sky-200/25 bg-[#08172E]/80 p-0.5"
                 role="group"
                 aria-label="Field App Viewport Toggle"
               >
@@ -1809,7 +1831,7 @@ export const PlatformOwnerConsole: React.FC = () => {
                   onClick={() => setFieldViewportMode('mobile')}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-extrabold transition-colors cursor-pointer ${
                     fieldViewportMode === 'mobile'
-                      ? 'bg-orange-500 text-white shadow-xs'
+                      ? 'bg-[#0078FF] text-white shadow-xs'
                       : 'text-sky-100/80 hover:text-white'
                   }`}
                 >
@@ -1821,7 +1843,7 @@ export const PlatformOwnerConsole: React.FC = () => {
                   onClick={() => setFieldViewportMode('desktop')}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-extrabold transition-colors cursor-pointer ${
                     fieldViewportMode === 'desktop'
-                      ? 'bg-orange-500 text-white shadow-xs'
+                      ? 'bg-[#0078FF] text-white shadow-xs'
                       : 'text-sky-100/80 hover:text-white'
                   }`}
                 >
@@ -1836,8 +1858,8 @@ export const PlatformOwnerConsole: React.FC = () => {
               onClick={() => selectOwnerSection('live_website')}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
                 ownerSection === 'live_website'
-                  ? 'border-orange-400 bg-orange-500 text-white'
-                  : 'border-sky-200/25 bg-[#0B1E36]/70 hover:bg-[#1C395B]/80 text-sky-100'
+                  ? 'border-[#0078FF]/55 bg-[#0078FF] text-white'
+                  : 'border-sky-200/25 bg-[#08172E]/70 hover:bg-[#10284B]/80 text-sky-100'
               }`}
             >
               <Globe className="h-3.5 w-3.5" />
@@ -1849,8 +1871,8 @@ export const PlatformOwnerConsole: React.FC = () => {
               onClick={() => selectOwnerSection('field_full')}
               className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
                 ownerSection === 'field_full'
-                  ? 'bg-orange-500 text-white ring-1 ring-orange-300'
-                  : 'bg-orange-500/85 hover:bg-orange-500 text-white'
+                  ? 'bg-[#0078FF] text-white ring-1 ring-[#0078FF]/60'
+                  : 'bg-[#0078FF]/85 hover:bg-[#0078FF] text-white'
               }`}
             >
               <Smartphone className="h-3.5 w-3.5" />
@@ -1872,22 +1894,29 @@ export const PlatformOwnerConsole: React.FC = () => {
         </header>
 
         <main
+          ref={ownerMainRef}
           className={
             isFullBleedSurface
-              ? 'flex-1 w-full p-2 sm:p-4'
-              : `${isOpsSection ? 'admin-translucent-canvas ' : ''}flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto`
+              ? 'flex-1 min-h-0 w-full overflow-hidden p-2 sm:p-3 flex flex-col'
+              : `${isOpsSection ? 'admin-translucent-canvas ' : ''}flex-1 min-h-0 overflow-y-auto overscroll-contain`
           }
         >
           <Suspense
             fallback={
               <div className="flex items-center justify-center py-16">
-                <div className="rounded-2xl bg-[#142746]/80 border border-[#244675] px-5 py-3 text-xs font-bold text-[#EAF2FF]">
+                <div className="rounded-2xl bg-[#10284B]/80 border border-[#2A4E7D] px-5 py-3 text-xs font-bold text-[#E6E6E6]">
                   Loading workspace module...
                 </div>
               </div>
             }
           >
-            {renderMainContent()}
+            {isFullBleedSurface ? (
+              renderMainContent()
+            ) : (
+              <div className="p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+                {renderMainContent()}
+              </div>
+            )}
           </Suspense>
         </main>
       </div>
@@ -1938,10 +1967,10 @@ const TenantInlineEditorRow: React.FC<{
   const [saving, setSaving] = useState(false);
 
   const cls =
-    'w-full rounded-lg border border-sky-200/25 bg-[#0B1C32]/70 px-2.5 py-1.5 text-xs text-white';
+    'w-full rounded-lg border border-sky-200/25 bg-[#08172E]/70 px-2.5 py-1.5 text-xs text-white';
 
   return (
-    <tr className="bg-[#0B1C32]/55">
+    <tr className="bg-[#08172E]/55">
       <td colSpan={4} className="p-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 items-end">
           <div>
@@ -1980,10 +2009,10 @@ const TenantInlineEditorRow: React.FC<{
               onChange={(e) => setPlanTier(e.target.value as LicensePlanTier)}
               className={cls}
             >
-              <option value="founder" className="bg-[#0B1630]">Founder</option>
-              <option value="starter" className="bg-[#0B1630]">Starter</option>
-              <option value="pro" className="bg-[#0B1630]">Pro</option>
-              <option value="enterprise" className="bg-[#0B1630]">Enterprise</option>
+              <option value="founder" className="bg-[#08172E]">Founder</option>
+              <option value="starter" className="bg-[#08172E]">Starter</option>
+              <option value="pro" className="bg-[#08172E]">Pro</option>
+              <option value="enterprise" className="bg-[#08172E]">Enterprise</option>
             </select>
           </div>
           <div>
@@ -1993,9 +2022,9 @@ const TenantInlineEditorRow: React.FC<{
               onChange={(e) => setLicenseStatus(e.target.value as LicenseStatus)}
               className={cls}
             >
-              <option value="active" className="bg-[#0B1630]">Active</option>
-              <option value="trial" className="bg-[#0B1630]">Trial</option>
-              <option value="suspended" className="bg-[#0B1630]">Suspended</option>
+              <option value="active" className="bg-[#08172E]">Active</option>
+              <option value="trial" className="bg-[#08172E]">Trial</option>
+              <option value="suspended" className="bg-[#08172E]">Suspended</option>
             </select>
           </div>
           <div>
@@ -2047,7 +2076,7 @@ const TenantInlineEditorRow: React.FC<{
                 setSaving(false);
               }
             }}
-            className="px-4 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+            className="px-4 py-1.5 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
           >
             {saving ? 'Saving...' : 'Save Subscriber Changes'}
           </button>

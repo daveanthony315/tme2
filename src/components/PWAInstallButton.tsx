@@ -33,11 +33,11 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
   const variantClasses: Record<PWAInstallVariant, string> = {
     glass:
-      'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-white/25 bg-white/10 hover:bg-white/20 text-white font-display-thdr font-bold text-xs uppercase tracking-[0.1em] transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+      'font-ui-thdr inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] border border-[#E6E6E6]/35 bg-[#10284B]/85 hover:border-[#0078FF] hover:bg-[#0078FF]/20 text-white font-semibold text-xs uppercase tracking-[0.08em] transition-colors whitespace-nowrap shrink-0 cursor-pointer',
     admin:
-      'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-300/35 bg-sky-500/20 hover:bg-sky-500/30 text-sky-100 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer',
+      'font-ui-thdr inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[#0078FF]/45 bg-[#0078FF]/18 hover:bg-[#0078FF]/30 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer',
     field:
-      'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-100 hover:bg-sky-500/30 text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer',
+      'font-ui-thdr inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[#0078FF]/20 border border-[#0078FF]/50 text-white hover:bg-[#0078FF]/32 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer',
   };
 
   const defaultLabel =
@@ -71,7 +71,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           onClick={() => setShowGuide(false)}
         >
           <div
-            className="w-full max-w-md rounded-2xl bg-[#152E4D]/92 backdrop-blur-md text-white p-6 shadow-2xl border border-sky-200/30"
+            className="w-full max-w-md rounded-[10px] bg-[#0B1F3B]/96 backdrop-blur-md text-white p-6 shadow-2xl border border-[#0078FF]/55"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -145,7 +145,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             <button
               type="button"
               onClick={() => setShowGuide(false)}
-              className="mt-5 w-full rounded-xl bg-[#F5832B] hover:bg-[#e4721d] py-2.5 text-sm font-bold text-white transition cursor-pointer"
+              className="mt-5 w-full rounded-[8px] thdr-btn-electric py-2.5 text-sm font-semibold text-white transition cursor-pointer"
             >
               Got It
             </button>
@@ -167,9 +167,9 @@ export const OfflineIndicator: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-16 md:bottom-4 left-4 z-50 flex items-center gap-2 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white shadow-lg border border-amber-400/50"
+      className="fixed bottom-16 md:bottom-4 left-4 z-50 flex items-center gap-2 rounded-[8px] bg-[#0B1F3B]/95 px-3.5 py-2 text-xs font-ui-thdr font-semibold text-white shadow-lg border border-[#0078FF]"
     >
-      <WifiOff className="h-3.5 w-3.5 shrink-0" />
+      <WifiOff className="h-3.5 w-3.5 shrink-0 text-[#4DA3FF]" />
       <span>Offline Mode — Saved data &amp; calculators remain available.</span>
     </div>
   );

@@ -163,7 +163,7 @@ export const AdminCrewHubSection: React.FC = () => {
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="text-xs font-semibold text-slate-500">Urgent Field Flags</div>
-          <div className="mt-1 font-mono text-2xl font-extrabold text-amber-600 tabular-nums">
+          <div className="mt-1 font-mono text-2xl font-extrabold text-[#4DA3FF] tabular-nums">
             {urgentMessages}
           </div>
           <div className="text-[11px] text-slate-500 mt-0.5">
@@ -182,7 +182,7 @@ export const AdminCrewHubSection: React.FC = () => {
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ClipboardCheck className="h-4 w-4 text-orange-500" />
+                <ClipboardCheck className="h-4 w-4 text-[#4DA3FF]" />
                 <h2 className="text-sm font-extrabold text-slate-900">
                   Assign Field Job Checklist
                 </h2>
@@ -300,7 +300,7 @@ export const AdminCrewHubSection: React.FC = () => {
               <button
                 type="submit"
                 disabled={savingChk}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 {savingChk ? 'Dispatching...' : 'Dispatch Checklist'}
@@ -357,13 +357,13 @@ export const AdminCrewHubSection: React.FC = () => {
                         <div>
                           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                             {chk.priority === 'urgent' && (
-                              <span className="inline-flex items-center gap-1 font-bold text-amber-700">
+                              <span className="inline-flex items-center gap-1 font-bold text-[#4DA3FF]">
                                 <AlertTriangle className="h-3.5 w-3.5" />
                                 Urgent
                               </span>
                             )}
                             {chk.projectName && (
-                              <span className="font-bold text-orange-600">{chk.projectName}</span>
+                              <span className="font-bold text-[#4DA3FF]">{chk.projectName}</span>
                             )}
                             <span>· Assigned: {chk.assignedTo}</span>
                             {chk.dueDate && (
@@ -382,7 +382,7 @@ export const AdminCrewHubSection: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => void deleteCrewChecklist(chk.id)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 cursor-pointer"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-[#E6E6E6] cursor-pointer"
                             title="Delete Checklist"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -393,7 +393,7 @@ export const AdminCrewHubSection: React.FC = () => {
                       <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
                         <div
                           className={`h-full transition-all ${
-                            chk.status === 'completed' ? 'bg-emerald-500' : 'bg-orange-500'
+                            chk.status === 'completed' ? 'bg-[#0078FF]' : 'bg-[#0078FF]'
                           }`}
                           style={{ width: `${pct}%` }}
                         />
@@ -408,7 +408,7 @@ export const AdminCrewHubSection: React.FC = () => {
                             className="w-full py-2 flex items-start gap-2.5 text-left hover:bg-slate-50 rounded px-1 cursor-pointer"
                           >
                             {item.done ? (
-                              <CheckSquare className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                              <CheckSquare className="h-4 w-4 text-[#4DA3FF] shrink-0 mt-0.5" />
                             ) : (
                               <Square className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
                             )}
@@ -421,7 +421,7 @@ export const AdminCrewHubSection: React.FC = () => {
                                 {item.label}
                               </div>
                               {item.done && item.completedBy && (
-                                <div className="text-[11px] text-emerald-700">
+                                <div className="text-[11px] text-[#4DA3FF]">
                                   Completed by {item.completedBy}
                                   {item.completedAt ? ` · ${item.completedAt}` : ''}
                                 </div>
@@ -452,7 +452,7 @@ export const AdminCrewHubSection: React.FC = () => {
             className="bg-white border border-slate-200 rounded-xl p-5 space-y-3"
           >
             <div className="flex items-center gap-2">
-              <MessageSquare className="h-4 w-4 text-orange-500" />
+              <MessageSquare className="h-4 w-4 text-[#4DA3FF]" />
               <h2 className="text-sm font-extrabold text-slate-900">Office-to-Crew Broadcast</h2>
             </div>
 
@@ -494,7 +494,7 @@ export const AdminCrewHubSection: React.FC = () => {
                     type="checkbox"
                     checked={msgPinned}
                     onChange={(e) => setMsgPinned(e.target.checked)}
-                    className="h-3.5 w-3.5 accent-orange-500"
+                    className="h-3.5 w-3.5 accent-[#0078FF]"
                   />
                   <span>Pin to top</span>
                 </label>
@@ -503,7 +503,7 @@ export const AdminCrewHubSection: React.FC = () => {
                     type="checkbox"
                     checked={msgUrgent}
                     onChange={(e) => setMsgUrgent(e.target.checked)}
-                    className="h-3.5 w-3.5 accent-orange-500"
+                    className="h-3.5 w-3.5 accent-[#0078FF]"
                   />
                   <span>Urgent</span>
                 </label>
@@ -548,7 +548,7 @@ export const AdminCrewHubSection: React.FC = () => {
                       <div className="text-xs text-slate-500">
                         <span className="font-bold text-slate-900">{msg.authorName}</span>
                         {' · '}
-                        <span className="font-semibold text-orange-600">
+                        <span className="font-semibold text-[#4DA3FF]">
                           {CREW_MESSAGE_CHANNEL_LABELS[msg.channel]}
                         </span>
                         {msg.projectName && ` · ${msg.projectName}`}
@@ -563,7 +563,7 @@ export const AdminCrewHubSection: React.FC = () => {
                           onClick={() => void toggleCrewMessagePinned(msg.id)}
                           className={`p-1 rounded cursor-pointer ${
                             msg.pinned
-                              ? 'text-orange-500'
+                              ? 'text-[#4DA3FF]'
                               : 'text-slate-400 hover:text-slate-700'
                           }`}
                           title={msg.pinned ? 'Unpin' : 'Pin to top'}
@@ -573,7 +573,7 @@ export const AdminCrewHubSection: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => void deleteCrewMessage(msg.id)}
-                          className="p-1 rounded text-slate-400 hover:text-red-600 cursor-pointer"
+                          className="p-1 rounded text-slate-400 hover:text-[#E6E6E6] cursor-pointer"
                           title="Delete message"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -583,9 +583,9 @@ export const AdminCrewHubSection: React.FC = () => {
                     {(msg.pinned || msg.urgent) && (
                       <div className="flex items-center gap-3 text-[11px] font-bold">
                         {msg.pinned && (
-                          <span className="text-orange-600">Pinned Announcement</span>
+                          <span className="text-[#4DA3FF]">Pinned Announcement</span>
                         )}
-                        {msg.urgent && <span className="text-amber-700">Urgent Flag</span>}
+                        {msg.urgent && <span className="text-[#4DA3FF]">Urgent Flag</span>}
                       </div>
                     )}
                     <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">

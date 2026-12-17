@@ -166,16 +166,16 @@ export const OwnerUserEditPanel: React.FC = () => {
   };
 
   const glassCardCls =
-    'rounded-2xl bg-[#10243E]/72 backdrop-blur-md border border-sky-200/25 p-5 sm:p-6 shadow-lg';
+    'rounded-2xl bg-[#10284B]/72 backdrop-blur-md border border-sky-200/25 p-5 sm:p-6 shadow-lg';
   const inputCls =
-    'w-full rounded-xl border border-sky-200/30 bg-[#0B1C32]/60 px-3 py-2 text-xs text-white placeholder:text-sky-100/50 focus:outline-none focus:border-orange-400';
+    'w-full rounded-xl border border-sky-200/30 bg-[#08172E]/60 px-3 py-2 text-xs text-white placeholder:text-sky-100/50 focus:outline-none focus:border-[#0078FF]/55';
 
   return (
     <div className="space-y-5">
       {/* Subscriber Selector + Field App Preview Buttons */}
       <div className={`${glassCardCls} flex flex-wrap items-center justify-between gap-4`}>
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-orange-300 text-[11px] font-extrabold uppercase tracking-[0.18em]">
+          <div className="flex items-center gap-2 text-[#4DA3FF] text-[11px] font-extrabold uppercase tracking-[0.18em]">
             <UserCog className="h-3.5 w-3.5" />
             <span>User Edit &amp; Role Governance</span>
           </div>
@@ -196,10 +196,10 @@ export const OwnerUserEditPanel: React.FC = () => {
               setEditingMemberUid(null);
               setEditingInviteId(null);
             }}
-            className="rounded-xl border border-sky-200/25 bg-[#0B1C32]/75 px-3.5 py-2 text-xs font-extrabold text-white cursor-pointer"
+            className="rounded-xl border border-sky-200/25 bg-[#08172E]/75 px-3.5 py-2 text-xs font-extrabold text-white cursor-pointer"
           >
             {tenants.map((t) => (
-              <option key={t.id} value={t.id} className="bg-[#0B1630]">
+              <option key={t.id} value={t.id} className="bg-[#08172E]">
                 {t.companyName} ({t.slug})
               </option>
             ))}
@@ -208,7 +208,7 @@ export const OwnerUserEditPanel: React.FC = () => {
           <button
             type="button"
             onClick={() => launchFieldAppVariant('full', activeTenant.slug, false)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
           >
             <Smartphone className="h-3.5 w-3.5" />
             Full Field App
@@ -237,7 +237,7 @@ export const OwnerUserEditPanel: React.FC = () => {
               onClick={() => void copyInstallLink('contractor_field')}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-sky-200/25 hover:bg-white/10 text-[11px] font-bold text-sky-100 cursor-pointer"
             >
-              <Copy className="h-3 w-3 text-orange-400" />
+              <Copy className="h-3 w-3 text-[#4DA3FF]" />
               Crew Link
             </button>
             <button
@@ -277,10 +277,10 @@ export const OwnerUserEditPanel: React.FC = () => {
               onChange={(e) => setNewRole(e.target.value as TenantMemberRole)}
               className={inputCls}
             >
-              <option value="contractor_field" className="bg-[#0B1630]">
+              <option value="contractor_field" className="bg-[#08172E]">
                 Employee Light (Field Crew)
               </option>
-              <option value="contractor_admin" className="bg-[#0B1630]">
+              <option value="contractor_admin" className="bg-[#08172E]">
                 Contractor Admin (Full)
               </option>
             </select>
@@ -289,7 +289,7 @@ export const OwnerUserEditPanel: React.FC = () => {
             <button
               type="submit"
               disabled={inviting}
-              className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#0078FF] hover:bg-[#0078FF] disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer"
             >
               <UserPlus className="h-3.5 w-3.5" />
               {inviting ? 'Adding...' : 'Add User'}
@@ -318,7 +318,7 @@ export const OwnerUserEditPanel: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-sky-200/20 bg-[#0B1C32]/50 text-[10px] font-bold uppercase tracking-wider text-sky-200/75">
+                <tr className="border-b border-sky-200/20 bg-[#08172E]/50 text-[10px] font-bold uppercase tracking-wider text-sky-200/75">
                   <th className="py-2.5 px-4">User &amp; Email</th>
                   <th className="py-2.5 px-3">Role / App Version</th>
                   <th className="py-2.5 px-3">Status</th>
@@ -337,7 +337,7 @@ export const OwnerUserEditPanel: React.FC = () => {
                               type="text"
                               value={editMemberName}
                               onChange={(e) => setEditMemberName(e.target.value)}
-                              className="w-full max-w-[220px] rounded-lg border border-orange-400/60 bg-[#0B1630] px-2.5 py-1 text-xs font-bold text-white"
+                              className="w-full max-w-[220px] rounded-lg border border-[#0078FF]/60 bg-[#08172E] px-2.5 py-1 text-xs font-bold text-white"
                               placeholder="Display name"
                             />
                             <div className="text-[11px] font-mono text-sky-200/70">{m.email}</div>
@@ -357,19 +357,19 @@ export const OwnerUserEditPanel: React.FC = () => {
                           <select
                             value={editMemberRole}
                             onChange={(e) => setEditMemberRole(e.target.value as TenantMemberRole)}
-                            className="rounded-lg border border-orange-400/60 bg-[#0B1630] px-2.5 py-1 text-xs font-bold text-white cursor-pointer"
+                            className="rounded-lg border border-[#0078FF]/60 bg-[#08172E] px-2.5 py-1 text-xs font-bold text-white cursor-pointer"
                           >
-                            <option value="contractor_field" className="bg-[#0B1630]">
+                            <option value="contractor_field" className="bg-[#08172E]">
                               Employee Light (Field Crew)
                             </option>
-                            <option value="contractor_admin" className="bg-[#0B1630]">
+                            <option value="contractor_admin" className="bg-[#08172E]">
                               Contractor Admin (Full)
                             </option>
                           </select>
                         ) : (
                           <span
                             className={`inline-flex items-center gap-1 font-bold ${
-                              m.role === 'contractor_admin' ? 'text-orange-300' : 'text-sky-300'
+                              m.role === 'contractor_admin' ? 'text-[#4DA3FF]' : 'text-sky-300'
                             }`}
                           >
                             {m.role === 'contractor_admin' ? (
@@ -392,14 +392,14 @@ export const OwnerUserEditPanel: React.FC = () => {
                               type="checkbox"
                               checked={editMemberActive}
                               onChange={(e) => setEditMemberActive(e.target.checked)}
-                              className="accent-orange-500 h-4 w-4"
+                              className="accent-[#0078FF] h-4 w-4"
                             />
                             {editMemberActive ? 'Active' : 'Paused'}
                           </label>
                         ) : (
                           <span
                             className={`font-bold ${
-                              m.active ? 'text-emerald-300' : 'text-amber-300'
+                              m.active ? 'text-[#4DA3FF]' : 'text-[#4DA3FF]'
                             }`}
                           >
                             {m.active ? 'Active' : 'Paused'}
@@ -414,7 +414,7 @@ export const OwnerUserEditPanel: React.FC = () => {
                               type="button"
                               disabled={savingMember}
                               onClick={() => void handleSaveMember(m.uid)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-[11px] font-bold cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-[11px] font-bold cursor-pointer"
                             >
                               <Check className="h-3 w-3" />
                               {savingMember ? 'Saving...' : 'Save'}
@@ -435,7 +435,7 @@ export const OwnerUserEditPanel: React.FC = () => {
                               onClick={() => startEditMember(m)}
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-sky-200/25 hover:bg-white/10 text-[11px] font-bold text-white cursor-pointer"
                             >
-                              <Pencil className="h-3 w-3 text-orange-400" />
+                              <Pencil className="h-3 w-3 text-[#4DA3FF]" />
                               Edit
                             </button>
                             <button
@@ -448,7 +448,7 @@ export const OwnerUserEditPanel: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => void revokeTenantMember(activeTenantId, m.uid)}
-                              className="p-1.5 rounded-lg text-sky-200/70 hover:text-red-300 hover:bg-red-950/40 cursor-pointer align-middle"
+                              className="p-1.5 rounded-lg text-sky-200/70 hover:text-[#E6E6E6] hover:bg-[#08172E]/90 cursor-pointer align-middle"
                               title="Revoke user access"
                             >
                               <Trash2 className="h-3.5 w-3.5 inline" />
@@ -495,17 +495,17 @@ export const OwnerUserEditPanel: React.FC = () => {
                           value={editInviteName}
                           onChange={(e) => setEditInviteName(e.target.value)}
                           placeholder="Display name"
-                          className="rounded-lg border border-orange-400/60 bg-[#0B1630] px-2.5 py-1 text-xs text-white"
+                          className="rounded-lg border border-[#0078FF]/60 bg-[#08172E] px-2.5 py-1 text-xs text-white"
                         />
                         <select
                           value={editInviteRole}
                           onChange={(e) => setEditInviteRole(e.target.value as TenantMemberRole)}
-                          className="rounded-lg border border-orange-400/60 bg-[#0B1630] px-2.5 py-1 text-xs font-bold text-white cursor-pointer"
+                          className="rounded-lg border border-[#0078FF]/60 bg-[#08172E] px-2.5 py-1 text-xs font-bold text-white cursor-pointer"
                         >
-                          <option value="contractor_field" className="bg-[#0B1630]">
+                          <option value="contractor_field" className="bg-[#08172E]">
                             Employee Light (Field Crew)
                           </option>
-                          <option value="contractor_admin" className="bg-[#0B1630]">
+                          <option value="contractor_admin" className="bg-[#08172E]">
                             Contractor Admin (Full)
                           </option>
                         </select>
@@ -517,11 +517,11 @@ export const OwnerUserEditPanel: React.FC = () => {
                           : 'Employee Light (Field Crew)'}{' '}
                         ·{' '}
                         {inv.status === 'claimed' ? (
-                          <span className="text-emerald-300 font-bold inline-flex items-center gap-1">
+                          <span className="text-[#4DA3FF] font-bold inline-flex items-center gap-1">
                             <CheckCircle2 className="h-3 w-3" /> Claimed
                           </span>
                         ) : (
-                          <span className="text-amber-300 font-bold">Pending Google Sign-In</span>
+                          <span className="text-[#4DA3FF] font-bold">Pending Google Sign-In</span>
                         )}
                       </div>
                     )}
@@ -534,7 +534,7 @@ export const OwnerUserEditPanel: React.FC = () => {
                           type="button"
                           disabled={savingInvite}
                           onClick={() => void handleSaveInvite(inv.id)}
-                          className="px-2.5 py-1 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-[11px] font-bold cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-[11px] font-bold cursor-pointer"
                         >
                           {savingInvite ? 'Saving...' : 'Save'}
                         </button>
@@ -555,7 +555,7 @@ export const OwnerUserEditPanel: React.FC = () => {
                               onClick={() => startEditInvite(inv)}
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-sky-200/25 hover:bg-white/10 text-[11px] font-bold text-white cursor-pointer"
                             >
-                              <Pencil className="h-3 w-3 text-orange-400" />
+                              <Pencil className="h-3 w-3 text-[#4DA3FF]" />
                               Edit
                             </button>
                             <button
@@ -570,7 +570,7 @@ export const OwnerUserEditPanel: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => void cancelTenantInvite(activeTenantId, inv.id)}
-                          className="p-1.5 rounded-lg text-sky-200/70 hover:text-red-300 hover:bg-red-950/40 cursor-pointer"
+                          className="p-1.5 rounded-lg text-sky-200/70 hover:text-[#E6E6E6] hover:bg-[#08172E]/90 cursor-pointer"
                           title="Delete invite"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -604,7 +604,7 @@ export const OwnerUserEditPanel: React.FC = () => {
               value={directorySearch}
               onChange={(e) => setDirectorySearch(e.target.value)}
               placeholder="Search email or tenant..."
-              className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-sky-200/25 bg-[#0B1C32]/65 text-xs text-white placeholder:text-sky-100/50 focus:outline-none focus:border-orange-400"
+              className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-sky-200/25 bg-[#08172E]/65 text-xs text-white placeholder:text-sky-100/50 focus:outline-none focus:border-[#0078FF]/55"
             />
           </div>
         </div>
@@ -635,8 +635,8 @@ export const OwnerUserEditPanel: React.FC = () => {
                         onClick={() => switchActiveTenant(tid)}
                         className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
                           tid === activeTenantId
-                            ? 'border-orange-400 bg-orange-500/25 text-orange-200'
-                            : 'border-sky-200/25 bg-[#0B1C32]/65 text-sky-100 hover:bg-white/10'
+                            ? 'border-[#0078FF]/55 bg-[#0078FF]/25 text-[#4DA3FF]'
+                            : 'border-sky-200/25 bg-[#08172E]/65 text-sky-100 hover:bg-white/10'
                         }`}
                       >
                         {tName} · {role === 'contractor_admin' ? 'Admin' : 'Light Crew'}

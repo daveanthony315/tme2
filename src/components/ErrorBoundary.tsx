@@ -38,13 +38,13 @@ export class ErrorBoundary extends React.Component<
     }
 
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="max-w-lg w-full bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
-          <div className="flex items-center gap-3 text-red-600">
-            <AlertTriangle className="h-6 w-6 shrink-0" />
-            <h1 className="text-lg font-bold text-slate-900">Something went wrong</h1>
+      <div className="min-h-screen bg-[#0B1F3B] thdr-blueprint-grid flex items-center justify-center p-6 text-white">
+        <div className="max-w-lg w-full thdr-surface-card p-6 space-y-4">
+          <div className="flex items-center gap-3 text-white">
+            <AlertTriangle className="h-6 w-6 shrink-0 text-[#4DA3FF]" />
+            <h1 className="font-display-thdr text-lg font-bold text-white">Something went wrong</h1>
           </div>
-          <p className="text-sm text-slate-600 leading-relaxed break-words">
+          <p className="text-sm text-[#E6E6E6] leading-relaxed break-words">
             {this.state.message}
           </p>
           <button
@@ -53,7 +53,7 @@ export class ErrorBoundary extends React.Component<
               this.setState({ hasError: false, message: '' });
               window.location.reload();
             }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[8px] thdr-btn-electric text-sm font-semibold cursor-pointer"
           >
             <RotateCcw className="h-4 w-4" />
             Reload Workspace

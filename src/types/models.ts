@@ -481,22 +481,25 @@ export const APP_THEME_PRESET_META: Record<
   { label: string; description: string; isDark: boolean; swatches: string[] }
 > = {
   [AppThemePreset.HOUSE_DR_STUDIO]: {
-    label: 'House DR Master',
-    description: 'Current flagship theme · Midnight Navy, Deep Blueprint, Electric Blue & Orange',
+    label: 'THDR Blueprint Master',
+    description:
+      'Authoritative THDR Theme Package · Midnight Navy (#0B1F3B), Electric Blue (#0078FF), Light Steel Gray (#E6E6E6) & White (#FFFFFF)',
     isDark: true,
-    swatches: ['#071329', '#142746', '#075BFF', '#FF8A24'],
+    swatches: ['#0B1F3B', '#0078FF', '#E6E6E6', '#FFFFFF'],
   },
   [AppThemePreset.ARCHITECT_REDLINE]: {
-    label: 'Architect Redline Sketch',
-    description: 'Drafting vellum paper, blueprint indigo ink, steel blue & redline crimson with sketch art',
+    label: 'THDR Light Steel Blueprint',
+    description:
+      'Brushed Light Steel Gray (#E6E6E6) & White (#FFFFFF) drafting surface with Midnight Navy (#0B1F3B) & Electric Blue (#0078FF) accents',
     isDark: false,
-    swatches: ['#EEF3F8', '#1B365D', '#4A709A', '#C8232C'],
+    swatches: ['#E6E6E6', '#FFFFFF', '#0B1F3B', '#0078FF'],
   },
   [AppThemePreset.MIDNIGHT_SLATE]: {
-    label: 'Midnight Charcoal',
-    description: 'Clean neutral dark charcoal slate for low glare',
+    label: 'THDR Deep Navy Steel',
+    description:
+      'Recessed Midnight Navy architectural blueprint variant with brushed steel surfaces & Electric Blue (#0078FF) illumination',
     isDark: true,
-    swatches: ['#10141A', '#1E242D', '#334155', '#FF8A24'],
+    swatches: ['#08172E', '#0B1F3B', '#E6E6E6', '#0078FF'],
   },
 };
 
@@ -513,29 +516,29 @@ export const APP_ACCENT_COLOR_META: Record<
   { label: string; primaryHex: string; secondaryHex: string }
 > = {
   [AppAccentColor.COPPER_ORANGE]: {
-    label: 'Construction Orange',
-    primaryHex: '#FF8A24',
-    secondaryHex: '#D96A16',
+    label: 'Electric Blue (Primary)',
+    primaryHex: '#0078FF',
+    secondaryHex: '#0052B8',
   },
   [AppAccentColor.ARCHITECT_REDLINE]: {
-    label: 'Redline Crimson',
-    primaryHex: '#C8232C',
-    secondaryHex: '#9E1820',
+    label: 'Steel Highlight',
+    primaryHex: '#4DA3FF',
+    secondaryHex: '#0078FF',
   },
   [AppAccentColor.ELECTRIC_CYAN]: {
-    label: 'Electric Blue',
-    primaryHex: '#075BFF',
-    secondaryHex: '#16A8FF',
+    label: 'Electric Blue (#0078FF)',
+    primaryHex: '#0078FF',
+    secondaryHex: '#0052B8',
   },
   [AppAccentColor.EMERALD_TEAL]: {
-    label: 'Success Green',
-    primaryHex: '#26B765',
-    secondaryHex: '#4CD486',
+    label: 'Ice Steel Blue',
+    primaryHex: '#3B95FF',
+    secondaryHex: '#0062D1',
   },
   [AppAccentColor.GOLD_AMBER]: {
-    label: 'Wood & Amber',
-    primaryHex: '#D9862B',
-    secondaryHex: '#FFD88A',
+    label: 'Brushed Steel (#E6E6E6)',
+    primaryHex: '#E6E6E6',
+    secondaryHex: '#B8C7DC',
   },
 };
 
@@ -557,9 +560,9 @@ export enum HeaderEmblemChoice {
 }
 
 export const HEADER_EMBLEM_LABELS: Record<HeaderEmblemChoice, string> = {
-  [HeaderEmblemChoice.DEFAULT_EMBLEM]: 'House DR Emblem',
-  [HeaderEmblemChoice.MASCOT_BADGE]: 'Mascot Badge',
-  [HeaderEmblemChoice.ARCHITECT_REDLINE_MASCOT]: 'Drafting Sketch Mascot',
+  [HeaderEmblemChoice.DEFAULT_EMBLEM]: 'THDR Emblem',
+  [HeaderEmblemChoice.MASCOT_BADGE]: 'Steel Badge',
+  [HeaderEmblemChoice.ARCHITECT_REDLINE_MASCOT]: 'Architectural Emblem',
   [HeaderEmblemChoice.FULL_LOCKUP]: 'Full Lockup',
   [HeaderEmblemChoice.CUSTOM]: 'Custom Upload',
   [HeaderEmblemChoice.HIDDEN]: 'Hidden',
@@ -575,8 +578,8 @@ export enum BrandLogoChoice {
 
 export const BRAND_LOGO_LABELS: Record<BrandLogoChoice, string> = {
   [BrandLogoChoice.DEFAULT_LOCKUP]: 'Full Brand Lockup',
-  [BrandLogoChoice.DEFAULT_EMBLEM]: 'House DR Emblem',
-  [BrandLogoChoice.MASCOT_BADGE]: 'Mascot Badge',
+  [BrandLogoChoice.DEFAULT_EMBLEM]: 'THDR Emblem',
+  [BrandLogoChoice.MASCOT_BADGE]: 'Steel Badge',
   [BrandLogoChoice.CUSTOM]: 'Custom Upload',
   [BrandLogoChoice.HIDDEN]: 'Hidden',
 };
@@ -589,9 +592,9 @@ export enum HeroBackdropChoice {
 }
 
 export const HERO_BACKDROP_LABELS: Record<HeroBackdropChoice, string> = {
-  [HeroBackdropChoice.DEFAULT_BLUEPRINT]: 'Blueprint Scene',
-  [HeroBackdropChoice.ARCHITECT_REDLINE]: 'Redline House Sketch',
-  [HeroBackdropChoice.GRADIENT_ONLY]: 'Clean Gradient',
+  [HeroBackdropChoice.DEFAULT_BLUEPRINT]: 'Midnight Blueprint Scene',
+  [HeroBackdropChoice.ARCHITECT_REDLINE]: 'Light Steel Drafting',
+  [HeroBackdropChoice.GRADIENT_ONLY]: 'Clean Navy Gradient',
   [HeroBackdropChoice.CUSTOM]: 'Custom Photo',
 };
 
@@ -605,9 +608,9 @@ export enum MascotSlotChoice {
 }
 
 export const MASCOT_SLOT_LABELS: Record<MascotSlotChoice, string> = {
-  [MascotSlotChoice.STANDING_MASCOT]: 'Standing Mascot',
-  [MascotSlotChoice.ARCHITECT_REDLINE]: 'Drafting Sketch Mascot',
-  [MascotSlotChoice.CIRCULAR_BADGE]: 'Circular Badge',
+  [MascotSlotChoice.STANDING_MASCOT]: 'THDR Emblem',
+  [MascotSlotChoice.ARCHITECT_REDLINE]: 'Architectural Mark',
+  [MascotSlotChoice.CIRCULAR_BADGE]: 'Steel Badge',
   [MascotSlotChoice.COMPANY_EMBLEM]: 'Company Emblem',
   [MascotSlotChoice.CUSTOM]: 'Custom Upload',
   [MascotSlotChoice.HIDDEN]: 'Hidden',
@@ -648,76 +651,76 @@ export interface PdfThemeColors {
 
 export const PDF_COLOR_THEME_META: Record<PdfColorTheme, PdfThemeColors> = {
   [PdfColorTheme.HOUSE_DR_SLATE]: {
-    label: 'House DR Master Blue',
-    primaryHex: '#075BFF',
-    deepHex: '#0B1F45',
-    steelHex: '#16A8FF',
-    skyHex: '#8CCBFF',
-    softGrayHex: '#EAF2FF',
-    accentHex: '#FF8A24',
+    label: 'THDR Blueprint Master',
+    primaryHex: '#0078FF',
+    deepHex: '#0B1F3B',
+    steelHex: '#4DA3FF',
+    skyHex: '#E6E6E6',
+    softGrayHex: '#E6E6E6',
+    accentHex: '#0078FF',
   },
   [PdfColorTheme.ARCHITECT_REDLINE]: {
-    label: 'Architect Redline Sketch',
-    primaryHex: '#1B365D',
-    deepHex: '#10233E',
-    steelHex: '#4A709A',
-    skyHex: '#DCE8F5',
-    softGrayHex: '#F2F6FA',
-    accentHex: '#C8232C',
+    label: 'THDR Light Steel Blueprint',
+    primaryHex: '#0B1F3B',
+    deepHex: '#08172E',
+    steelHex: '#2A4E7D',
+    skyHex: '#E6E6E6',
+    softGrayHex: '#F4F7FA',
+    accentHex: '#0078FF',
   },
   [PdfColorTheme.MATCH_ACTIVE_THEME]: {
     label: 'Match Active App Theme',
-    primaryHex: '#075BFF',
-    deepHex: '#0B1F45',
-    steelHex: '#16A8FF',
-    skyHex: '#8CCBFF',
-    softGrayHex: '#EAF2FF',
-    accentHex: '#FF8A24',
+    primaryHex: '#0078FF',
+    deepHex: '#0B1F3B',
+    steelHex: '#4DA3FF',
+    skyHex: '#E6E6E6',
+    softGrayHex: '#F2F5F9',
+    accentHex: '#0078FF',
   },
   [PdfColorTheme.MATCH_APP_ACCENT]: {
     label: 'Match App Accent',
-    primaryHex: '#075BFF',
-    deepHex: '#0B1F45',
-    steelHex: '#16A8FF',
-    skyHex: '#8CCBFF',
-    softGrayHex: '#EAF2FF',
-    accentHex: '#FF8A24',
+    primaryHex: '#0078FF',
+    deepHex: '#0B1F3B',
+    steelHex: '#4DA3FF',
+    skyHex: '#E6E6E6',
+    softGrayHex: '#F2F5F9',
+    accentHex: '#0078FF',
   },
   [PdfColorTheme.CLASSIC_NAVY]: {
-    label: 'Executive Navy',
-    primaryHex: '#1B365D',
-    deepHex: '#11243E',
-    steelHex: '#486D99',
-    skyHex: '#D5E3F3',
-    softGrayHex: '#EBEEF2',
-    accentHex: '#D97724',
+    label: 'Executive Midnight Navy',
+    primaryHex: '#0B1F3B',
+    deepHex: '#08172E',
+    steelHex: '#2A4E7D',
+    skyHex: '#E6E6E6',
+    softGrayHex: '#F2F5F9',
+    accentHex: '#0078FF',
   },
   [PdfColorTheme.CHARCOAL_ORANGE]: {
-    label: 'Charcoal & Orange',
-    primaryHex: '#2D323B',
-    deepHex: '#1C2026',
-    steelHex: '#626B7A',
-    skyHex: '#E2E6EC',
-    softGrayHex: '#F1F2F4',
-    accentHex: '#F5832B',
+    label: 'Steel & Electric Blue',
+    primaryHex: '#10284B',
+    deepHex: '#0B1F3B',
+    steelHex: '#2A4E7D',
+    skyHex: '#E6E6E6',
+    softGrayHex: '#F2F5F9',
+    accentHex: '#0078FF',
   },
   [PdfColorTheme.FOREST_TIMBER]: {
-    label: 'Sage & Timber',
-    primaryHex: '#3C5A3E',
-    deepHex: '#283E2A',
-    steelHex: '#6E8D63',
-    skyHex: '#DCE8D5',
-    softGrayHex: '#EEF1EC',
-    accentHex: '#A67C52',
+    label: 'Architectural Blueprint Steel',
+    primaryHex: '#16335D',
+    deepHex: '#0B1F3B',
+    steelHex: '#4DA3FF',
+    skyHex: '#E6E6E6',
+    softGrayHex: '#F2F5F9',
+    accentHex: '#0078FF',
   },
   [PdfColorTheme.MINIMAL_INK]: {
-    label: 'Clean Ink & Slate',
-    primaryHex: '#334155',
-    deepHex: '#1E293B',
-    steelHex: '#64748B',
-    skyHex: '#E2E8F0',
-    softGrayHex: '#F8FAFC',
-    accentHex: '#334155',
+    label: 'Clean Navy & Light Steel',
+    primaryHex: '#0B1F3B',
+    deepHex: '#08172E',
+    steelHex: '#2A4E7D',
+    skyHex: '#E6E6E6',
+    softGrayHex: '#FFFFFF',
+    accentHex: '#0078FF',
   },
 };
 
@@ -947,6 +950,7 @@ export interface AppSettings {
   pdfContractorSignatureLabel: string;
   pdfClientSignatureLabel: string;
   themeOverrides?: Record<string, ThemeBundleOverride>;
+  themeSchemaVersion?: number;
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -957,7 +961,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   companyAddress: '',
   companyLicense: '',
   themePreset: AppThemePreset.HOUSE_DR_STUDIO,
-  accentColor: AppAccentColor.COPPER_ORANGE,
+  accentColor: AppAccentColor.ELECTRIC_CYAN,
   customColorSchemes: [],
   activeCustomSchemeId: '',
   showBlueprintBackdrop: true,
@@ -987,11 +991,11 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   customBrandLogoPath: '',
   heroBackdropChoice: HeroBackdropChoice.DEFAULT_BLUEPRINT,
   customBackdropPath: '',
-  mascotChoice: MascotSlotChoice.STANDING_MASCOT,
+  mascotChoice: MascotSlotChoice.HIDDEN,
   customMascotPath: '',
-  homeMascotPosition: HeroMascotPosition.RIGHT,
+  homeMascotPosition: HeroMascotPosition.HIDDEN,
   showHomeHeroBanner: true,
-  backdropOpacityPct: 20,
+  backdropOpacityPct: 38,
   pdfColorTheme: PdfColorTheme.MATCH_ACTIVE_THEME,
   pdfLogoMode: PdfLogoMode.EMBLEM_AND_LOCKUP,
   customPdfLogoPath: '',
@@ -1016,6 +1020,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   pdfContractorSignatureLabel: 'Contractor',
   pdfClientSignatureLabel: 'Client',
   themeOverrides: {},
+  themeSchemaVersion: 2,
 };
 
 export function getActiveCustomScheme(settings: AppSettings): CustomColorScheme | null {
@@ -1038,7 +1043,7 @@ export function getStarterBundleForPreset(
   if (customScheme) {
     const hasUploadedBackdrop = Boolean(customScheme.uploadedBackdropPath?.trim());
     return {
-      accentColor: AppAccentColor.COPPER_ORANGE,
+      accentColor: AppAccentColor.ELECTRIC_CYAN,
       showBlueprintBackdrop: true,
       headerEmblemChoice: HeaderEmblemChoice.DEFAULT_EMBLEM,
       customHeaderEmblemPath: '',
@@ -1048,11 +1053,11 @@ export function getStarterBundleForPreset(
         ? HeroBackdropChoice.CUSTOM
         : HeroBackdropChoice.DEFAULT_BLUEPRINT,
       customBackdropPath: customScheme.uploadedBackdropPath ?? '',
-      mascotChoice: MascotSlotChoice.STANDING_MASCOT,
+      mascotChoice: MascotSlotChoice.HIDDEN,
       customMascotPath: '',
-      homeMascotPosition: HeroMascotPosition.RIGHT,
+      homeMascotPosition: HeroMascotPosition.HIDDEN,
       showHomeHeroBanner: true,
-      backdropOpacityPct: customScheme.isDark ? 24 : 68,
+      backdropOpacityPct: customScheme.isDark ? 34 : 52,
       pdfColorTheme: PdfColorTheme.MATCH_ACTIVE_THEME,
       pdfLogoMode: PdfLogoMode.EMBLEM_AND_LOCKUP,
       customPdfLogoPath: '',
@@ -1060,19 +1065,19 @@ export function getStarterBundleForPreset(
   }
   if (preset === AppThemePreset.ARCHITECT_REDLINE) {
     return {
-      accentColor: AppAccentColor.ARCHITECT_REDLINE,
+      accentColor: AppAccentColor.ELECTRIC_CYAN,
       showBlueprintBackdrop: true,
-      headerEmblemChoice: HeaderEmblemChoice.ARCHITECT_REDLINE_MASCOT,
+      headerEmblemChoice: HeaderEmblemChoice.DEFAULT_EMBLEM,
       customHeaderEmblemPath: '',
       brandLogoChoice: BrandLogoChoice.DEFAULT_LOCKUP,
       customBrandLogoPath: '',
       heroBackdropChoice: HeroBackdropChoice.ARCHITECT_REDLINE,
       customBackdropPath: '',
-      mascotChoice: MascotSlotChoice.ARCHITECT_REDLINE,
+      mascotChoice: MascotSlotChoice.HIDDEN,
       customMascotPath: '',
-      homeMascotPosition: HeroMascotPosition.RIGHT,
+      homeMascotPosition: HeroMascotPosition.HIDDEN,
       showHomeHeroBanner: true,
-      backdropOpacityPct: 68,
+      backdropOpacityPct: 56,
       pdfColorTheme: PdfColorTheme.MATCH_ACTIVE_THEME,
       pdfLogoMode: PdfLogoMode.EMBLEM_AND_LOCKUP,
       customPdfLogoPath: '',
@@ -1080,7 +1085,7 @@ export function getStarterBundleForPreset(
   }
   if (preset === AppThemePreset.MIDNIGHT_SLATE) {
     return {
-      accentColor: AppAccentColor.GOLD_AMBER,
+      accentColor: AppAccentColor.ELECTRIC_CYAN,
       showBlueprintBackdrop: true,
       headerEmblemChoice: HeaderEmblemChoice.DEFAULT_EMBLEM,
       customHeaderEmblemPath: '',
@@ -1088,18 +1093,18 @@ export function getStarterBundleForPreset(
       customBrandLogoPath: '',
       heroBackdropChoice: HeroBackdropChoice.DEFAULT_BLUEPRINT,
       customBackdropPath: '',
-      mascotChoice: MascotSlotChoice.STANDING_MASCOT,
+      mascotChoice: MascotSlotChoice.HIDDEN,
       customMascotPath: '',
-      homeMascotPosition: HeroMascotPosition.RIGHT,
+      homeMascotPosition: HeroMascotPosition.HIDDEN,
       showHomeHeroBanner: true,
-      backdropOpacityPct: 18,
+      backdropOpacityPct: 26,
       pdfColorTheme: PdfColorTheme.MATCH_ACTIVE_THEME,
       pdfLogoMode: PdfLogoMode.EMBLEM_AND_LOCKUP,
       customPdfLogoPath: '',
     };
   }
   return {
-    accentColor: AppAccentColor.COPPER_ORANGE,
+    accentColor: AppAccentColor.ELECTRIC_CYAN,
     showBlueprintBackdrop: true,
     headerEmblemChoice: HeaderEmblemChoice.DEFAULT_EMBLEM,
     customHeaderEmblemPath: '',
@@ -1107,11 +1112,11 @@ export function getStarterBundleForPreset(
     customBrandLogoPath: '',
     heroBackdropChoice: HeroBackdropChoice.DEFAULT_BLUEPRINT,
     customBackdropPath: '',
-    mascotChoice: MascotSlotChoice.STANDING_MASCOT,
+    mascotChoice: MascotSlotChoice.HIDDEN,
     customMascotPath: '',
-    homeMascotPosition: HeroMascotPosition.RIGHT,
+    homeMascotPosition: HeroMascotPosition.HIDDEN,
     showHomeHeroBanner: true,
-    backdropOpacityPct: 22,
+    backdropOpacityPct: 38,
     pdfColorTheme: PdfColorTheme.MATCH_ACTIVE_THEME,
     pdfLogoMode: PdfLogoMode.EMBLEM_AND_LOCKUP,
     customPdfLogoPath: '',
@@ -1219,48 +1224,48 @@ export function createStarterSchemeFromSettings(
         id: newId,
         name,
         isDark: true,
-        primaryHex: '#075BFF',
-        secondaryHex: '#16A8FF',
-        accentHex: accentMeta.primaryHex,
-        backgroundHex: '#071329',
-        surfaceHex: '#142746',
+        primaryHex: '#0078FF',
+        secondaryHex: '#4DA3FF',
+        accentHex: '#0078FF',
+        backgroundHex: '#0B1F3B',
+        surfaceHex: '#10284B',
         textPrimaryHex: '#FFFFFF',
-        textMutedHex: '#EAF2FF',
-        outlineHex: '#244675',
-        cardOpacityPct: 78,
-        navOpacityPct: 92,
+        textMutedHex: '#E6E6E6',
+        outlineHex: '#2A4E7D',
+        cardOpacityPct: 86,
+        navOpacityPct: 96,
       };
     case AppThemePreset.ARCHITECT_REDLINE:
       return {
         id: newId,
         name,
         isDark: false,
-        primaryHex: '#1B365D',
-        secondaryHex: '#4A709A',
-        accentHex: '#C8232C',
-        backgroundHex: '#EEF3F8',
+        primaryHex: '#0B1F3B',
+        secondaryHex: '#2A4E7D',
+        accentHex: '#0078FF',
+        backgroundHex: '#E6E6E6',
         surfaceHex: '#FFFFFF',
-        textPrimaryHex: '#0F223D',
-        textMutedHex: '#466180',
+        textPrimaryHex: '#0B1F3B',
+        textMutedHex: '#2A4E7D',
         outlineHex: '#8EA8C4',
         cardOpacityPct: 92,
-        navOpacityPct: 95,
+        navOpacityPct: 96,
       };
     case AppThemePreset.MIDNIGHT_SLATE:
       return {
         id: newId,
         name,
         isDark: true,
-        primaryHex: '#2F5D8A',
-        secondaryHex: accentMeta.secondaryHex,
+        primaryHex: '#0078FF',
+        secondaryHex: '#4DA3FF',
         accentHex: accentMeta.primaryHex,
-        backgroundHex: '#1D2229',
-        surfaceHex: '#282F38',
+        backgroundHex: '#08172E',
+        surfaceHex: '#10284B',
         textPrimaryHex: '#FFFFFF',
-        textMutedHex: '#C5CCD6',
-        outlineHex: '#5E8FB9',
-        cardOpacityPct: 76,
-        navOpacityPct: 85,
+        textMutedHex: '#E6E6E6',
+        outlineHex: '#2A4E7D',
+        cardOpacityPct: 86,
+        navOpacityPct: 95,
       };
   }
 }

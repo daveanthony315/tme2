@@ -94,7 +94,7 @@ export const AdminDashboardSection: React.FC = () => {
       {!user && (
         <div className="bg-slate-900 text-white rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-slate-800">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-orange-400">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#4DA3FF]">
               <Cloud className="h-4 w-4" />
               <span>Local Preview Mode</span>
             </div>
@@ -107,7 +107,7 @@ export const AdminDashboardSection: React.FC = () => {
             type="button"
             disabled={authBusy}
             onClick={() => void signIn()}
-            className="px-4 py-2.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-4 py-2.5 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
           >
             {authBusy ? 'Connecting...' : 'Sign In with Google'}
           </button>
@@ -119,14 +119,14 @@ export const AdminDashboardSection: React.FC = () => {
         <div className="thdr-top-card bg-white border border-slate-200 rounded-xl p-5">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>Approved Revenue</span>
-            <DollarSign className="h-4 w-4 text-emerald-600" />
+            <DollarSign className="h-4 w-4 text-[#4DA3FF]" />
           </div>
           <div className="font-mono text-2xl font-extrabold text-slate-900 tabular-nums mt-2">
             {EstimatorEngine.formatMoney(metrics.approvedRevenue, cur)}
           </div>
           <div className="mt-2 flex items-center justify-between text-xs">
             <span className="text-slate-500">Win rate</span>
-            <span className="font-mono font-bold text-emerald-700 tabular-nums">
+            <span className="font-mono font-bold text-[#4DA3FF] tabular-nums">
               {metrics.winRate}%
             </span>
           </div>
@@ -135,7 +135,7 @@ export const AdminDashboardSection: React.FC = () => {
         <div className="thdr-top-card bg-white border border-slate-200 rounded-xl p-5">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>Expenses & Crew Labor</span>
-            <TrendingUp className="h-4 w-4 text-red-600" />
+            <TrendingUp className="h-4 w-4 text-[#E6E6E6]" />
           </div>
           <div className="font-mono text-2xl font-extrabold text-slate-900 tabular-nums mt-2">
             {EstimatorEngine.formatMoney(metrics.totalCosts, cur)}
@@ -144,7 +144,7 @@ export const AdminDashboardSection: React.FC = () => {
             <span className="text-slate-500">Net Profit ({metrics.marginPct}%)</span>
             <span
               className={`font-mono font-bold tabular-nums ${
-                metrics.netProfit >= 0 ? 'text-emerald-700' : 'text-red-600'
+                metrics.netProfit >= 0 ? 'text-[#4DA3FF]' : 'text-[#E6E6E6]'
               }`}
             >
               {EstimatorEngine.formatMoney(metrics.netProfit, cur)}
@@ -155,7 +155,7 @@ export const AdminDashboardSection: React.FC = () => {
         <div className="thdr-top-card bg-white border border-slate-200 rounded-xl p-5">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>Open Pipeline</span>
-            <FileCheck2 className="h-4 w-4 text-amber-600" />
+            <FileCheck2 className="h-4 w-4 text-[#4DA3FF]" />
           </div>
           <div className="font-mono text-2xl font-extrabold text-slate-900 tabular-nums mt-2">
             {EstimatorEngine.formatMoney(metrics.openPipeline, cur)}
@@ -178,7 +178,7 @@ export const AdminDashboardSection: React.FC = () => {
           </div>
           <div className="mt-2 flex items-center justify-between text-xs">
             <span className="text-slate-500">CRM Clients · New Leads</span>
-            <span className="font-mono font-bold text-orange-600 tabular-nums">
+            <span className="font-mono font-bold text-[#4DA3FF] tabular-nums">
               {customers.length} · {metrics.newLeadsCount} new
             </span>
           </div>
@@ -194,7 +194,7 @@ export const AdminDashboardSection: React.FC = () => {
               startNewEstimate(null);
               setAdminSection('estimate_builder');
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             New Estimate
@@ -204,7 +204,7 @@ export const AdminDashboardSection: React.FC = () => {
             onClick={() => setMode('field_app')}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
           >
-            <Smartphone className="h-3.5 w-3.5 text-orange-400" />
+            <Smartphone className="h-3.5 w-3.5 text-[#4DA3FF]" />
             Open Streamlined Field App
           </button>
           <button
@@ -231,7 +231,7 @@ export const AdminDashboardSection: React.FC = () => {
             onClick={() => void syncLocalDataToCloud()}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
           >
-            <Cloud className="h-3.5 w-3.5 text-emerald-600" />
+            <Cloud className="h-3.5 w-3.5 text-[#4DA3FF]" />
             {cloudSyncState === 'syncing' ? 'Syncing...' : 'Push Local Records to Cloud'}
           </button>
         )}
@@ -252,7 +252,7 @@ export const AdminDashboardSection: React.FC = () => {
             <button
               type="button"
               onClick={() => setAdminSection('saved_estimates')}
-              className="inline-flex items-center gap-1 text-xs font-bold text-orange-600 hover:text-orange-700 cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-bold text-[#4DA3FF] hover:text-[#4DA3FF] cursor-pointer"
             >
               View All
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -304,11 +304,11 @@ export const AdminDashboardSection: React.FC = () => {
                         <span
                           className={`inline-flex px-2 py-0.5 rounded font-bold uppercase text-[10px] ${
                             doc.status === ProposalStatus.APPROVED
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              ? 'bg-[#0078FF]/15 text-[#4DA3FF] border border-[#0078FF]/55'
                               : doc.status === ProposalStatus.SENT
-                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                ? 'bg-[#0078FF]/15 text-[#4DA3FF] border border-[#0078FF]/55'
                                 : doc.status === ProposalStatus.DECLINED
-                                  ? 'bg-red-50 text-red-700 border border-red-200'
+                                  ? 'bg-[#10284B]/80 text-[#E6E6E6] border border-[#4DA3FF]/55'
                                   : 'bg-slate-100 text-slate-700 border border-slate-200'
                           }`}
                         >
@@ -325,7 +325,7 @@ export const AdminDashboardSection: React.FC = () => {
                             loadSavedProposal(doc, false);
                             setAdminSection('estimate_builder');
                           }}
-                          className="text-orange-600 hover:text-orange-700 font-bold cursor-pointer"
+                          className="text-[#4DA3FF] hover:text-[#4DA3FF] font-bold cursor-pointer"
                         >
                           Refine
                         </button>
@@ -348,13 +348,13 @@ export const AdminDashboardSection: React.FC = () => {
         <div className="xl:col-span-4 bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
           <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Inbox className="h-4 w-4 text-orange-500" />
+              <Inbox className="h-4 w-4 text-[#4DA3FF]" />
               <h2 className="text-sm font-extrabold text-slate-900">Website Quote Leads</h2>
             </div>
             <button
               type="button"
               onClick={() => setAdminSection('leads')}
-              className="text-xs font-bold text-orange-600 hover:text-orange-700 cursor-pointer"
+              className="text-xs font-bold text-[#4DA3FF] hover:text-[#4DA3FF] cursor-pointer"
             >
               Manage
             </button>
@@ -374,7 +374,7 @@ export const AdminDashboardSection: React.FC = () => {
                 <div key={lead.id} className="p-4 space-y-1.5 hover:bg-slate-50/70">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-900 truncate">{lead.name}</span>
-                    <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-orange-50 text-orange-700 border border-orange-200">
+                    <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#0078FF]/15 text-[#4DA3FF] border border-[#0078FF]/55">
                       {lead.status}
                     </span>
                   </div>

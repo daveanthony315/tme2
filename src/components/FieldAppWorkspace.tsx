@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { useCloudPlatform } from '../context/CloudPlatformContext';
 import { useEstimator } from '../context/EstimatorContext';
-import { DEFAULT_BRAND_EMBLEM } from '../domain/brandDefaults';
+import { DEFAULT_BRAND_AUTH_LOADING_BG, DEFAULT_BRAND_EMBLEM } from '../domain/brandDefaults';
 import {
   BlueprintBackdrop,
   PdfPreviewModal,
@@ -158,6 +158,9 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
     }, 350);
   }, []);
 
+  const fieldMainRef = useRef<HTMLElement | null>(null);
+  const isCrewLightGuard = isFieldUser || fieldAppVariant === 'employee_light';
+
   // Always initially open the Field App in Mobile (Phone) View and Business Dashboard
   useEffect(() => {
     setFieldViewportMode('mobile');
@@ -172,6 +175,25 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
     // Run once when the Field App shell mounts
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Keep active route in sync if toggled into Employee Light mode from an admin-only screen
+  useEffect(() => {
+    if (!isCrewLightGuard) return;
+    if (
+      route === 'proposals' ||
+      route === 'proposal_builder' ||
+      route === 'google_workspace' ||
+      route === 'price_book' ||
+      route === 'settings'
+    ) {
+      setRoute('home');
+    }
+  }, [isCrewLightGuard, route, setRoute]);
+
+  // Reset main scroll container to top whenever switching Field App screens
+  useEffect(() => {
+    fieldMainRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+  }, [route]);
 
   // Play one full 3-second GIF cycle once loaded (and authReady) for standalone launch
   useEffect(() => {
@@ -205,41 +227,47 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
     if (!user) {
       return (
         <BlueprintBackdrop contained={embeddedInOwner}>
-          <div className="flex-1 flex flex-col items-center justify-center p-5 gap-4">
-            <div className="w-full max-w-md rounded-3xl bg-[#142746]/78 backdrop-blur-md border border-[#244675] p-7 space-y-5 shadow-2xl text-white">
+          <div className="relative flex-1 flex flex-col items-center justify-center p-5 gap-4 overflow-hidden">
+            <img
+              src={DEFAULT_BRAND_AUTH_LOADING_BG}
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center opacity-35"
+            />
+            <div className="thdr-top-card relative z-10 w-full max-w-md rounded-[10px] p-7 space-y-5 shadow-2xl text-white">
               <div className="flex items-center gap-3.5">
                 {isStandaloneFieldLaunch ? (
                   <img
                     src={fieldBrandEmblem}
                     alt={activeTenant.companyName}
-                    className="h-14 w-14 rounded-2xl object-contain bg-[#0B1F45] border border-[#244675] p-1.5 shrink-0"
+                    className="h-14 w-14 rounded-[8px] object-contain bg-[#0B1F3B] border border-[#2A4E7D] p-1.5 shrink-0"
                   />
                 ) : (
-                  <div className="h-11 w-11 rounded-2xl bg-[#075BFF]/20 border border-[#16A8FF]/50 flex items-center justify-center text-[#16A8FF] shrink-0">
+                  <div className="h-11 w-11 rounded-[8px] bg-[#0078FF]/20 border border-[#0078FF]/55 flex items-center justify-center text-[#4DA3FF] shrink-0">
                     <Lock className="h-5 w-5" />
                   </div>
                 )}
                 <div className="min-w-0">
-                  <div className="text-[11px] font-bold uppercase tracking-widest text-[#FF8A24]">
+                  <div className="font-nav-thdr text-[11px] font-semibold uppercase tracking-widest text-[#4DA3FF]">
                     {isStandaloneFieldLaunch ? 'Standalone Field App' : 'Contractor Field App'}
                   </div>
-                  <h1 className="text-lg font-extrabold text-white truncate">
+                  <h1 className="font-display-thdr text-lg font-bold text-white uppercase truncate">
                     {activeTenant.companyName}
                   </h1>
                   {isStandaloneFieldLaunch && (
-                    <p className="text-[11px] text-[#8CCBFF] truncate">
+                    <p className="text-[11px] text-[#E6E6E6]/85 truncate">
                       THDR EZ Estimator · Contractor Estimating Suite
                     </p>
                   )}
                 </div>
               </div>
-              <p className="text-xs text-[#EAF2FF]/85 leading-relaxed">
+              <p className="text-xs text-[#E6E6E6]/88 leading-relaxed">
                 Sign in with your invited Google account to access job-site estimating, room
                 measurements, Crew Hub checklists &amp; messages, material calculators, and field
                 shift time logging.
               </p>
               {authError && (
-                <div className="rounded-xl border border-[#EF4444]/50 bg-[#EF4444]/15 px-3.5 py-2.5 text-xs text-red-100 font-semibold">
+                <div className="rounded-[8px] border border-[#E6E6E6]/45 bg-[#10284B] px-3.5 py-2.5 text-xs text-white font-semibold">
                   {authError}
                 </div>
               )}
@@ -248,16 +276,16 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
                   type="button"
                   disabled={authBusy}
                   onClick={() => void signIn()}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#FF8A24] hover:bg-[#D96A16] disabled:opacity-50 text-white text-xs font-extrabold tracking-wide cursor-pointer shadow-lg transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-[8px] thdr-btn-electric disabled:opacity-50 font-nav-thdr text-xs font-semibold uppercase tracking-wider cursor-pointer"
                 >
                   <LogIn className="h-4 w-4" />
                   {authBusy ? 'Signing In...' : 'Crew & Contractor Google Sign-In'}
                 </button>
 
                 {isStandaloneFieldLaunch ? (
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#244675]">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] text-[#8CCBFF] font-semibold">
-                      <Smartphone className="h-3.5 w-3.5 text-[#16A8FF] shrink-0" />
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#2A4E7D]">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] text-[#E6E6E6] font-semibold">
+                      <Smartphone className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
                       Add to phone home screen
                     </span>
                     <PWAInstallButton variant="field" />
@@ -266,7 +294,7 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={() => setMode('platform_owner')}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#244675] bg-[#0B1F45]/80 hover:border-[#16A8FF] text-[#EAF2FF] text-xs font-bold cursor-pointer transition-colors"
+                    className="w-full px-4 py-2.5 rounded-[8px] thdr-btn-steel font-nav-thdr text-xs font-semibold cursor-pointer"
                   >
                     Back to Owner Dashboard
                   </button>
@@ -281,20 +309,28 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
     if (!isVerifiedContractor) {
       return (
         <BlueprintBackdrop contained={embeddedInOwner}>
-          <div className="flex-1 flex flex-col items-center justify-center p-5 gap-4">
-            <div className="w-full max-w-md rounded-3xl bg-[#142746]/78 backdrop-blur-md border border-[#244675] p-7 space-y-4 shadow-2xl text-white">
+          <div className="relative flex-1 flex flex-col items-center justify-center p-5 gap-4 overflow-hidden">
+            <img
+              src={DEFAULT_BRAND_AUTH_LOADING_BG}
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center opacity-35"
+            />
+            <div className="thdr-top-card relative z-10 w-full max-w-md rounded-[10px] p-7 space-y-4 shadow-2xl text-white">
               <div className="flex items-center gap-3">
-                <div className="h-11 w-11 rounded-2xl bg-[#FF8A24]/20 border border-[#FF8A24]/50 flex items-center justify-center text-[#FF8A24] shrink-0">
+                <div className="h-11 w-11 rounded-[8px] bg-[#0078FF]/20 border border-[#0078FF]/55 flex items-center justify-center text-[#4DA3FF] shrink-0">
                   <Lock className="h-5 w-5" />
                 </div>
                 <div>
-                  <div className="text-[11px] font-bold uppercase tracking-widest text-[#FF8A24]">
+                  <div className="font-nav-thdr text-[11px] font-semibold uppercase tracking-widest text-[#4DA3FF]">
                     Invitation Required
                   </div>
-                  <h1 className="text-lg font-extrabold text-white">Workspace Access Pending</h1>
+                  <h1 className="font-display-thdr text-lg font-bold text-white uppercase">
+                    Workspace Access Pending
+                  </h1>
                 </div>
               </div>
-              <p className="text-xs text-[#EAF2FF]/85 leading-relaxed">
+              <p className="text-xs text-[#E6E6E6]/88 leading-relaxed">
                 Signed in as <span className="font-mono font-bold text-white">{user.email}</span>.
                 Ask your Contractor Admin on{' '}
                 <span className="font-bold text-white">{activeTenant.companyName}</span> to invite
@@ -304,7 +340,7 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => void signOut()}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF8A24] hover:bg-[#D96A16] text-white text-xs font-bold cursor-pointer transition-colors"
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[8px] thdr-btn-electric font-nav-thdr text-xs font-semibold uppercase tracking-wider cursor-pointer"
                 >
                   <LogOut className="h-4 w-4" />
                   Switch Google Account
@@ -428,18 +464,20 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
   const showPhoneSimulatorFrame = isMobileView && isDesktopPreviewDevice;
 
   const renderInnerApp = () => (
-    <BlueprintBackdrop contained={embeddedInOwner || showPhoneSimulatorFrame}>
-      {/* Compact Field App Control Strip — guaranteed single row on Phone View */}
-      <div
-        className={`w-full border-b flex items-center justify-between text-[11px] font-bold ${
-          isMobileView ? 'flex-nowrap gap-1.5 px-2.5 py-1.5' : 'flex-wrap gap-2 px-3 py-1.5'
-        }`}
-        style={{
-          backgroundColor: palette.bg,
-          borderColor: palette.outline,
-          color: palette.textMuted,
-        }}
-      >
+    <BlueprintBackdrop contained={embeddedInOwner || showPhoneSimulatorFrame} lockedViewport>
+      {/* Locked Top Chrome: Control Strip + Brand Header + Optional Secondary Strip */}
+      <div className="shrink-0 z-30">
+        {/* Compact Field App Control Strip — guaranteed single row on Phone View */}
+        <div
+          className={`w-full border-b flex items-center justify-between text-[11px] font-bold ${
+            isMobileView ? 'flex-nowrap gap-1.5 px-2.5 py-1.5' : 'flex-wrap gap-2 px-3 py-1.5'
+          }`}
+          style={{
+            backgroundColor: palette.bg,
+            borderColor: palette.outline,
+            color: palette.textMuted,
+          }}
+        >
         {isMobileView ? (
           <div className="flex items-center gap-1.5 min-w-0 shrink-0">
             {renderViewportToggle()}
@@ -487,12 +525,12 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
               className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border whitespace-nowrap cursor-pointer transition-colors"
               style={{
                 backgroundColor: palette.isDark
-                  ? '#0B2A4F'
+                  ? '#10284B'
                   : ColorHexCodec.hexWithAlpha(palette.primary, 0.1),
                 borderColor: palette.isDark
-                  ? 'rgba(22, 168, 255, 0.45)'
+                  ? 'rgba(0, 120, 255, 0.55)'
                   : palette.outline,
-                color: palette.isDark ? '#8CCBFF' : palette.primary,
+                color: palette.isDark ? '#E6E6E6' : palette.primary,
               }}
               title={
                 fieldAppVariant === 'employee_light'
@@ -634,12 +672,14 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
         </div>
       )}
 
-      <div className="flex flex-1 min-h-0">
-        {/* Desktop Navigation Rail — shown ONLY in Desktop Site View */}
+      </div>
+
+      <div className="flex flex-1 min-h-0 overflow-hidden">
+        {/* Locked Desktop Navigation Rail — shown ONLY in Desktop Site View */}
         {!isMobileView && (
           <aside
             aria-label="Desktop Field App Navigation"
-            className="flex w-44 lg:w-52 shrink-0 flex-col gap-1.5 border-r p-2.5 backdrop-blur-md sticky top-0 self-start min-h-[calc(100vh-140px)]"
+            className="flex w-44 lg:w-52 shrink-0 flex-col gap-1.5 border-r p-2.5 backdrop-blur-md h-full overflow-y-auto"
             style={{
               backgroundColor: navBg,
               borderColor: palette.outline,
@@ -658,7 +698,7 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
                   onClick={() =>
                     item.route === 'estimator' ? openEstimateWorkspace() : setRoute(item.route)
                   }
-                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs lg:text-sm font-bold transition-all cursor-pointer"
+                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs lg:text-sm font-bold transition-all cursor-pointer shrink-0"
                   style={{
                     background: active
                       ? `linear-gradient(90deg, ${palette.primary} 0%, ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.9)} 100%)`
@@ -678,17 +718,22 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
           </aside>
         )}
 
-        {/* Main Scroll Content */}
-        <main className={`thdr-safe-main flex-1 min-w-0 ${isMobileView ? 'pb-4' : ''}`}>
+        {/* Independent Main Scroll Content (Cards scroll here while chrome stays locked) */}
+        <main
+          ref={fieldMainRef}
+          className={`thdr-safe-main flex-1 min-w-0 h-full overflow-y-auto overscroll-contain ${
+            isMobileView ? 'pb-4' : ''
+          }`}
+        >
           {renderScreen()}
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation Bar — shown whenever in Phone View */}
+      {/* Locked Mobile Bottom Navigation Bar — shown whenever in Phone View */}
       {isMobileView && (
         <nav
           aria-label="Mobile Field Navigation"
-          className="thdr-safe-bottom-nav sticky bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t backdrop-blur-md px-1.5 py-1.5"
+          className="thdr-safe-bottom-nav shrink-0 z-30 grid grid-cols-5 border-t backdrop-blur-md px-1.5 py-1.5"
           style={{
             backgroundColor: navBg,
             borderColor: palette.outline,
@@ -745,16 +790,16 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
       {isMobileView ? (
         showPhoneSimulatorFrame ? (
           <div
-            className={`w-full flex flex-col items-center ${
+            className={`w-full flex flex-col items-center justify-center ${
               embeddedInOwner
-                ? 'py-3'
-                : 'min-h-[100dvh] py-4 px-4'
+                ? 'h-full py-2 overflow-hidden'
+                : 'h-dvh overflow-hidden py-4 px-4'
             }`}
             style={{ backgroundColor: embeddedInOwner ? undefined : palette.bg }}
           >
-            {/* Desktop-only Phone Preview Simulator Frame */}
+            {/* Desktop-only Phone Preview Simulator Frame (Locked Internal Viewport) */}
             <div
-              className="w-full max-w-[430px] rounded-[28px] border shadow-[0_24px_64px_rgba(2,8,23,0.45)] overflow-hidden flex flex-col min-h-[760px]"
+              className="w-full max-w-[430px] h-full max-h-[844px] rounded-[28px] border shadow-[0_24px_64px_rgba(2,8,23,0.45)] overflow-hidden flex flex-col"
               style={{
                 backgroundColor: palette.bg,
                 borderColor: palette.outline,
@@ -764,12 +809,12 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
             </div>
           </div>
         ) : (
-          /* Real Phones & Touch Devices: Full-bleed edge-to-edge mobile layout */
+          /* Real Phones & Touch Devices: Full-bleed edge-to-edge locked mobile layout */
           <div
             className={
               embeddedInOwner
-                ? 'w-full flex flex-col min-h-[calc(100dvh-110px)] rounded-xl overflow-hidden border'
-                : 'w-full min-h-[100dvh] flex flex-col'
+                ? 'w-full h-full flex flex-col rounded-xl overflow-hidden border'
+                : 'w-full h-dvh overflow-hidden flex flex-col'
             }
             style={{
               backgroundColor: palette.bg,
@@ -783,8 +828,8 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
         <div
           className={
             embeddedInOwner
-              ? 'w-full rounded-2xl overflow-hidden border shadow-2xl min-h-[calc(100vh-120px)]'
-              : 'w-full min-h-[100dvh]'
+              ? 'w-full h-full rounded-2xl overflow-hidden border shadow-2xl flex flex-col'
+              : 'w-full h-dvh overflow-hidden flex flex-col'
           }
           style={{
             backgroundColor: palette.bg,

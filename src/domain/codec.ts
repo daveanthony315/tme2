@@ -319,28 +319,28 @@ export function sanitizeCustomColorScheme(
     id: asStr(raw.id, '').trim() || fallbackId || `scheme_${Date.now()}`,
     name: asStr(raw.name, '').trim() || 'Custom Scheme',
     isDark,
-    primaryHex: ColorHexCodec.normalizeHex(asStr(raw.primaryHex, '#2F5D8A'), '#2F5D8A'),
-    secondaryHex: ColorHexCodec.normalizeHex(asStr(raw.secondaryHex, '#5E8FB9'), '#5E8FB9'),
-    accentHex: ColorHexCodec.normalizeHex(asStr(raw.accentHex, '#F5832B'), '#F5832B'),
+    primaryHex: ColorHexCodec.normalizeHex(asStr(raw.primaryHex, '#0078FF'), '#0078FF'),
+    secondaryHex: ColorHexCodec.normalizeHex(asStr(raw.secondaryHex, '#4DA3FF'), '#4DA3FF'),
+    accentHex: ColorHexCodec.normalizeHex(asStr(raw.accentHex, '#0078FF'), '#0078FF'),
     backgroundHex: ColorHexCodec.normalizeHex(
-      asStr(raw.backgroundHex, isDark ? '#1B334D' : '#E6E7EA'),
-      isDark ? '#1B334D' : '#E6E7EA'
+      asStr(raw.backgroundHex, isDark ? '#0B1F3B' : '#E6E6E6'),
+      isDark ? '#0B1F3B' : '#E6E6E6'
     ),
     surfaceHex: ColorHexCodec.normalizeHex(
-      asStr(raw.surfaceHex, isDark ? '#233F5E' : '#FFFFFF'),
-      isDark ? '#233F5E' : '#FFFFFF'
+      asStr(raw.surfaceHex, isDark ? '#10284B' : '#FFFFFF'),
+      isDark ? '#10284B' : '#FFFFFF'
     ),
     textPrimaryHex: ColorHexCodec.normalizeHex(
-      asStr(raw.textPrimaryHex, isDark ? '#FFFFFF' : '#1D2B3A'),
-      isDark ? '#FFFFFF' : '#1D2B3A'
+      asStr(raw.textPrimaryHex, isDark ? '#FFFFFF' : '#0B1F3B'),
+      isDark ? '#FFFFFF' : '#0B1F3B'
     ),
     textMutedHex: ColorHexCodec.normalizeHex(
-      asStr(raw.textMutedHex, isDark ? '#CDE3F5' : '#4A4A4A'),
-      isDark ? '#CDE3F5' : '#4A4A4A'
+      asStr(raw.textMutedHex, isDark ? '#E6E6E6' : '#2A4E7D'),
+      isDark ? '#E6E6E6' : '#2A4E7D'
     ),
-    outlineHex: ColorHexCodec.normalizeHex(asStr(raw.outlineHex, '#5E8FB9'), '#5E8FB9'),
-    cardOpacityPct: Math.max(55, Math.min(100, Math.round(asNum(raw.cardOpacityPct, 78)))),
-    navOpacityPct: Math.max(55, Math.min(100, Math.round(asNum(raw.navOpacityPct, 85)))),
+    outlineHex: ColorHexCodec.normalizeHex(asStr(raw.outlineHex, '#2A4E7D'), '#2A4E7D'),
+    cardOpacityPct: Math.max(55, Math.min(100, Math.round(asNum(raw.cardOpacityPct, 86)))),
+    navOpacityPct: Math.max(55, Math.min(100, Math.round(asNum(raw.navOpacityPct, 96)))),
   };
 }
 
@@ -350,8 +350,13 @@ export function mergeLoadedSettings(raw: Partial<AppSettings>): AppSettings {
       ? DEFAULT_APP_SETTINGS.companyName
       : raw.companyName;
 
+  // One-time visual schema migration (v1 -> v2) upgrades legacy saved sessions
+  // (e.g., old redline/orange themes or mascot hero settings) to the authoritative
+  // THDR Main 4-Color Scheme while preserving all business, pricing & company settings.
+  const isLegacyThemeSession = asNum(raw.themeSchemaVersion, 0) < 2;
+
   const rawPresetStr = String(raw.themePreset ?? '');
-  const migratedPreset: AppThemePreset = Object.values(AppThemePreset).includes(
+  const parsedPreset: AppThemePreset = Object.values(AppThemePreset).includes(
     rawPresetStr as AppThemePreset
   )
     ? (rawPresetStr as AppThemePreset)
@@ -359,42 +364,72 @@ export function mergeLoadedSettings(raw: Partial<AppSettings>): AppSettings {
       ? AppThemePreset.MIDNIGHT_SLATE
       : DEFAULT_APP_SETTINGS.themePreset;
 
+  const migratedPreset: AppThemePreset = isLegacyThemeSession
+    ? DEFAULT_APP_SETTINGS.themePreset
+    : parsedPreset;
+
+  const resolvedAccentRaw = Object.values(AppAccentColor).includes(raw.accentColor as AppAccentColor)
+    ? (raw.accentColor as AppAccentColor)
+    : DEFAULT_APP_SETTINGS.accentColor;
+  const migratedAccent = isLegacyThemeSession
+    ? DEFAULT_APP_SETTINGS.accentColor
+    : migratedPreset === AppThemePreset.HOUSE_DR_STUDIO &&
+        resolvedAccentRaw === AppAccentColor.COPPER_ORANGE
+      ? AppAccentColor.ELECTRIC_CYAN
+      : resolvedAccentRaw;
+
+  const resolvedMascotRaw = Object.values(MascotSlotChoice).includes(
+    raw.mascotChoice as MascotSlotChoice
+  )
+    ? (raw.mascotChoice as MascotSlotChoice)
+    : DEFAULT_APP_SETTINGS.mascotChoice;
+  const migratedMascot = isLegacyThemeSession
+    ? MascotSlotChoice.HIDDEN
+    : migratedPreset === AppThemePreset.HOUSE_DR_STUDIO &&
+        resolvedMascotRaw === MascotSlotChoice.STANDING_MASCOT
+      ? MascotSlotChoice.HIDDEN
+      : resolvedMascotRaw;
+
   const merged: AppSettings = {
     ...DEFAULT_APP_SETTINGS,
     ...raw,
+    themeSchemaVersion: 2,
     companyName: migratedCompanyName ?? DEFAULT_APP_SETTINGS.companyName,
     themePreset: migratedPreset,
-    accentColor: Object.values(AppAccentColor).includes(raw.accentColor as AppAccentColor)
-      ? (raw.accentColor as AppAccentColor)
-      : DEFAULT_APP_SETTINGS.accentColor,
-    headerEmblemChoice: Object.values(HeaderEmblemChoice).includes(
-      raw.headerEmblemChoice as HeaderEmblemChoice
-    )
-      ? (raw.headerEmblemChoice as HeaderEmblemChoice)
-      : DEFAULT_APP_SETTINGS.headerEmblemChoice,
-    brandLogoChoice: Object.values(BrandLogoChoice).includes(
-      raw.brandLogoChoice as BrandLogoChoice
-    )
-      ? (raw.brandLogoChoice as BrandLogoChoice)
-      : DEFAULT_APP_SETTINGS.brandLogoChoice,
-    heroBackdropChoice: Object.values(HeroBackdropChoice).includes(
-      raw.heroBackdropChoice as HeroBackdropChoice
-    )
-      ? (raw.heroBackdropChoice as HeroBackdropChoice)
-      : DEFAULT_APP_SETTINGS.heroBackdropChoice,
-    mascotChoice: Object.values(MascotSlotChoice).includes(
-      raw.mascotChoice as MascotSlotChoice
-    )
-      ? (raw.mascotChoice as MascotSlotChoice)
-      : DEFAULT_APP_SETTINGS.mascotChoice,
-    homeMascotPosition: Object.values(HeroMascotPosition).includes(
-      raw.homeMascotPosition as HeroMascotPosition
-    )
-      ? (raw.homeMascotPosition as HeroMascotPosition)
-      : DEFAULT_APP_SETTINGS.homeMascotPosition,
-    pdfColorTheme: Object.values(PdfColorTheme).includes(raw.pdfColorTheme as PdfColorTheme)
-      ? (raw.pdfColorTheme as PdfColorTheme)
-      : DEFAULT_APP_SETTINGS.pdfColorTheme,
+    accentColor: migratedAccent,
+    activeCustomSchemeId: isLegacyThemeSession ? '' : asStr(raw.activeCustomSchemeId, ''),
+    showBlueprintBackdrop: isLegacyThemeSession
+      ? true
+      : asBool(raw.showBlueprintBackdrop, DEFAULT_APP_SETTINGS.showBlueprintBackdrop),
+    headerEmblemChoice: isLegacyThemeSession
+      ? DEFAULT_APP_SETTINGS.headerEmblemChoice
+      : Object.values(HeaderEmblemChoice).includes(raw.headerEmblemChoice as HeaderEmblemChoice)
+        ? (raw.headerEmblemChoice as HeaderEmblemChoice)
+        : DEFAULT_APP_SETTINGS.headerEmblemChoice,
+    brandLogoChoice: isLegacyThemeSession
+      ? DEFAULT_APP_SETTINGS.brandLogoChoice
+      : Object.values(BrandLogoChoice).includes(raw.brandLogoChoice as BrandLogoChoice)
+        ? (raw.brandLogoChoice as BrandLogoChoice)
+        : DEFAULT_APP_SETTINGS.brandLogoChoice,
+    heroBackdropChoice: isLegacyThemeSession
+      ? DEFAULT_APP_SETTINGS.heroBackdropChoice
+      : Object.values(HeroBackdropChoice).includes(raw.heroBackdropChoice as HeroBackdropChoice)
+        ? (raw.heroBackdropChoice as HeroBackdropChoice)
+        : DEFAULT_APP_SETTINGS.heroBackdropChoice,
+    mascotChoice: migratedMascot,
+    homeMascotPosition: isLegacyThemeSession
+      ? HeroMascotPosition.HIDDEN
+      : Object.values(HeroMascotPosition).includes(raw.homeMascotPosition as HeroMascotPosition)
+        ? (raw.homeMascotPosition as HeroMascotPosition)
+        : DEFAULT_APP_SETTINGS.homeMascotPosition,
+    backdropOpacityPct: isLegacyThemeSession
+      ? DEFAULT_APP_SETTINGS.backdropOpacityPct
+      : Math.max(0, Math.min(100, Math.round(asNum(raw.backdropOpacityPct, DEFAULT_APP_SETTINGS.backdropOpacityPct)))),
+    pdfColorTheme: isLegacyThemeSession
+      ? DEFAULT_APP_SETTINGS.pdfColorTheme
+      : Object.values(PdfColorTheme).includes(raw.pdfColorTheme as PdfColorTheme)
+        ? (raw.pdfColorTheme as PdfColorTheme)
+        : DEFAULT_APP_SETTINGS.pdfColorTheme,
     pdfLogoMode: Object.values(PdfLogoMode).includes(raw.pdfLogoMode as PdfLogoMode)
       ? (raw.pdfLogoMode as PdfLogoMode)
       : DEFAULT_APP_SETTINGS.pdfLogoMode,
@@ -406,8 +441,9 @@ export function mergeLoadedSettings(raw: Partial<AppSettings>): AppSettings {
             typeof s?.uploadedBackdropPath === 'string' ? s.uploadedBackdropPath : undefined,
         }))
       : [],
-    themeOverrides:
-      raw.themeOverrides && typeof raw.themeOverrides === 'object'
+    themeOverrides: isLegacyThemeSession
+      ? {}
+      : raw.themeOverrides && typeof raw.themeOverrides === 'object'
         ? { ...raw.themeOverrides }
         : {},
     renovationLowPerSqFt: Math.max(

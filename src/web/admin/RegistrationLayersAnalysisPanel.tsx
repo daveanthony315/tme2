@@ -30,20 +30,20 @@ const HEALTH_STYLE: Record<
   { badge: string; bar: string; label: string; icon: React.FC<{ className?: string }> }
 > = {
   healthy: {
-    badge: 'text-emerald-300 border-emerald-400/35 bg-emerald-950/50',
-    bar: 'bg-emerald-400',
+    badge: 'text-[#4DA3FF] border-[#0078FF]/35 bg-[#08172E]/85',
+    bar: 'bg-[#4DA3FF]',
     label: 'Healthy',
     icon: CheckCircle2,
   },
   warning: {
-    badge: 'text-amber-200 border-amber-400/35 bg-amber-950/50',
-    bar: 'bg-amber-400',
+    badge: 'text-[#4DA3FF] border-[#0078FF]/35 bg-[#08172E]/85',
+    bar: 'bg-[#4DA3FF]',
     label: 'Needs Review',
     icon: AlertTriangle,
   },
   critical: {
-    badge: 'text-red-200 border-red-400/40 bg-red-950/55',
-    bar: 'bg-red-400',
+    badge: 'text-[#E6E6E6] border-[#4DA3FF]/40 bg-[#08172E]/90',
+    bar: 'bg-[#4DA3FF]/20',
     label: 'Action Required',
     icon: ShieldAlert,
   },
@@ -88,14 +88,14 @@ export const RegistrationLayersAnalysisPanel: React.FC<RegistrationLayersAnalysi
   }, []);
 
   const glassCardCls =
-    'rounded-2xl bg-[#10243E]/72 backdrop-blur-md border border-sky-200/25 p-5 sm:p-6 shadow-lg';
+    'rounded-2xl bg-[#10284B]/72 backdrop-blur-md border border-sky-200/25 p-5 sm:p-6 shadow-lg';
 
   return (
     <div className="space-y-5">
       {/* Header & Run Trigger */}
       <div className={`${glassCardCls} flex flex-wrap items-start justify-between gap-4`}>
         <div className="space-y-1 max-w-2xl">
-          <div className="flex items-center gap-2 text-orange-300 text-[11px] font-extrabold uppercase tracking-[0.18em]">
+          <div className="flex items-center gap-2 text-[#4DA3FF] text-[11px] font-extrabold uppercase tracking-[0.18em]">
             <Activity className="h-3.5 w-3.5" />
             <span>Live Multi-Tenant Registration Diagnostics</span>
           </div>
@@ -114,7 +114,7 @@ export const RegistrationLayersAnalysisPanel: React.FC<RegistrationLayersAnalysi
             type="button"
             disabled={running}
             onClick={() => void handleRunAnalysis(false)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0078FF] hover:bg-[#0078FF] disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer"
           >
             <RefreshCw className={`h-4 w-4 ${running ? 'animate-spin' : ''}`} />
             {running ? 'Analyzing Layers...' : 'Run Layer Analysis'}
@@ -128,7 +128,7 @@ export const RegistrationLayersAnalysisPanel: React.FC<RegistrationLayersAnalysi
       </div>
 
       {errorMsg && (
-        <div className="rounded-xl border border-red-400/40 bg-red-950/55 px-4 py-3 text-xs font-semibold text-red-200">
+        <div className="rounded-xl border border-[#4DA3FF]/40 bg-[#08172E]/90 px-4 py-3 text-xs font-semibold text-[#E6E6E6]">
           {errorMsg}
         </div>
       )}
@@ -203,7 +203,7 @@ export const RegistrationLayersAnalysisPanel: React.FC<RegistrationLayersAnalysi
                 <div key={layer.id} className={`${glassCardCls} space-y-3`}>
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <div className="text-[10px] font-extrabold uppercase tracking-widest text-orange-300">
+                      <div className="text-[10px] font-extrabold uppercase tracking-widest text-[#4DA3FF]">
                         Layer {layer.layerNumber}
                       </div>
                       <h3 className="text-sm sm:text-base font-extrabold text-white mt-0.5">
@@ -226,7 +226,7 @@ export const RegistrationLayersAnalysisPanel: React.FC<RegistrationLayersAnalysi
                   </div>
 
                   {/* Progress Bar */}
-                  <div className="h-2 rounded-full bg-[#0B1630] overflow-hidden border border-sky-200/15">
+                  <div className="h-2 rounded-full bg-[#08172E] overflow-hidden border border-sky-200/15">
                     <div
                       className={`h-full rounded-full transition-all ${style.bar}`}
                       style={{ width: `${Math.max(4, layer.score)}%` }}
@@ -238,7 +238,7 @@ export const RegistrationLayersAnalysisPanel: React.FC<RegistrationLayersAnalysi
                   <ul className="space-y-1.5 text-xs text-sky-100/80">
                     {layer.findings.map((finding, idx) => (
                       <li key={idx} className="flex items-start gap-2">
-                        <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-orange-400 shrink-0" />
+                        <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#4DA3FF] shrink-0" />
                         <span>{finding}</span>
                       </li>
                     ))}
@@ -265,28 +265,28 @@ export const RegistrationLayersAnalysisPanel: React.FC<RegistrationLayersAnalysi
                 <button
                   type="button"
                   onClick={() => onNavigateSection('contractors')}
-                  className="px-3 py-2 rounded-xl border border-sky-200/25 bg-[#0B1C32]/60 hover:bg-white/10 text-xs font-bold text-white cursor-pointer"
+                  className="px-3 py-2 rounded-xl border border-sky-200/25 bg-[#08172E]/60 hover:bg-white/10 text-xs font-bold text-white cursor-pointer"
                 >
                   Subscribers
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigateSection('domains')}
-                  className="px-3 py-2 rounded-xl border border-sky-200/25 bg-[#0B1C32]/60 hover:bg-white/10 text-xs font-bold text-white cursor-pointer"
+                  className="px-3 py-2 rounded-xl border border-sky-200/25 bg-[#08172E]/60 hover:bg-white/10 text-xs font-bold text-white cursor-pointer"
                 >
                   Custom Domains
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigateSection('users')}
-                  className="px-3 py-2 rounded-xl border border-sky-200/25 bg-[#0B1C32]/60 hover:bg-white/10 text-xs font-bold text-white cursor-pointer"
+                  className="px-3 py-2 rounded-xl border border-sky-200/25 bg-[#08172E]/60 hover:bg-white/10 text-xs font-bold text-white cursor-pointer"
                 >
                   Edit Users
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigateSection('communications')}
-                  className="px-3 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-xs font-bold text-white cursor-pointer"
+                  className="px-3 py-2 rounded-xl bg-[#0078FF] hover:bg-[#0078FF] text-xs font-bold text-white cursor-pointer"
                 >
                   Open Comms
                 </button>
@@ -311,7 +311,7 @@ export const RegistrationLayersAnalysisPanel: React.FC<RegistrationLayersAnalysi
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-sky-200/20 bg-[#0B1C32]/50 text-[10px] font-bold uppercase tracking-wider text-sky-200/75">
+                  <tr className="border-b border-sky-200/20 bg-[#08172E]/50 text-[10px] font-bold uppercase tracking-wider text-sky-200/75">
                     <th className="py-3 px-4">Subscriber</th>
                     <th className="py-3 px-3">Readiness</th>
                     <th className="py-3 px-3">Seats &amp; Roles</th>
@@ -333,10 +333,10 @@ export const RegistrationLayersAnalysisPanel: React.FC<RegistrationLayersAnalysi
                         <span
                           className={`font-extrabold ${
                             row.readinessScore >= 85
-                              ? 'text-emerald-300'
+                              ? 'text-[#4DA3FF]'
                               : row.readinessScore >= 60
-                                ? 'text-amber-300'
-                                : 'text-red-300'
+                                ? 'text-[#4DA3FF]'
+                                : 'text-[#E6E6E6]'
                           }`}
                         >
                           {row.readinessScore}%
@@ -357,7 +357,7 @@ export const RegistrationLayersAnalysisPanel: React.FC<RegistrationLayersAnalysi
                         <div className="text-white">{row.claimedInvites} claimed</div>
                         <div
                           className={`text-[10px] ${
-                            row.pendingInvites > 0 ? 'text-amber-300 font-bold' : 'text-sky-200/65'
+                            row.pendingInvites > 0 ? 'text-[#4DA3FF] font-bold' : 'text-sky-200/65'
                           }`}
                         >
                           {row.pendingInvites} pending
@@ -365,9 +365,9 @@ export const RegistrationLayersAnalysisPanel: React.FC<RegistrationLayersAnalysi
                       </td>
                       <td className="py-3 px-3 max-w-[240px]">
                         {row.issues.length === 0 ? (
-                          <span className="text-emerald-300 font-bold">All layers green</span>
+                          <span className="text-[#4DA3FF] font-bold">All layers green</span>
                         ) : (
-                          <div className="space-y-0.5 text-[11px] text-amber-200">
+                          <div className="space-y-0.5 text-[11px] text-[#4DA3FF]">
                             {row.issues.map((iss, idx) => (
                               <div key={idx}>· {iss}</div>
                             ))}
@@ -396,7 +396,7 @@ export const RegistrationLayersAnalysisPanel: React.FC<RegistrationLayersAnalysi
                         <button
                           type="button"
                           onClick={() => onLaunchField(row.tenantId, 'full')}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-orange-500/85 hover:bg-orange-500 text-[11px] font-bold text-white cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0078FF]/85 hover:bg-[#0078FF] text-[11px] font-bold text-white cursor-pointer"
                           title="Launch Full Field App"
                         >
                           <Smartphone className="h-3 w-3" />

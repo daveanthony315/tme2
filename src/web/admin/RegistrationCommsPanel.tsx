@@ -165,9 +165,9 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
   };
 
   const glassCardCls =
-    'rounded-2xl bg-[#10243E]/72 backdrop-blur-md border border-sky-200/25 p-5 sm:p-6 shadow-lg';
+    'rounded-2xl bg-[#10284B]/72 backdrop-blur-md border border-sky-200/25 p-5 sm:p-6 shadow-lg';
   const inputCls =
-    'w-full rounded-xl border border-sky-200/30 bg-[#0B1C32]/60 px-3 py-2 text-xs text-white placeholder:text-sky-100/50 focus:outline-none focus:border-orange-400';
+    'w-full rounded-xl border border-sky-200/30 bg-[#08172E]/60 px-3 py-2 text-xs text-white placeholder:text-sky-100/50 focus:outline-none focus:border-[#0078FF]/55';
 
   const openCount = registrationComms.filter((c) => c.status === 'open').length;
   const awaitingCount = registrationComms.filter((c) => c.status === 'awaiting_subscriber').length;
@@ -181,7 +181,7 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
           <div className="text-[10px] font-bold uppercase tracking-wider text-sky-200/75">
             Open / Needs Reply
           </div>
-          <div className="mt-1 text-2xl font-black font-mono tabular-nums text-orange-300">
+          <div className="mt-1 text-2xl font-black font-mono tabular-nums text-[#4DA3FF]">
             {openCount}
           </div>
         </div>
@@ -197,7 +197,7 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
           <div className="text-[10px] font-bold uppercase tracking-wider text-sky-200/75">
             Resolved
           </div>
-          <div className="mt-1 text-2xl font-black font-mono tabular-nums text-emerald-300">
+          <div className="mt-1 text-2xl font-black font-mono tabular-nums text-[#4DA3FF]">
             {resolvedCount}
           </div>
         </div>
@@ -207,7 +207,7 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
       <form onSubmit={(e) => void handleSend(e)} className={`${glassCardCls} space-y-4`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2 text-orange-300 text-[11px] font-extrabold uppercase tracking-[0.18em]">
+            <div className="flex items-center gap-2 text-[#4DA3FF] text-[11px] font-extrabold uppercase tracking-[0.18em]">
               <MessageSquare className="h-3.5 w-3.5" />
               <span>Owner ↔ Subscriber Registration Channel</span>
             </div>
@@ -225,7 +225,7 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
                   key={tpl.label}
                   type="button"
                   onClick={() => applyTemplate(tpl)}
-                  className="px-2.5 py-1.5 rounded-lg border border-sky-200/25 bg-[#0B1C32]/65 hover:bg-white/10 text-[11px] font-bold text-sky-100 cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-lg border border-sky-200/25 bg-[#08172E]/65 hover:bg-white/10 text-[11px] font-bold text-sky-100 cursor-pointer"
                 >
                   + {tpl.label}
                 </button>
@@ -244,7 +244,7 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
                 className={inputCls}
               >
                 {tenants.map((t) => (
-                  <option key={t.id} value={t.id} className="bg-[#0B1630]">
+                  <option key={t.id} value={t.id} className="bg-[#08172E]">
                     {t.companyName} ({t.slug})
                   </option>
                 ))}
@@ -260,7 +260,7 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
               className={inputCls}
             >
               {(Object.keys(CATEGORY_LABELS) as RegistrationCommCategory[]).map((key) => (
-                <option key={key} value={key} className="bg-[#0B1630]">
+                <option key={key} value={key} className="bg-[#08172E]">
                   {CATEGORY_LABELS[key]}
                 </option>
               ))}
@@ -317,7 +317,7 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
           <button
             type="submit"
             disabled={sending}
-            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#0078FF] hover:bg-[#0078FF] disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer"
           >
             <Send className="h-3.5 w-3.5" />
             {sending ? 'Sending...' : 'Send Communication'}
@@ -334,7 +334,7 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search subject, message, subscriber, or email..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl border border-sky-200/25 bg-[#0B1C32]/55 text-xs text-white placeholder:text-sky-100/50 focus:outline-none focus:border-orange-400"
+            className="w-full pl-9 pr-3 py-2 rounded-xl border border-sky-200/25 bg-[#08172E]/55 text-xs text-white placeholder:text-sky-100/50 focus:outline-none focus:border-[#0078FF]/55"
           />
         </div>
 
@@ -342,13 +342,13 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
           <select
             value={tenantFilter}
             onChange={(e) => setTenantFilter(e.target.value)}
-            className="rounded-xl border border-sky-200/25 bg-[#0B1C32]/55 px-3 py-2 text-xs font-bold text-white cursor-pointer"
+            className="rounded-xl border border-sky-200/25 bg-[#08172E]/55 px-3 py-2 text-xs font-bold text-white cursor-pointer"
           >
-            <option value="all" className="bg-[#0B1630]">
+            <option value="all" className="bg-[#08172E]">
               All Subscribers
             </option>
             {tenants.map((t) => (
-              <option key={t.id} value={t.id} className="bg-[#0B1630]">
+              <option key={t.id} value={t.id} className="bg-[#08172E]">
                 {t.companyName}
               </option>
             ))}
@@ -358,13 +358,13 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
         <select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value as 'all' | RegistrationCommCategory)}
-          className="rounded-xl border border-sky-200/25 bg-[#0B1C32]/55 px-3 py-2 text-xs font-bold text-white cursor-pointer"
+          className="rounded-xl border border-sky-200/25 bg-[#08172E]/55 px-3 py-2 text-xs font-bold text-white cursor-pointer"
         >
-          <option value="all" className="bg-[#0B1630]">
+          <option value="all" className="bg-[#08172E]">
             All Categories
           </option>
           {(Object.keys(CATEGORY_LABELS) as RegistrationCommCategory[]).map((key) => (
-            <option key={key} value={key} className="bg-[#0B1630]">
+            <option key={key} value={key} className="bg-[#08172E]">
               {CATEGORY_LABELS[key]}
             </option>
           ))}
@@ -373,18 +373,18 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as 'all' | RegistrationCommStatus)}
-          className="rounded-xl border border-sky-200/25 bg-[#0B1C32]/55 px-3 py-2 text-xs font-bold text-white cursor-pointer"
+          className="rounded-xl border border-sky-200/25 bg-[#08172E]/55 px-3 py-2 text-xs font-bold text-white cursor-pointer"
         >
-          <option value="all" className="bg-[#0B1630]">
+          <option value="all" className="bg-[#08172E]">
             All Statuses
           </option>
-          <option value="open" className="bg-[#0B1630]">
+          <option value="open" className="bg-[#08172E]">
             Open
           </option>
-          <option value="awaiting_subscriber" className="bg-[#0B1630]">
+          <option value="awaiting_subscriber" className="bg-[#08172E]">
             Awaiting Subscriber
           </option>
-          <option value="resolved" className="bg-[#0B1630]">
+          <option value="resolved" className="bg-[#08172E]">
             Resolved
           </option>
         </select>
@@ -410,14 +410,14 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
               <article
                 key={comm.id}
                 className={`${glassCardCls} space-y-3 ${
-                  comm.pinned ? 'border-orange-400/55' : ''
+                  comm.pinned ? 'border-[#0078FF]/55' : ''
                 }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 text-[11px]">
                       {comm.pinned && (
-                        <span className="inline-flex items-center gap-1 font-extrabold text-orange-300">
+                        <span className="inline-flex items-center gap-1 font-extrabold text-[#4DA3FF]">
                           <Pin className="h-3 w-3" /> Pinned
                         </span>
                       )}
@@ -430,8 +430,8 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
                       <span
                         className={`font-bold ${
                           comm.senderRole === 'platform_owner'
-                            ? 'text-orange-300'
-                            : 'text-emerald-300'
+                            ? 'text-[#4DA3FF]'
+                            : 'text-[#4DA3FF]'
                         }`}
                       >
                         {comm.senderRole === 'platform_owner'
@@ -459,10 +459,10 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
                         )
                       }
                       aria-label="Communication status"
-                      className="rounded-lg border border-sky-200/25 bg-[#0B1C32]/75 px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer"
+                      className="rounded-lg border border-sky-200/25 bg-[#08172E]/75 px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer"
                     >
                       {(Object.keys(STATUS_LABELS) as RegistrationCommStatus[]).map((st) => (
-                        <option key={st} value={st} className="bg-[#0B1630]">
+                        <option key={st} value={st} className="bg-[#08172E]">
                           {STATUS_LABELS[st]}
                         </option>
                       ))}
@@ -472,7 +472,7 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => void updateRegistrationCommStatus(comm.id, 'resolved')}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-400/35 bg-emerald-950/40 hover:bg-emerald-900/50 text-[11px] font-bold text-emerald-200 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#0078FF]/35 bg-[#08172E]/85 hover:bg-[#08172E]/85 text-[11px] font-bold text-[#4DA3FF] cursor-pointer"
                       >
                         <CheckCircle2 className="h-3 w-3" />
                         Resolve
@@ -497,7 +497,7 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
                           onClick={() => void toggleRegistrationCommPinned(comm.id)}
                           className={`p-1.5 rounded-lg border border-sky-200/20 cursor-pointer ${
                             comm.pinned
-                              ? 'bg-orange-500/25 text-orange-300'
+                              ? 'bg-[#0078FF]/25 text-[#4DA3FF]'
                               : 'text-sky-200/70 hover:bg-white/10 hover:text-white'
                           }`}
                           title={comm.pinned ? 'Unpin' : 'Pin to top'}
@@ -507,7 +507,7 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
                         <button
                           type="button"
                           onClick={() => void deleteRegistrationComm(comm.id)}
-                          className="p-1.5 rounded-lg text-sky-200/70 hover:text-red-300 hover:bg-red-950/40 cursor-pointer"
+                          className="p-1.5 rounded-lg text-sky-200/70 hover:text-[#E6E6E6] hover:bg-[#08172E]/90 cursor-pointer"
                           title="Delete communication"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -517,7 +517,7 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
                   </div>
                 </div>
 
-                <p className="text-xs sm:text-sm text-sky-100/90 leading-relaxed whitespace-pre-wrap rounded-xl bg-[#0B1C32]/45 border border-sky-200/15 p-3.5">
+                <p className="text-xs sm:text-sm text-sky-100/90 leading-relaxed whitespace-pre-wrap rounded-xl bg-[#08172E]/45 border border-sky-200/15 p-3.5">
                   {comm.body}
                 </p>
               </article>

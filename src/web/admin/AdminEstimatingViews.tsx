@@ -44,7 +44,7 @@ export const AdminEstimatingHubSection: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between space-y-4">
           <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-orange-600">
+            <div className="text-xs font-bold uppercase tracking-wider text-[#4DA3FF]">
               Active Working Draft
             </div>
             <h3 className="text-base font-extrabold text-slate-900 mt-1">
@@ -64,7 +64,7 @@ export const AdminEstimatingHubSection: React.FC = () => {
                 draft.docType === DocumentType.PROPOSAL ? 'proposal_builder' : 'estimate_builder'
               )
             }
-            className="w-full py-2.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+            className="w-full py-2.5 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
           >
             {draft.docType === DocumentType.PROPOSAL
               ? 'Continue in Proposal Builder'
@@ -123,7 +123,7 @@ export const AdminEstimatingHubSection: React.FC = () => {
             </div>
             <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
               Capture quick measurements on-site with the streamlined Field App, or convert{' '}
-              <span className="font-mono font-bold text-orange-600">{newLeads} new</span> website
+              <span className="font-mono font-bold text-[#4DA3FF]">{newLeads} new</span> website
               quote request(s) into itemized estimates.
             </p>
           </div>
@@ -133,7 +133,7 @@ export const AdminEstimatingHubSection: React.FC = () => {
               onClick={() => setMode('field_app')}
               className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer"
             >
-              <Smartphone className="h-3.5 w-3.5 text-orange-500" />
+              <Smartphone className="h-3.5 w-3.5 text-[#4DA3FF]" />
               Field App
             </button>
             <button
@@ -141,7 +141,7 @@ export const AdminEstimatingHubSection: React.FC = () => {
               onClick={() => setAdminSection('leads')}
               className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
             >
-              <Inbox className="h-3.5 w-3.5 text-orange-400" />
+              <Inbox className="h-3.5 w-3.5 text-[#4DA3FF]" />
               Leads ({newLeads})
             </button>
           </div>
@@ -157,7 +157,7 @@ export const AdminEstimatingHubSection: React.FC = () => {
           <button
             type="button"
             onClick={() => setAdminSection('saved_estimates')}
-            className="text-xs font-bold text-orange-600 hover:underline cursor-pointer"
+            className="text-xs font-bold text-[#4DA3FF] hover:underline cursor-pointer"
           >
             Open Full Table
           </button>
@@ -330,7 +330,7 @@ export const AdminEstimateBuilderSection: React.FC<{ modeDocType?: DocumentType 
       </div>
 
       {/* Right: Expanded Desktop Web Refinement & Client Publish Studio */}
-      <div className="xl:col-span-4 space-y-4 xl:sticky xl:top-20">
+      <div className="xl:col-span-4 space-y-4 xl:sticky xl:top-4">
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-extrabold text-slate-900">
@@ -356,7 +356,7 @@ export const AdminEstimateBuilderSection: React.FC<{ modeDocType?: DocumentType 
             </div>
             <div className="flex justify-between text-slate-600">
               <span>Gross Profit</span>
-              <span className="font-mono font-bold text-emerald-700 tabular-nums">
+              <span className="font-mono font-bold text-[#4DA3FF] tabular-nums">
                 {EstimatorEngine.formatMoney(takeoff.grossProfit, cur)}
               </span>
             </div>
@@ -421,7 +421,7 @@ export const AdminEstimateBuilderSection: React.FC<{ modeDocType?: DocumentType 
         {isProposal && (
           <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
             <div className="flex items-center gap-2">
-              <Share2 className="h-4 w-4 text-orange-500" />
+              <Share2 className="h-4 w-4 text-[#4DA3FF]" />
               <h3 className="text-sm font-extrabold text-slate-900">Client Proposal Share Link</h3>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
@@ -433,7 +433,7 @@ export const AdminEstimateBuilderSection: React.FC<{ modeDocType?: DocumentType 
               type="button"
               disabled={publishing}
               onClick={() => void handlePublishShareLink()}
-              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
             >
               <Send className="h-3.5 w-3.5" />
               {publishing
@@ -459,7 +459,7 @@ export const AdminEstimateBuilderSection: React.FC<{ modeDocType?: DocumentType 
                     title="Copy Link"
                   >
                     {copiedLink ? (
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      <Check className="h-3.5 w-3.5 text-[#4DA3FF]" />
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
@@ -572,7 +572,7 @@ export const AdminDocumentsTableSection: React.FC<{ docType: DocumentType }> = (
                 setAdminSection('estimate_builder');
               }
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             New {isProposal ? 'Proposal' : 'Estimate'}
@@ -658,7 +658,7 @@ export const AdminDocumentsTableSection: React.FC<{ docType: DocumentType }> = (
                             convertEstimateToProposal(doc, false);
                             setAdminSection('proposal_builder');
                           }}
-                          className="px-2.5 py-1 rounded border border-orange-300 bg-orange-50 hover:bg-orange-100 text-orange-800 font-bold cursor-pointer"
+                          className="px-2.5 py-1 rounded border border-[#0078FF]/55 bg-[#0078FF]/15 hover:bg-[#0078FF]/15 text-[#4DA3FF] font-bold cursor-pointer"
                         >
                           Convert to Proposal
                         </button>
@@ -683,7 +683,7 @@ export const AdminDocumentsTableSection: React.FC<{ docType: DocumentType }> = (
                       <button
                         type="button"
                         onClick={() => deleteSavedProposal(doc.id)}
-                        className="p-1 text-slate-400 hover:text-red-600 cursor-pointer align-middle"
+                        className="p-1 text-slate-400 hover:text-[#E6E6E6] cursor-pointer align-middle"
                         title="Delete"
                       >
                         <Trash2 className="h-4 w-4 inline" />
@@ -746,7 +746,7 @@ export const AdminLeadsSection: React.FC<{ onConvertNavigate?: () => void }> = (
   return (
     <div className="space-y-4">
       {user && !isAdmin && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-900">
+        <div className="bg-[#0078FF]/15 border border-[#0078FF]/55 rounded-xl p-4 text-xs text-[#4DA3FF]">
           Public website lead records contain customer contact PII and sync from Firestore only for
           the administrator account. Local test submissions still appear below.
         </div>
@@ -799,7 +799,7 @@ export const AdminLeadsSection: React.FC<{ onConvertNavigate?: () => void }> = (
               <div className="space-y-2 flex-1">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="text-sm font-extrabold text-slate-900">{lead.name}</span>
-                  <span className="text-xs font-bold text-orange-600">{lead.serviceType}</span>
+                  <span className="text-xs font-bold text-[#4DA3FF]">{lead.serviceType}</span>
                   {lead.renovationProjectType && (
                     <span className="text-xs font-semibold text-slate-600">
                       ({lead.renovationProjectType})
@@ -815,7 +815,7 @@ export const AdminLeadsSection: React.FC<{ onConvertNavigate?: () => void }> = (
                         : 'Website Quote Form'}
                   </span>
                   {lead.status !== 'converted' && (
-                    <span className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-0.5">
+                    <span className="text-[11px] font-bold text-[#4DA3FF] bg-[#0078FF]/15 border border-[#0078FF]/55 rounded px-2 py-0.5">
                       Preliminary Estimate · Pending Review
                     </span>
                   )}
@@ -824,7 +824,7 @@ export const AdminLeadsSection: React.FC<{ onConvertNavigate?: () => void }> = (
                   {lead.phone && <span className="font-mono">{lead.phone}</span>}
                   <span>{lead.email}</span>
                   {lead.communicationOptIn && (
-                    <span className="text-emerald-700 font-semibold">Email comms opted in</span>
+                    <span className="text-[#4DA3FF] font-semibold">Email comms opted in</span>
                   )}
                   {lead.address && <span>{lead.address}</span>}
                   {lead.timeline && <span>Timeline: {lead.timeline}</span>}
@@ -879,7 +879,7 @@ export const AdminLeadsSection: React.FC<{ onConvertNavigate?: () => void }> = (
                 <button
                   type="button"
                   onClick={() => void handleConvert(lead)}
-                  className="px-3.5 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+                  className="px-3.5 py-2 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
                 >
                   Convert to Estimate
                 </button>
@@ -887,7 +887,7 @@ export const AdminLeadsSection: React.FC<{ onConvertNavigate?: () => void }> = (
                 <button
                   type="button"
                   onClick={() => void deleteLead(lead.id)}
-                  className="p-2 rounded-lg border border-slate-200 text-slate-400 hover:text-red-600 cursor-pointer"
+                  className="p-2 rounded-lg border border-slate-200 text-slate-400 hover:text-[#E6E6E6] cursor-pointer"
                   title="Delete Lead"
                 >
                   <Trash2 className="h-4 w-4" />

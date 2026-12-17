@@ -87,8 +87,8 @@ const PlacementTag: React.FC<{
     onClick={onClick}
     className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide shadow-md transition-all cursor-pointer ${
       active
-        ? 'bg-orange-500 text-white ring-2 ring-white scale-105'
-        : 'bg-slate-950/90 text-sky-300 border border-sky-400/50 hover:bg-orange-500 hover:text-white'
+        ? 'bg-[#0078FF] text-white ring-2 ring-white scale-105'
+        : 'bg-slate-950/90 text-sky-300 border border-sky-400/50 hover:bg-[#0078FF] hover:text-white'
     } ${className}`}
   >
     <MapPin className="h-2.5 w-2.5 shrink-0" />
@@ -141,7 +141,7 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
   const ringStyle = (slot: PreviewHighlightSlot): React.CSSProperties =>
     isSlot(slot)
       ? {
-          outline: '2px solid #FF8A24',
+          outline: '2px solid #0078FF',
           outlineOffset: '2px',
           boxShadow: '0 0 0 4px rgba(255, 138, 36, 0.28)',
         }
@@ -287,7 +287,7 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
               style={{
                 background: palette.backdropGradientCss,
                 borderColor: isSlot('theme_colors') || isSlot('backdrop')
-                  ? '#FF8A24'
+                  ? '#0078FF'
                   : palette.outline,
                 ...ringStyle('backdrop'),
               }}
@@ -565,21 +565,21 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
                   alt="Website Hero Backdrop"
                   className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55"
                 />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#071329]/70 via-[#071329]/55 to-[#071329]/90" />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#08172E]/70 via-[#08172E]/55 to-[#08172E]/90" />
 
                 <div className="relative z-10 space-y-2">
                   <div
-                    className="overflow-hidden rounded-lg border border-sky-400/35 bg-[#071329]/70"
+                    className="overflow-hidden rounded-lg border border-sky-400/35 bg-[#08172E]/70"
                     style={ringStyle('brand_logo')}
                   >
                     <img
                       src={websiteHeroBanner}
                       alt="Website Hero Graphic"
-                      className="block w-full h-24 object-contain bg-[#071329]"
+                      className="block w-full h-24 object-contain bg-[#08172E]"
                     />
                   </div>
 
-                  <div className="rounded-lg border border-white/15 bg-[#0B1F45]/75 p-2.5 backdrop-blur-sm">
+                  <div className="rounded-lg border border-white/15 bg-[#0B1F3B]/75 p-2.5 backdrop-blur-sm">
                     <div className="text-[11px] font-black leading-snug text-white">
                       {publicProfile?.heroHeadline || 'The Right Prescription for Your Home'}
                     </div>
@@ -656,9 +656,9 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
               {/* PDF Header Banner */}
               {draft.pdfShowBrandBadge && draft.pdfLogoMode !== PdfLogoMode.HIDDEN ? (
                 <div
-                  className="relative mb-2 overflow-hidden rounded-lg border bg-[#071329]"
+                  className="relative mb-2 overflow-hidden rounded-lg border bg-[#08172E]"
                   style={{
-                    borderColor: '#244675',
+                    borderColor: '#2A4E7D',
                     borderBottomWidth: 3,
                     borderBottomColor: pdfPal.accentHex,
                     ...ringStyle('pdf_header'),
@@ -668,7 +668,7 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
                     src={pdfHeaderImage}
                     alt="PDF Header Preview"
                     referrerPolicy="no-referrer"
-                    className="block w-full h-24 object-contain object-center bg-[#071329]"
+                    className="block w-full h-24 object-contain object-center bg-[#08172E]"
                   />
                   {showLabels && (
                     <div className="absolute top-1.5 left-1.5">
@@ -692,7 +692,7 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
                 style={{ borderColor: pdfPal.steelHex }}
               >
                 <div className="min-w-0">
-                  <div className="truncate text-[10px] font-black uppercase text-[#0B1F45]">
+                  <div className="truncate text-[10px] font-black uppercase text-[#0B1F3B]">
                     {draft.pdfCompanyTitleOverride.trim() || companyName}
                   </div>
                   <div className="text-[10px] font-extrabold" style={{ color: pdfPal.primaryHex }}>
@@ -704,7 +704,7 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
                     className="ml-auto mb-1 h-1 w-9 rounded"
                     style={{ backgroundColor: pdfPal.accentHex }}
                   />
-                  <div className="font-bold text-[#0B1F45]">
+                  <div className="font-bold text-[#0B1F3B]">
                     {(draft.pdfDocNumberPrefix || 'THDR').toUpperCase()}-2026-001
                   </div>
                 </div>

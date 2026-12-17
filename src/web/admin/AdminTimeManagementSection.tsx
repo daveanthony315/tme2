@@ -163,7 +163,7 @@ export const AdminTimeManagementSection: React.FC = () => {
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="text-xs font-semibold text-slate-500">Approved Hours</div>
-          <div className="font-mono text-2xl font-extrabold text-emerald-700 tabular-nums mt-1">
+          <div className="font-mono text-2xl font-extrabold text-[#4DA3FF] tabular-nums mt-1">
             {totals.approvedHrs.toFixed(2)}h
           </div>
         </div>
@@ -180,7 +180,7 @@ export const AdminTimeManagementSection: React.FC = () => {
         {/* Crew Roster */}
         <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5 space-y-5">
           <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-orange-500" />
+            <Users className="h-4 w-4 text-[#4DA3FF]" />
             <h3 className="text-sm font-extrabold text-slate-900">Crew & Employee Roster</h3>
           </div>
 
@@ -261,7 +261,7 @@ export const AdminTimeManagementSection: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void deleteEmployee(emp.id)}
-                      className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
+                      className="p-1 text-slate-400 hover:text-[#E6E6E6] cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -276,7 +276,7 @@ export const AdminTimeManagementSection: React.FC = () => {
         <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-5 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-orange-500" />
+              <Clock className="h-4 w-4 text-[#4DA3FF]" />
               <h3 className="text-sm font-extrabold text-slate-900">Log Employee Job Hours</h3>
             </div>
 
@@ -289,7 +289,7 @@ export const AdminTimeManagementSection: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setTimerRunning(true)}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-orange-400 hover:text-orange-300 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#4DA3FF] hover:text-[#4DA3FF] cursor-pointer"
                 >
                   <Play className="h-3 w-3" /> Start
                 </button>
@@ -297,7 +297,7 @@ export const AdminTimeManagementSection: React.FC = () => {
                 <button
                   type="button"
                   onClick={stopTimerAndFill}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400 hover:text-emerald-300 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#4DA3FF] hover:text-[#4DA3FF] cursor-pointer"
                 >
                   <Square className="h-3 w-3" /> Stop & Fill
                 </button>
@@ -385,7 +385,7 @@ export const AdminTimeManagementSection: React.FC = () => {
                     type="checkbox"
                     checked={billable}
                     onChange={(e) => setBillable(e.target.checked)}
-                    className="rounded accent-orange-500"
+                    className="rounded accent-[#0078FF]"
                   />
                   Billable to job
                 </label>
@@ -406,7 +406,7 @@ export const AdminTimeManagementSection: React.FC = () => {
             <button
               type="submit"
               disabled={addingShift || employees.length === 0}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               {addingShift ? 'Saving Shift...' : 'Record Time Entry'}
@@ -472,8 +472,8 @@ export const AdminTimeManagementSection: React.FC = () => {
                         onClick={() => void toggleTimeEntryApproved(entry.id)}
                         className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-bold cursor-pointer ${
                           entry.approved
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : 'bg-amber-50 text-amber-700 border border-amber-200'
+                            ? 'bg-[#0078FF]/15 text-[#4DA3FF] border border-[#0078FF]/55'
+                            : 'bg-[#0078FF]/15 text-[#4DA3FF] border border-[#0078FF]/55'
                         }`}
                       >
                         <CheckCircle2 className="h-3 w-3" />
@@ -484,7 +484,7 @@ export const AdminTimeManagementSection: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => void deleteTimeEntry(entry.id)}
-                        className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
+                        className="p-1 text-slate-400 hover:text-[#E6E6E6] cursor-pointer"
                       >
                         <Trash2 className="h-4 w-4 inline" />
                       </button>

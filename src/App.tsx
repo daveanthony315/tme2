@@ -36,8 +36,8 @@ const RouteLoadingFallback: React.FC = () => (
 const StandalonePrivacyPolicyView: React.FC = () => {
   const { setMode, publicProfile } = useCloudPlatform();
   return (
-    <BlueprintBackdrop>
-      <div className="w-full px-4 py-3 border-b border-[#244675] bg-[#0B1F45]/95 backdrop-blur-md flex items-center justify-between gap-3">
+    <BlueprintBackdrop lockedViewport>
+      <header className="shrink-0 z-30 w-full px-4 py-3 border-b border-[#244675] bg-[#0B1F45]/95 backdrop-blur-md flex items-center justify-between gap-3">
         <div className="text-xs font-extrabold text-white truncate">
           {publicProfile.companyName} · Privacy Policy
         </div>
@@ -49,8 +49,10 @@ const StandalonePrivacyPolicyView: React.FC = () => {
           <ArrowLeft className="h-3.5 w-3.5" />
           Return to Owner Dashboard
         </button>
-      </div>
-      <PrivacyPolicyScreen />
+      </header>
+      <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+        <PrivacyPolicyScreen />
+      </main>
       <SnackbarToast />
     </BlueprintBackdrop>
   );
