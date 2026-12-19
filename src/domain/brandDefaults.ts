@@ -17,6 +17,8 @@ export const DEFAULT_BRAND_BACKGROUND = thdrDashboardBackdropImg;
 
 export const DEFAULT_BRAND_AUTH_LOADING_BG = thdrAuthLoadingBgImg;
 
+export const OPENING_LOADING_GIF_URL = '/assets/aistudio/1796791270999_72ed6737.gif';
+
 export const DEFAULT_BRAND_STEEL_PANEL_TEXTURE = thdrSteelPanelTextureImg;
 
 export const DEFAULT_BRAND_LOGO = '/assets/branding/thdr_brand_logo.png';

@@ -19,6 +19,7 @@ import {
 } from '../domain/brandDefaults';
 import { EstimatorEngine } from '../domain/estimatorEngine';
 import { SharedProposalSnapshot } from '../types/cloudModels';
+import { FieldAppLoadingScreen } from '../components/FieldAppLoadingScreen';
 
 export const ClientProposalView: React.FC = () => {
   const {
@@ -26,6 +27,8 @@ export const ClientProposalView: React.FC = () => {
     fetchSharedProposal,
     submitClientProposalResponse,
     setMode,
+    goBackMode,
+    isPlatformOwner,
     isContractorAdmin,
     publicProfile,
   } = useCloudPlatform();
@@ -84,12 +87,11 @@ export const ClientProposalView: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0B1F3B] flex items-center justify-center p-6">
-        <div className="max-w-md w-full thdr-surface-card rounded-[10px] p-8 text-center space-y-3">
-          <div className="h-8 w-8 rounded-full border-2 border-[#0078FF] border-t-transparent animate-spin mx-auto" />
-          <p className="font-nav-thdr text-sm font-semibold text-white">Loading proposal document...</p>
-        </div>
-      </div>
+      <FieldAppLoadingScreen
+        variant="loading"
+        companyName={publicProfile.companyName}
+        statusLabel="Loading proposal document..."
+      />
     );
   }
 
@@ -152,11 +154,21 @@ export const ClientProposalView: React.FC = () => {
         <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <button
             type="button"
-            onClick={() => setMode(isContractorAdmin ? 'web_admin' : 'public_site')}
+            onClick={() => {
+              if (!goBackMode()) {
+                setMode(
+                  isPlatformOwner ? 'platform_owner' : isContractorAdmin ? 'web_admin' : 'public_site'
+                );
+              }
+            }}
             className="inline-flex items-center gap-1.5 font-nav-thdr text-xs font-semibold text-[#E6E6E6] hover:text-white cursor-pointer transition-colors"
           >
             <ArrowLeft className="h-4 w-4 text-[#4DA3FF]" />
-            {isContractorAdmin ? 'Back to Admin Portal' : 'Back to Website'}
+            {isPlatformOwner
+              ? 'Back to Owner Platform'
+              : isContractorAdmin
+                ? 'Back to Admin Portal'
+                : 'Back to Website'}
           </button>
           <div className="flex items-center gap-2">
             <button

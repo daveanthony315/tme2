@@ -193,7 +193,7 @@ export const DivisionServicesPage: React.FC<{
   return (
     <section className="max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8 pb-10 space-y-7">
       {/* Locked Top Breadcrumb & Division Switcher Bar */}
-      <div className="sticky top-0 z-30 -mx-4 sm:-mx-6 md:-mx-8 px-4 sm:px-6 md:px-8 py-3 bg-[#08172E]/94 backdrop-blur-md border-b border-[#2A4E7D]/85 shadow-[0_6px_18px_rgba(6,17,36,0.42)] flex flex-wrap items-center justify-between gap-3">
+      <div className="lg:sticky lg:top-0 lg:z-30 -mx-4 sm:-mx-6 md:-mx-8 px-4 sm:px-6 md:px-8 py-3 bg-[#08172E]/94 backdrop-blur-md border-b border-[#2A4E7D]/85 shadow-[0_6px_18px_rgba(6,17,36,0.42)] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
@@ -408,7 +408,7 @@ export const ServiceFolderDetailPage: React.FC<{
   return (
     <section className="max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8 pb-10 space-y-8">
       {/* Locked Top Back, Breadcrumb & Quick Action Bar */}
-      <div className="sticky top-0 z-30 -mx-4 sm:-mx-6 md:-mx-8 px-4 sm:px-6 md:px-8 py-3 bg-[#08172E]/94 backdrop-blur-md border-b border-[#2A4E7D]/85 shadow-[0_6px_18px_rgba(6,17,36,0.42)] flex flex-wrap items-center justify-between gap-3">
+      <div className="lg:sticky lg:top-0 lg:z-30 -mx-4 sm:-mx-6 md:-mx-8 px-4 sm:px-6 md:px-8 py-3 bg-[#08172E]/94 backdrop-blur-md border-b border-[#2A4E7D]/85 shadow-[0_6px_18px_rgba(6,17,36,0.42)] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
@@ -688,7 +688,7 @@ export const PhotoGalleryDirectoryPage: React.FC<{
   return (
     <section className="max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8 pb-10 space-y-7">
       {/* Locked Gallery Navigation & Division Filter Bar */}
-      <div className="sticky top-0 z-30 -mx-4 sm:-mx-6 md:-mx-8 px-4 sm:px-6 md:px-8 py-3 bg-[#08172E]/94 backdrop-blur-md border-b border-[#2A4E7D]/85 shadow-[0_6px_18px_rgba(6,17,36,0.42)] flex flex-wrap items-center justify-between gap-3">
+      <div className="lg:sticky lg:top-0 lg:z-30 -mx-4 sm:-mx-6 md:-mx-8 px-4 sm:px-6 md:px-8 py-3 bg-[#08172E]/94 backdrop-blur-md border-b border-[#2A4E7D]/85 shadow-[0_6px_18px_rgba(6,17,36,0.42)] flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={onBackHome}
@@ -809,7 +809,7 @@ export const ContactUsHeroBanner: React.FC<{
 
   return (
     <div className="max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8 space-y-6">
-      <div className="sticky top-0 z-30 -mx-4 sm:-mx-6 md:-mx-8 px-4 sm:px-6 md:px-8 py-3 bg-[#08172E]/94 backdrop-blur-md border-b border-[#2A4E7D]/85 shadow-[0_6px_18px_rgba(6,17,36,0.42)] flex flex-wrap items-center justify-between gap-3">
+      <div className="lg:sticky lg:top-0 lg:z-30 -mx-4 sm:-mx-6 md:-mx-8 px-4 sm:px-6 md:px-8 py-3 bg-[#08172E]/94 backdrop-blur-md border-b border-[#2A4E7D]/85 shadow-[0_6px_18px_rgba(6,17,36,0.42)] flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={onBackHome}

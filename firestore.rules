@@ -581,6 +581,35 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidSubscriptionApplication(data) {
+      return data.keys().hasAll([
+          'applicantUid', 'applicantEmail', 'contactName', 'companyName', 'phone',
+          'serviceArea', 'desiredDomain', 'planTier', 'billingCycle', 'requestedSeats',
+          'notes', 'status', 'approvedTenantId', 'ownerNotes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'applicantUid', 'applicantEmail', 'contactName', 'companyName', 'phone',
+          'serviceArea', 'desiredDomain', 'planTier', 'billingCycle', 'requestedSeats',
+          'notes', 'status', 'approvedTenantId', 'ownerNotes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.applicantUid) &&
+        isValidString(data.applicantEmail, 5, 180) &&
+        isValidString(data.contactName, 1, 120) &&
+        isValidString(data.companyName, 2, 140) &&
+        isValidString(data.phone, 0, 40) &&
+        isValidString(data.serviceArea, 0, 160) &&
+        isValidString(data.desiredDomain, 0, 128) &&
+        data.planTier in ['starter', 'pro', 'enterprise'] &&
+        data.billingCycle in ['monthly', 'annual'] &&
+        data.requestedSeats is number && data.requestedSeats >= 1 && data.requestedSeats <= 250 &&
+        isValidString(data.notes, 0, 1200) &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        isValidString(data.approvedTenantId, 0, 128) &&
+        isValidString(data.ownerNotes, 0, 1000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // =========================================================================
     // TME-ARCH-001 MULTI-CONTRACTOR PLATFORM COLLECTIONS
     // =========================================================================
@@ -679,6 +708,57 @@ service cloud.firestore {
           )
         );
       allow delete: if isValidId(commId) && isPlatformOwner();
+    }
+
+    // Google-Authenticated Subscription Applications (Applicant creates/reads own; Platform Owner approves/edits/deletes)
+    match /subscriptionApplications/{appId} {
+      allow get: if isValidId(appId) && (
+        isPlatformOwner() ||
+        (isVerifiedUser() && existing().applicantUid == request.auth.uid)
+      );
+      allow list: if isPlatformOwner() ||
+        (isVerifiedUser() && resource.data.applicantUid == request.auth.uid);
+      allow create: if isValidId(appId) &&
+        isVerifiedUser() &&
+        isValidSubscriptionApplication(incoming()) &&
+        incoming().applicantUid == request.auth.uid &&
+        incoming().applicantEmail == request.auth.token.email &&
+        incoming().status == 'pending' &&
+        incoming().approvedTenantId == '' &&
+        incoming().ownerNotes == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(appId) &&
+        isValidSubscriptionApplication(incoming()) &&
+        incoming().applicantUid == existing().applicantUid &&
+        incoming().applicantEmail == existing().applicantEmail &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (
+            isPlatformOwner() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'contactName', 'companyName', 'phone', 'serviceArea', 'desiredDomain',
+              'planTier', 'billingCycle', 'requestedSeats', 'notes', 'status',
+              'approvedTenantId', 'ownerNotes', 'updatedAt'
+            ])
+          ) ||
+          (
+            isVerifiedUser() &&
+            existing().applicantUid == request.auth.uid &&
+            existing().status == 'pending' &&
+            incoming().status == 'pending' &&
+            incoming().approvedTenantId == '' &&
+            incoming().ownerNotes == existing().ownerNotes &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'contactName', 'companyName', 'phone', 'serviceArea', 'desiredDomain',
+              'planTier', 'billingCycle', 'requestedSeats', 'notes', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(appId) && (
+        isPlatformOwner() ||
+        (isVerifiedUser() && existing().applicantUid == request.auth.uid && existing().status == 'pending')
+      );
     }
 
     // Isolated Contractor Tenants

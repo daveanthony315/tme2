@@ -26,10 +26,12 @@ import { useEstimator } from '../context/EstimatorContext';
 import { DEFAULT_BRAND_AUTH_LOADING_BG, DEFAULT_BRAND_EMBLEM } from '../domain/brandDefaults';
 import {
   BlueprintBackdrop,
+  ConfirmActionDialog,
   PdfPreviewModal,
   SnackbarToast,
   ThdrHeaderBar,
 } from './CommonComponents';
+import { useBackHandler } from '../hooks/useBackNavigation';
 import { PWAInstallButton } from './PWAInstallButton';
 import { FieldAppLoadingScreen } from './FieldAppLoadingScreen';
 import { HomeScreen } from '../screens/HomeScreen';
@@ -104,8 +106,12 @@ interface FieldAppWorkspaceProps {
 export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
   embeddedInOwner = false,
 }) => {
-  const { route, setRoute, openEstimateWorkspace, palette, cloudSyncState, settings } =
+  const { route, setRoute, goBack, canGoBack, openEstimateWorkspace, palette, cloudSyncState, settings } =
     useEstimator();
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+
+  // Intercept phone Back button to step back cleanly through Field App screens
+  useBackHandler(canGoBack, () => goBack(), 40);
   const {
     setMode,
     setAdminSection,
@@ -130,17 +136,28 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
     exitStandaloneFieldMode,
   } = useCloudPlatform();
 
-  const [showSplash, setShowSplash] = useState(!embeddedInOwner);
+  const [showSplash, setShowSplash] = useState(() => {
+    if (embeddedInOwner) return false;
+    try {
+      return window.sessionStorage.getItem('thdr_opening_seen') !== '1';
+    } catch {
+      return true;
+    }
+  });
   const [splashFading, setSplashFading] = useState(false);
   const [gifReady, setGifReady] = useState(false);
   const [isDesktopPreviewDevice, setIsDesktopPreviewDevice] = useState<boolean>(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
-    return window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)').matches;
+    return window.matchMedia(
+      '(min-width: 1024px) and (orientation: landscape) and (hover: hover) and (pointer: fine)'
+    ).matches;
   });
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)');
+    const mq = window.matchMedia(
+      '(min-width: 1024px) and (orientation: landscape) and (hover: hover) and (pointer: fine)'
+    );
     const onChange = () => setIsDesktopPreviewDevice(mq.matches);
     onChange();
     mq.addEventListener('change', onChange);
@@ -336,14 +353,21 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
                 <span className="font-bold text-white">{activeTenant.companyName}</span> to invite
                 this email under Settings → Team Access, then refresh or sign in again.
               </p>
-              <div className="flex flex-wrap gap-2.5 pt-1">
+              <div className="flex flex-col gap-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => void signOut()}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[8px] thdr-btn-electric font-nav-thdr text-xs font-semibold uppercase tracking-wider cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[8px] thdr-btn-electric font-nav-thdr text-xs font-semibold uppercase tracking-wider cursor-pointer"
                 >
                   <LogOut className="h-4 w-4" />
                   Switch Google Account
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode('subscribe')}
+                  className="w-full px-4 py-2.5 rounded-[8px] thdr-btn-steel font-nav-thdr text-xs font-semibold cursor-pointer"
+                >
+                  Apply for Your Own Contractor Subscription
                 </button>
               </div>
             </div>
@@ -362,7 +386,9 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
         {authGateView}
         {showLoadingOverlay && (
           <FieldAppLoadingScreen
+            variant={!authReady ? 'loading' : 'opening'}
             companyName={activeTenant.companyName}
+            tagline={publicProfile.tagline}
             statusLabel={!authReady ? 'Verifying Field App access...' : 'Opening Field App...'}
             canSkip={authReady}
             fadingOut={authReady && splashFading}
@@ -435,7 +461,7 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
       <button
         type="button"
         onClick={() => setFieldViewportMode('mobile')}
-        className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-extrabold transition-colors cursor-pointer"
+        className="inline-flex items-center gap-1 px-1.5 py-1 rounded-md text-[0.65rem] font-extrabold transition-colors cursor-pointer"
         style={{
           backgroundColor: isMobileView ? palette.primary : 'transparent',
           color: isMobileView ? '#FFFFFF' : palette.textMuted,
@@ -448,7 +474,7 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
       <button
         type="button"
         onClick={() => setFieldViewportMode('desktop')}
-        className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-extrabold transition-colors cursor-pointer"
+        className="inline-flex items-center gap-1 px-1.5 py-1 rounded-md text-[0.65rem] font-extrabold transition-colors cursor-pointer"
         style={{
           backgroundColor: !isMobileView ? palette.primary : 'transparent',
           color: !isMobileView ? '#FFFFFF' : palette.textMuted,
@@ -467,10 +493,10 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
     <BlueprintBackdrop contained={embeddedInOwner || showPhoneSimulatorFrame} lockedViewport>
       {/* Locked Top Chrome: Control Strip + Brand Header + Optional Secondary Strip */}
       <div className="shrink-0 z-30">
-        {/* Compact Field App Control Strip — guaranteed single row on Phone View */}
+        {/* Compact Field App Control Strip — guaranteed single row on Phone View at +30% scale */}
         <div
-          className={`w-full border-b flex items-center justify-between text-[11px] font-bold ${
-            isMobileView ? 'flex-nowrap gap-1.5 px-2.5 py-1.5' : 'flex-wrap gap-2 px-3 py-1.5'
+          className={`w-full border-b flex items-center justify-between text-[0.65rem] font-bold ${
+            isMobileView ? 'flex-nowrap gap-1 px-2 py-1.5' : 'flex-wrap gap-2 px-3 py-1.5'
           }`}
           style={{
             backgroundColor: palette.bg,
@@ -622,10 +648,11 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
                   )}
                   <button
                     type="button"
-                    onClick={() => void signOut()}
+                    onClick={() => setConfirmSignOut(true)}
                     className="inline-flex items-center justify-center p-1.5 rounded-lg hover:opacity-80 cursor-pointer"
                     style={{ color: palette.textMuted }}
                     title={`Sign out (${user?.email ?? ''})`}
+                    aria-label="Sign Out"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                   </button>
@@ -729,11 +756,11 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
         </main>
       </div>
 
-      {/* Locked Mobile Bottom Navigation Bar — shown whenever in Phone View */}
+      {/* Locked Mobile Bottom Navigation Bar — calibrated for +30% scale on S25 Ultra */}
       {isMobileView && (
         <nav
           aria-label="Mobile Field Navigation"
-          className="thdr-safe-bottom-nav shrink-0 z-30 grid grid-cols-5 border-t backdrop-blur-md px-1.5 py-1.5"
+          className="thdr-safe-bottom-nav shrink-0 z-30 grid grid-cols-5 border-t backdrop-blur-md px-1 py-1"
           style={{
             backgroundColor: navBg,
             borderColor: palette.outline,
@@ -752,7 +779,7 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
                 onClick={() =>
                   item.route === 'estimator' ? openEstimateWorkspace() : setRoute(item.route)
                 }
-                className="thdr-mobile-nav-btn flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 min-h-[48px] text-[10px] font-bold cursor-pointer border transition-all"
+                className="thdr-mobile-nav-btn flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 px-0.5 min-h-[3.1rem] text-[0.6rem] font-bold cursor-pointer border transition-all min-w-0"
                 style={{
                   backgroundColor: active
                     ? ColorHexCodec.hexWithAlpha(palette.primary, 0.88)
@@ -768,12 +795,23 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
                       : palette.textMuted,
                 }}
               >
-                <Icon className="h-5 w-5" />
-                <span className="truncate max-w-full px-0.5">{item.label}</span>
+                <Icon className="h-5 w-5 shrink-0" />
+                <span className="truncate max-w-full leading-tight">{item.label}</span>
               </button>
             );
           })}
         </nav>
+      )}
+
+      {confirmSignOut && (
+        <ConfirmActionDialog
+          title="Sign Out of THDR?"
+          message={`You are currently signed in as ${user?.email || 'your account'}. Are you sure you want to sign out?`}
+          confirmText="Sign Out"
+          danger
+          onConfirm={() => void signOut()}
+          onDismiss={() => setConfirmSignOut(false)}
+        />
       )}
 
       {!embeddedInOwner && (
@@ -797,9 +835,9 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
             }`}
             style={{ backgroundColor: embeddedInOwner ? undefined : palette.bg }}
           >
-            {/* Desktop-only Phone Preview Simulator Frame (Locked Internal Viewport) */}
+            {/* Desktop-only Phone Preview Simulator Frame — Samsung Galaxy S25 Ultra (412 x 915 · 19.5:9) */}
             <div
-              className="w-full max-w-[430px] h-full max-h-[844px] rounded-[28px] border shadow-[0_24px_64px_rgba(2,8,23,0.45)] overflow-hidden flex flex-col"
+              className="w-full max-w-[412px] h-full max-h-[915px] rounded-[20px] border shadow-[0_24px_64px_rgba(2,8,23,0.45)] overflow-hidden flex flex-col"
               style={{
                 backgroundColor: palette.bg,
                 borderColor: palette.outline,
@@ -809,12 +847,12 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
             </div>
           </div>
         ) : (
-          /* Real Phones & Touch Devices: Full-bleed edge-to-edge locked mobile layout */
+          /* Real Phones & Touch Devices (Samsung Galaxy S25 Ultra): Full-bleed edge-to-edge locked 100vw x 100dvh layout */
           <div
             className={
               embeddedInOwner
                 ? 'w-full h-full flex flex-col rounded-xl overflow-hidden border'
-                : 'w-full h-dvh overflow-hidden flex flex-col'
+                : 'w-full max-w-[100vw] h-[100dvh] overflow-hidden flex flex-col'
             }
             style={{
               backgroundColor: palette.bg,
@@ -842,8 +880,10 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
 
       {showLoadingOverlay && (
         <FieldAppLoadingScreen
+          variant="opening"
           companyName={activeTenant.companyName}
-          statusLabel="Loading Field App..."
+          tagline={publicProfile.tagline}
+          statusLabel="Opening Field App..."
           canSkip
           fadingOut={splashFading}
           onGifReady={handleGifReady}

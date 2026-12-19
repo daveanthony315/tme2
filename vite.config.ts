@@ -25,10 +25,10 @@ export default defineConfig(() => {
           short_name: 'MindlessEst',
           description:
             'Standalone contractor Field App for job-site estimating, room measurements, crew checklists, communications, and shift time logs.',
-          theme_color: '#071329',
-          background_color: '#071329',
+          theme_color: '#0B1F3B',
+          background_color: '#0B1F3B',
           display: 'standalone',
-          orientation: 'any',
+          orientation: 'portrait',
           start_url: '/?mode=field&standalone=1',
           scope: '/',
           shortcuts: [

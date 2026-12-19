@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  ArrowLeft,
   ChevronDown,
   Printer,
   Settings,
@@ -12,6 +13,7 @@ import {
 import { useCloudPlatform } from '../context/CloudPlatformContext';
 import { useEstimator } from '../context/EstimatorContext';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
+import { useBackHandler } from '../hooks/useBackNavigation';
 import {
   AppSettings,
   BrandLogoChoice,
@@ -152,7 +154,7 @@ export const BlueprintBackdrop: React.FC<{
 };
 
 export const ThdrHeaderBar: React.FC = () => {
-  const { palette, liveSettings, headerStatus, setRoute, route } = useEstimator();
+  const { palette, liveSettings, headerStatus, setRoute, goBack, route } = useEstimator();
   const { isFieldUser, fieldAppVariant, fieldViewportMode } = useCloudPlatform();
   const isMobileViewport = fieldViewportMode === 'mobile';
   const isCrewLight = isFieldUser || fieldAppVariant === 'employee_light';
@@ -172,10 +174,28 @@ export const ThdrHeaderBar: React.FC = () => {
       }}
     >
       <div
-        className={`thdr-header-inner mx-auto flex max-w-7xl items-center justify-between gap-2.5 ${
-          isMobileViewport ? 'px-3 py-2' : 'px-3 py-2.5 sm:px-5'
+        className={`thdr-header-inner mx-auto flex max-w-7xl items-center justify-between gap-2 ${
+          isMobileViewport ? 'px-2.5 py-2' : 'px-3 py-2.5 sm:px-5'
         }`}
       >
+        {route !== 'home' && (
+          <button
+            type="button"
+            onClick={() => goBack()}
+            aria-label="Go Back"
+            title="Go Back"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-[8px] border px-2.5 text-xs font-extrabold transition-all active:scale-95 hover:brightness-110 cursor-pointer"
+            style={{
+              backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.88),
+              borderColor: palette.outline,
+              color: '#FFFFFF',
+            }}
+          >
+            <ArrowLeft className="h-4 w-4 shrink-0" style={{ color: palette.brandHighlight }} />
+            <span className="hidden sm:inline">Back</span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => setRoute('home')}
@@ -688,6 +708,7 @@ export const ConfirmActionDialog: React.FC<{
 }) => {
   const { palette } = useEstimator();
   useLockBodyScroll(true);
+  useBackHandler(true, onDismiss, 110);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

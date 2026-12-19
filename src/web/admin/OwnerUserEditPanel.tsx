@@ -16,10 +16,18 @@ import {
 } from 'lucide-react';
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
 import { useEstimator } from '../../context/EstimatorContext';
-import { TenantInviteRecord, TenantMemberRecord, TenantMemberRole } from '../../types/cloudModels';
+import {
+  TenantInviteRecord,
+  TenantMemberRecord,
+  TenantMemberRole,
+  UserMembershipSummary,
+} from '../../types/cloudModels';
+import { ConfirmActionDialog } from '../../components/CommonComponents';
 
 export const OwnerUserEditPanel: React.FC = () => {
   const {
+    user,
+    isPlatformOwner,
     tenants,
     activeTenantId,
     activeTenant,
@@ -33,6 +41,7 @@ export const OwnerUserEditPanel: React.FC = () => {
     toggleTenantMemberActive,
     revokeTenantMember,
     cancelTenantInvite,
+    deleteUserAccountRecord,
     launchFieldAppVariant,
     buildStandaloneFieldUrl,
   } = useCloudPlatform();
@@ -57,8 +66,12 @@ export const OwnerUserEditPanel: React.FC = () => {
   const [editInviteRole, setEditInviteRole] = useState<TenantMemberRole>('contractor_field');
   const [savingInvite, setSavingInvite] = useState(false);
 
-  // Platform-wide Directory Search
+  // Platform-wide Directory Search & Deletion Confirmation States
   const [directorySearch, setDirectorySearch] = useState('');
+  const [pendingRevokeMember, setPendingRevokeMember] = useState<TenantMemberRecord | null>(null);
+  const [pendingDeleteInvite, setPendingDeleteInvite] = useState<TenantInviteRecord | null>(null);
+  const [pendingDeleteGlobalUser, setPendingDeleteGlobalUser] =
+    useState<UserMembershipSummary | null>(null);
 
   const pendingInvites = tenantInvites.filter((inv) => inv.status === 'pending');
   const activeSeatsCount = tenantMembers.filter((m) => m.active).length;
@@ -443,13 +456,13 @@ export const OwnerUserEditPanel: React.FC = () => {
                               onClick={() => void toggleTenantMemberActive(activeTenantId, m.uid)}
                               className="px-2.5 py-1 rounded-lg border border-sky-200/25 hover:bg-white/10 text-[11px] font-bold text-sky-100 cursor-pointer"
                             >
-                              {m.active ? 'Pause' : 'Reactivate'}
+                              {m.active ? 'Pause' : 'Approve / Activate'}
                             </button>
                             <button
                               type="button"
-                              onClick={() => void revokeTenantMember(activeTenantId, m.uid)}
+                              onClick={() => setPendingRevokeMember(m)}
                               className="p-1.5 rounded-lg text-sky-200/70 hover:text-[#E6E6E6] hover:bg-[#08172E]/90 cursor-pointer align-middle"
-                              title="Revoke user access"
+                              title="Delete user from this workspace"
                             >
                               <Trash2 className="h-3.5 w-3.5 inline" />
                             </button>
@@ -569,7 +582,7 @@ export const OwnerUserEditPanel: React.FC = () => {
                         )}
                         <button
                           type="button"
-                          onClick={() => void cancelTenantInvite(activeTenantId, inv.id)}
+                          onClick={() => setPendingDeleteInvite(inv)}
                           className="p-1.5 rounded-lg text-sky-200/70 hover:text-[#E6E6E6] hover:bg-[#08172E]/90 cursor-pointer"
                           title="Delete invite"
                         >
@@ -643,12 +656,83 @@ export const OwnerUserEditPanel: React.FC = () => {
                       </button>
                     );
                   })}
+                  {isPlatformOwner && u.uid !== user?.uid && (
+                    <button
+                      type="button"
+                      onClick={() => setPendingDeleteGlobalUser(u)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-sky-200/25 bg-[#08172E]/85 hover:bg-[#10284B] text-[11px] font-bold text-[#E6E6E6] cursor-pointer"
+                      title="Delete user across all workspaces"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      Delete User
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
           </div>
         )}
       </div>
+
+      {pendingRevokeMember && (
+        <ConfirmActionDialog
+          title={`Remove "${pendingRevokeMember.displayName || pendingRevokeMember.email}"?`}
+          message={`Revoke ${pendingRevokeMember.email}'s access to ${activeTenant.companyName}? You can re-invite them anytime.`}
+          confirmText="Remove User"
+          danger
+          onConfirm={async () => {
+            const target = pendingRevokeMember;
+            setPendingRevokeMember(null);
+            try {
+              await revokeTenantMember(activeTenantId, target.uid);
+              showSnackbar(`Removed ${target.email} from ${activeTenant.companyName}`);
+            } catch (err) {
+              showSnackbar(err instanceof Error ? err.message : 'Unable to remove user.');
+            }
+          }}
+          onDismiss={() => setPendingRevokeMember(null)}
+        />
+      )}
+
+      {pendingDeleteInvite && (
+        <ConfirmActionDialog
+          title={`Delete Invitation for "${pendingDeleteInvite.email}"?`}
+          message={`Cancel the invitation for ${pendingDeleteInvite.email} in ${activeTenant.companyName}?`}
+          confirmText="Delete Invite"
+          danger
+          onConfirm={async () => {
+            const target = pendingDeleteInvite;
+            setPendingDeleteInvite(null);
+            try {
+              await cancelTenantInvite(activeTenantId, target.id);
+              showSnackbar(`Deleted invite for ${target.email}`);
+            } catch (err) {
+              showSnackbar(err instanceof Error ? err.message : 'Unable to delete invite.');
+            }
+          }}
+          onDismiss={() => setPendingDeleteInvite(null)}
+        />
+      )}
+
+      {pendingDeleteGlobalUser && (
+        <ConfirmActionDialog
+          title={`Permanently Delete User "${pendingDeleteGlobalUser.email}"?`}
+          message={`This immediately removes ${pendingDeleteGlobalUser.email} from all ${pendingDeleteGlobalUser.tenantIds.length} contractor workspace(s) and deletes their platform membership record.`}
+          confirmText="Delete User Permanently"
+          danger
+          onConfirm={async () => {
+            const target = pendingDeleteGlobalUser;
+            setPendingDeleteGlobalUser(null);
+            try {
+              await deleteUserAccountRecord(target.uid);
+              showSnackbar(`Permanently deleted user ${target.email} from all workspaces`);
+            } catch (err) {
+              showSnackbar(err instanceof Error ? err.message : 'Unable to delete user.');
+            }
+          }}
+          onDismiss={() => setPendingDeleteGlobalUser(null)}
+        />
+      )}
     </div>
   );
 };

@@ -362,7 +362,7 @@ export const AdminSettingsSection: React.FC<{
     <div className="space-y-4">
       {/* Clean Sub-Navigation Bar for Website & Branding Controls */}
       <div
-        className="sticky top-0 z-20 rounded-2xl p-2 backdrop-blur-md shadow-md"
+        className="lg:sticky lg:top-0 lg:z-20 rounded-2xl p-2 backdrop-blur-md shadow-md"
         style={{
           backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.94),
           border: `1px solid ${palette.outlineSubtle}`,

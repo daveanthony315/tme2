@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   BarChart3,
   BookOpen,
   ClipboardCheck,
@@ -26,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
 import { useEstimator } from '../../context/EstimatorContext';
+import { useBackHandler } from '../../hooks/useBackNavigation';
 import {
   DEFAULT_BRAND_AUTH_LOADING_BG,
   DEFAULT_BRAND_BACKGROUND,
@@ -33,12 +35,14 @@ import {
   resolveSafeBrandAssetUrl,
 } from '../../domain/brandDefaults';
 import {
+  ConfirmActionDialog,
   PdfPreviewModal,
   SnackbarToast,
   resolveBackdropSrc,
   resolveHeaderEmblemSrc,
 } from '../../components/CommonComponents';
 import { PWAInstallButton } from '../../components/PWAInstallButton';
+import { FieldAppLoadingScreen } from '../../components/FieldAppLoadingScreen';
 import { WebAdminSection } from '../../types/cloudModels';
 import {
   ColorHexCodec,
@@ -130,6 +134,8 @@ export const WebAdminShell: React.FC = () => {
   const {
     adminSection,
     setAdminSection,
+    goBackAdminSection,
+    canGoBackAdminSection,
     setOwnerSection,
     setMode,
     user,
@@ -153,7 +159,11 @@ export const WebAdminShell: React.FC = () => {
   } = useCloudPlatform();
   const { cloudSyncState, liveSettings, palette, ensureDraftDocType } = useEstimator();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const adminMainRef = useRef<HTMLElement | null>(null);
+
+  useBackHandler(mobileMenuOpen, () => setMobileMenuOpen(false), 80);
+  useBackHandler(canGoBackAdminSection, () => goBackAdminSection(), 30);
 
   useEffect(() => {
     adminMainRef.current?.scrollTo({ top: 0, behavior: 'auto' });
@@ -203,11 +213,11 @@ export const WebAdminShell: React.FC = () => {
   // Enforce strict authentication & 3-tier RBAC before rendering Admin Portal
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[#0B1F3B] text-white flex items-center justify-center p-6">
-        <div className="thdr-top-card rounded-[10px] px-6 py-5 font-nav-thdr text-sm font-semibold text-white">
-          Verifying contractor credentials...
-        </div>
-      </div>
+      <FieldAppLoadingScreen
+        variant="loading"
+        companyName={activeTenant.companyName}
+        statusLabel="Verifying contractor credentials..."
+      />
     );
   }
 
@@ -265,6 +275,13 @@ export const WebAdminShell: React.FC = () => {
               className="px-4 py-2.5 rounded-[8px] thdr-btn-steel font-nav-thdr text-xs font-semibold cursor-pointer"
             >
               Back to Website
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('subscribe')}
+              className="w-full px-4 py-2 rounded-[8px] border border-[#2A4E7D] bg-[#08172E]/85 hover:bg-[#10284B] text-[#7CC0FF] hover:text-white font-nav-thdr text-xs font-semibold cursor-pointer transition-colors"
+            >
+              New Contracting Company? Apply for a Subscription
             </button>
           </div>
         </div>
@@ -635,10 +652,11 @@ export const WebAdminShell: React.FC = () => {
             </div>
             <button
               type="button"
-              onClick={() => void signOut()}
+              onClick={() => setConfirmSignOut(true)}
               className="p-1.5 rounded-lg hover:opacity-80 cursor-pointer"
               style={{ color: palette.textMuted }}
               title="Sign Out"
+              aria-label="Sign Out"
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -731,12 +749,29 @@ export const WebAdminShell: React.FC = () => {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 -ml-2 rounded-lg hover:bg-white/10 cursor-pointer"
+              className="lg:hidden p-2 -ml-2 rounded-lg hover:bg-white/10 cursor-pointer shrink-0"
               style={{ color: palette.headerText }}
               aria-label="Open Navigation"
             >
               <Menu className="h-5 w-5" />
             </button>
+            {canGoBackAdminSection && (
+              <button
+                type="button"
+                onClick={() => goBackAdminSection()}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[8px] border text-xs font-bold cursor-pointer shrink-0 transition-opacity hover:opacity-90"
+                style={{
+                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.85),
+                  borderColor: palette.outlineSubtle,
+                  color: palette.headerText,
+                }}
+                title="Go Back"
+                aria-label="Go Back"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" style={{ color: palette.brandHighlight }} />
+                <span className="hidden sm:inline">Back</span>
+              </button>
+            )}
             <div className="flex items-center gap-2 text-xs sm:text-sm min-w-0">
               <span
                 className="font-semibold hidden sm:inline"
@@ -809,6 +844,17 @@ export const WebAdminShell: React.FC = () => {
           <div className="p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">{renderSection()}</div>
         </main>
       </div>
+
+      {confirmSignOut && (
+        <ConfirmActionDialog
+          title="Sign Out of Admin Portal?"
+          message={`You are signed in as ${user?.email || 'your account'}. Are you sure you want to sign out?`}
+          confirmText="Sign Out"
+          danger
+          onConfirm={() => void signOut()}
+          onDismiss={() => setConfirmSignOut(false)}
+        />
+      )}
 
       <PdfPreviewModal />
       <SnackbarToast />

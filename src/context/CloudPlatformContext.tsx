@@ -64,6 +64,11 @@ import {
   SharedProposalRoomSummary,
   SharedProposalSnapshot,
   slugifyTenantId,
+  SUBSCRIPTION_PLAN_CATALOG,
+  SubscriptionApplicationRecord,
+  SubscriptionApplicationStatus,
+  SubscriptionBillingCycle,
+  SubscriptionPlanTier,
   TenantInviteRecord,
   TenantMemberRecord,
   TenantMemberRole,
@@ -213,6 +218,17 @@ function parseInitialRouteFromUrl(): {
         fieldVariant: 'full',
       };
     }
+    if (!nativeApp && (modeParam === 'subscribe' || pathname === '/subscribe')) {
+      return {
+        mode: 'subscribe',
+        shareId: null,
+        tenantSlug,
+        standaloneField: false,
+        lockedToFieldHost,
+        hasExplicitRoute: true,
+        fieldVariant: 'full',
+      };
+    }
 
     // Standalone Field App auto-launch via native Android shell, dedicated subdomain, installed PWA, /field path, or ?standalone=1
     if (lockedToFieldHost || explicitStandalone) {
@@ -338,6 +354,7 @@ export interface CloudPlatformContextValue {
   tenantMembers: TenantMemberRecord[];
   tenantInvites: TenantInviteRecord[];
   registrationComms: RegistrationCommRecord[];
+  subscriptionApplications: SubscriptionApplicationRecord[];
   switchActiveTenant: (tenantId: string) => void;
 
   // Platform Owner Actions
@@ -418,10 +435,57 @@ export interface CloudPlatformContextValue {
   ) => Promise<void>;
   revokeTenantMember: (tenantId: string, memberUid: string) => Promise<void>;
   cancelTenantInvite: (tenantId: string, inviteKey: string) => Promise<void>;
+  deleteUserAccountRecord: (uid: string) => Promise<void>;
+
+  // Subscriber Marketing & Google-Authenticated Subscription Applications
+  buildSubscribeMarketingUrl: () => string;
+  submitSubscriptionApplication: (input: {
+    contactName: string;
+    companyName: string;
+    phone: string;
+    serviceArea: string;
+    desiredDomain: string;
+    planTier: SubscriptionPlanTier;
+    billingCycle: SubscriptionBillingCycle;
+    requestedSeats: number;
+    notes: string;
+  }) => Promise<SubscriptionApplicationRecord>;
+  updateSubscriptionApplication: (
+    appId: string,
+    patch: Partial<
+      Pick<
+        SubscriptionApplicationRecord,
+        | 'contactName'
+        | 'companyName'
+        | 'phone'
+        | 'serviceArea'
+        | 'desiredDomain'
+        | 'planTier'
+        | 'billingCycle'
+        | 'requestedSeats'
+        | 'notes'
+        | 'ownerNotes'
+      >
+    >
+  ) => Promise<void>;
+  approveSubscriptionApplication: (
+    appId: string,
+    overrides?: {
+      planTier?: SubscriptionPlanTier;
+      licenseStatus?: LicenseStatus;
+      seatLimit?: number;
+      templateId?: string;
+      ownerNotes?: string;
+    }
+  ) => Promise<TenantRecord>;
+  rejectSubscriptionApplication: (appId: string, ownerNotes: string) => Promise<void>;
+  deleteSubscriptionApplication: (appId: string) => Promise<void>;
 
   // Navigation Mode & Standalone Field App Launch
   mode: WorkspaceMode;
   setMode: (next: WorkspaceMode) => void;
+  goBackMode: () => boolean;
+  canGoBackMode: boolean;
   fieldAppVariant: FieldAppLaunchVariant;
   setFieldAppVariant: (variant: FieldAppLaunchVariant) => void;
   fieldViewportMode: FieldViewportMode;
@@ -438,8 +502,12 @@ export interface CloudPlatformContextValue {
   buildStandaloneFieldUrl: (tenantSlugOverride?: string) => string;
   adminSection: WebAdminSection;
   setAdminSection: (section: WebAdminSection) => void;
+  goBackAdminSection: () => boolean;
+  canGoBackAdminSection: boolean;
   ownerSection: PlatformOwnerSection;
   setOwnerSection: (section: PlatformOwnerSection) => void;
+  goBackOwnerSection: () => boolean;
+  canGoBackOwnerSection: boolean;
   activeShareId: string | null;
   openClientProposal: (shareId: string) => void;
 
@@ -589,7 +657,14 @@ const CloudPlatformContext = createContext<CloudPlatformContextValue | null>(nul
 
 export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const initial = useMemo(() => parseInitialRouteFromUrl(), []);
-  const [mode, setModeState] = useState<WorkspaceMode>(initial.mode);
+  const [modeHistory, setModeHistory] = useState<WorkspaceMode[]>([initial.mode]);
+  const mode = modeHistory[modeHistory.length - 1] ?? initial.mode;
+  const setModeState = useCallback((next: WorkspaceMode) => {
+    setModeHistory((prev) => {
+      if (prev[prev.length - 1] === next) return prev;
+      return [...prev.slice(-15), next];
+    });
+  }, []);
   const [isStandaloneFieldLaunch, setIsStandaloneFieldLaunch] = useState<boolean>(
     initial.standaloneField
   );
@@ -598,8 +673,24 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
   );
   const [fieldViewportMode, setFieldViewportMode] = useState<FieldViewportMode>('mobile');
   const isLockedStandaloneFieldHost = initial.lockedToFieldHost;
-  const [adminSection, setAdminSectionState] = useState<WebAdminSection>('dashboard');
-  const [ownerSection, setOwnerSectionState] = useState<PlatformOwnerSection>('overview');
+  const [adminSectionHistory, setAdminSectionHistory] = useState<WebAdminSection[]>(['dashboard']);
+  const adminSection = adminSectionHistory[adminSectionHistory.length - 1] ?? 'dashboard';
+  const setAdminSectionState = useCallback((next: WebAdminSection) => {
+    setAdminSectionHistory((prev) => {
+      if (prev[prev.length - 1] === next) return prev;
+      return [...prev.slice(-15), next];
+    });
+  }, []);
+  const [ownerSectionHistory, setOwnerSectionHistory] = useState<PlatformOwnerSection[]>([
+    'overview',
+  ]);
+  const ownerSection = ownerSectionHistory[ownerSectionHistory.length - 1] ?? 'overview';
+  const setOwnerSectionState = useCallback((next: PlatformOwnerSection) => {
+    setOwnerSectionHistory((prev) => {
+      if (prev[prev.length - 1] === next) return prev;
+      return [...prev.slice(-15), next];
+    });
+  }, []);
   const [activeShareId, setActiveShareId] = useState<string | null>(initial.shareId);
   const ownerAutoLandedRef = useRef(false);
 
@@ -636,6 +727,9 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
   );
   const [allUserMemberships, setAllUserMemberships] = useState<UserMembershipSummary[]>([]);
   const [registrationComms, setRegistrationComms] = useState<RegistrationCommRecord[]>([]);
+  const [subscriptionApplications, setSubscriptionApplications] = useState<
+    SubscriptionApplicationRecord[]
+  >([]);
 
   // User membership & active tenant member role (Master Gate)
   const [userMembership, setUserMembership] = useState<UserMembershipSummary | null>(null);
@@ -1148,6 +1242,63 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => unsub();
   }, [authReady, user, isContractorAdmin, isPlatformOwner, activeTenantId]);
 
+  // 4c. Google-Authenticated Subscription Applications live feed (Owner sees all; Applicant sees own)
+  useEffect(() => {
+    if (!authReady || !user || !user.emailVerified) {
+      setSubscriptionApplications([]);
+      return;
+    }
+    const appsQ = isPlatformOwner
+      ? query(collection(db, 'subscriptionApplications'), limit(150))
+      : query(
+          collection(db, 'subscriptionApplications'),
+          where('applicantUid', '==', user.uid),
+          limit(25)
+        );
+    const unsub = onSnapshot(
+      appsQ,
+      (snap) => {
+        const rows: SubscriptionApplicationRecord[] = snap.docs.map((d) => {
+          const v = d.data();
+          const createdTs = v.createdAt?.toDate ? v.createdAt.toDate() : null;
+          return {
+            id: d.id,
+            applicantUid: String(v.applicantUid ?? ''),
+            applicantEmail: String(v.applicantEmail ?? ''),
+            contactName: String(v.contactName ?? ''),
+            companyName: String(v.companyName ?? ''),
+            phone: String(v.phone ?? ''),
+            serviceArea: String(v.serviceArea ?? ''),
+            desiredDomain: String(v.desiredDomain ?? ''),
+            planTier:
+              v.planTier === 'starter' || v.planTier === 'enterprise' ? v.planTier : 'pro',
+            billingCycle: v.billingCycle === 'annual' ? 'annual' : 'monthly',
+            requestedSeats: clampNum(Number(v.requestedSeats ?? 5), 1, 250),
+            notes: String(v.notes ?? ''),
+            status: (v.status as SubscriptionApplicationStatus) || 'pending',
+            approvedTenantId: String(v.approvedTenantId ?? ''),
+            ownerNotes: String(v.ownerNotes ?? ''),
+            createdAtLabel: createdTs ? createdTs.toLocaleString() : '',
+            createdAtMs: createdTs ? createdTs.getTime() : 0,
+          };
+        });
+        const statusRank: Record<SubscriptionApplicationStatus, number> = {
+          pending: 0,
+          approved: 1,
+          rejected: 2,
+        };
+        rows.sort(
+          (a, b) =>
+            statusRank[a.status] - statusRank[b.status] ||
+            (b.createdAtMs || 0) - (a.createdAtMs || 0)
+        );
+        setSubscriptionApplications(rows);
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'subscriptionApplications')
+    );
+    return () => unsub();
+  }, [authReady, user, isPlatformOwner]);
+
   // 5. Non-Owner Verified User: Resolve membership, auto-claim pending invite for active tenant, and verify Master Gate role
   useEffect(() => {
     if (!authReady || !user || !user.emailVerified || isPlatformOwner) {
@@ -1643,7 +1794,28 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       setFieldAppVariant('employee_light');
       setFieldViewportMode('mobile');
     }
-  }, []);
+  }, [setOwnerSectionState]);
+
+  const goBackOwnerSection = useCallback((): boolean => {
+    if (ownerSectionHistory.length > 1) {
+      const nextStack = ownerSectionHistory.slice(0, -1);
+      const prevSection = nextStack[nextStack.length - 1] ?? 'overview';
+      setOwnerSectionHistory(nextStack);
+      if (prevSection === 'field_full') {
+        setFieldAppVariant('full');
+      } else if (prevSection === 'field_light') {
+        setFieldAppVariant('employee_light');
+      }
+      return true;
+    }
+    if (ownerSection !== 'overview') {
+      setOwnerSectionHistory(['overview']);
+      return true;
+    }
+    return false;
+  }, [ownerSectionHistory, ownerSection]);
+
+  const canGoBackOwnerSection = ownerSectionHistory.length > 1 || ownerSection !== 'overview';
 
   const setAdminSection = useCallback(
     (section: WebAdminSection) => {
@@ -1669,7 +1841,66 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         setOwnerSectionState(map[section] || 'ops_dashboard');
       }
     },
-    [isPlatformOwner, mode]
+    [isPlatformOwner, mode, setAdminSectionState, setOwnerSectionState]
+  );
+
+  const goBackAdminSection = useCallback((): boolean => {
+    if (adminSectionHistory.length > 1) {
+      setAdminSectionHistory((prev) => prev.slice(0, -1));
+      return true;
+    }
+    if (adminSection !== 'dashboard') {
+      setAdminSectionHistory(['dashboard']);
+      return true;
+    }
+    return false;
+  }, [adminSectionHistory, adminSection]);
+
+  const canGoBackAdminSection = adminSectionHistory.length > 1 || adminSection !== 'dashboard';
+
+  const syncModeToUrl = useCallback(
+    (next: WorkspaceMode, keepStandalone: boolean) => {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('proposal');
+        url.searchParams.delete('privacy');
+        url.searchParams.delete('launch');
+        if (next === 'platform_owner') {
+          url.searchParams.delete('mode');
+          url.searchParams.delete('standalone');
+          url.searchParams.delete('variant');
+        } else if (next === 'web_admin') {
+          url.searchParams.set('mode', 'admin');
+          url.searchParams.delete('standalone');
+          url.searchParams.delete('variant');
+        } else if (next === 'field_app') {
+          url.searchParams.set('mode', 'field');
+          if (keepStandalone) url.searchParams.set('standalone', '1');
+          else url.searchParams.delete('standalone');
+        } else if (next === 'privacy_policy') {
+          url.searchParams.delete('mode');
+          url.searchParams.delete('standalone');
+          url.searchParams.delete('variant');
+          url.searchParams.set('privacy', '1');
+        } else if (next === 'subscribe') {
+          url.searchParams.set('mode', 'subscribe');
+          url.searchParams.delete('standalone');
+          url.searchParams.delete('variant');
+        } else {
+          url.searchParams.set('mode', 'site');
+          url.searchParams.delete('standalone');
+          url.searchParams.delete('variant');
+        }
+        const preservedState =
+          window.history.state && typeof window.history.state === 'object'
+            ? window.history.state
+            : { __thdrGuard: true };
+        window.history.replaceState(preservedState, '', url.toString());
+      } catch {
+        // ignore sandboxed iframe errors
+      }
+    },
+    []
   );
 
   const setMode = useCallback(
@@ -1706,40 +1937,59 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         setIsStandaloneFieldLaunch(false);
         setFieldAppVariant('full');
       }
-      try {
-        const url = new URL(window.location.href);
-        url.searchParams.delete('proposal');
-        url.searchParams.delete('privacy');
-        url.searchParams.delete('launch');
-        if (next === 'platform_owner') {
-          url.searchParams.delete('mode');
-          url.searchParams.delete('standalone');
-          url.searchParams.delete('variant');
-        } else if (next === 'web_admin') {
-          url.searchParams.set('mode', 'admin');
-          url.searchParams.delete('standalone');
-          url.searchParams.delete('variant');
-        } else if (next === 'field_app') {
-          url.searchParams.set('mode', 'field');
-          if (keepStandalone) url.searchParams.set('standalone', '1');
-          else url.searchParams.delete('standalone');
-        } else if (next === 'privacy_policy') {
-          url.searchParams.delete('mode');
-          url.searchParams.delete('standalone');
-          url.searchParams.delete('variant');
-          url.searchParams.set('privacy', '1');
-        } else {
-          url.searchParams.set('mode', 'site');
-          url.searchParams.delete('standalone');
-          url.searchParams.delete('variant');
-        }
-        window.history.replaceState({}, '', url.toString());
-      } catch {
-        // ignore sandboxed iframe errors
-      }
+      syncModeToUrl(next, keepStandalone);
     },
-    [isPlatformOwner, mode, isStandaloneFieldLaunch, isLockedStandaloneFieldHost]
+    [
+      isPlatformOwner,
+      mode,
+      isStandaloneFieldLaunch,
+      isLockedStandaloneFieldHost,
+      setModeState,
+      setOwnerSectionState,
+      syncModeToUrl,
+    ]
   );
+
+  const goBackMode = useCallback((): boolean => {
+    if (modeHistory.length > 1) {
+      const nextStack = modeHistory.slice(0, -1);
+      const prevMode = nextStack[nextStack.length - 1] ?? 'public_site';
+      setModeHistory(nextStack);
+      const keepStandalone =
+        prevMode === 'field_app' && (isStandaloneFieldLaunch || isLockedStandaloneFieldHost);
+      if (prevMode !== 'field_app') {
+        setIsStandaloneFieldLaunch(false);
+        setFieldAppVariant('full');
+      }
+      syncModeToUrl(prevMode, keepStandalone);
+      return true;
+    }
+    if (mode === 'privacy_policy' || mode === 'client_proposal' || mode === 'subscribe') {
+      const fallback: WorkspaceMode = isPlatformOwner
+        ? 'platform_owner'
+        : isContractorAdmin
+          ? 'web_admin'
+          : 'public_site';
+      setModeHistory([fallback]);
+      syncModeToUrl(fallback, false);
+      return true;
+    }
+    return false;
+  }, [
+    modeHistory,
+    mode,
+    isPlatformOwner,
+    isContractorAdmin,
+    isStandaloneFieldLaunch,
+    isLockedStandaloneFieldHost,
+    syncModeToUrl,
+  ]);
+
+  const canGoBackMode =
+    modeHistory.length > 1 ||
+    mode === 'privacy_policy' ||
+    mode === 'client_proposal' ||
+    mode === 'subscribe';
 
   const launchFieldAppVariant = useCallback(
     (
@@ -1775,12 +2025,12 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         else url.searchParams.delete('variant');
         if (targetSlug === FOUNDING_TENANT_ID) url.searchParams.delete('tenant');
         else url.searchParams.set('tenant', targetSlug);
-        window.history.replaceState({}, '', url.toString());
+        window.history.replaceState(window.history.state || { __thdrGuard: true }, '', url.toString());
       } catch {
         // ignore
       }
     },
-    [activeTenantId, isPlatformOwner]
+    [activeTenantId, isPlatformOwner, setModeState, setOwnerSectionState]
   );
 
   const launchStandaloneFieldApp = useCallback(
@@ -1805,12 +2055,12 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         else if (targetMode === 'platform_owner') url.searchParams.delete('mode');
         else if (targetMode === 'field_app') url.searchParams.set('mode', 'field');
         else url.searchParams.set('mode', 'site');
-        window.history.replaceState({}, '', url.toString());
+        window.history.replaceState(window.history.state || { __thdrGuard: true }, '', url.toString());
       } catch {
         // ignore
       }
     },
-    []
+    [setModeState]
   );
 
   const buildStandaloneFieldUrl = useCallback(
@@ -1823,6 +2073,11 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     },
     [activeTenant.slug]
   );
+
+  const buildSubscribeMarketingUrl = useCallback(() => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    return `${origin}/?mode=subscribe`;
+  }, []);
 
   const switchActiveTenant = useCallback((tenantId: string) => {
     const cleanId = slugifyTenantId(tenantId);
@@ -1838,7 +2093,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       const url = new URL(window.location.href);
       if (cleanId === FOUNDING_TENANT_ID) url.searchParams.delete('tenant');
       else url.searchParams.set('tenant', cleanId);
-      window.history.replaceState({}, '', url.toString());
+      window.history.replaceState(window.history.state || { __thdrGuard: true }, '', url.toString());
     } catch {
       // ignore
     }
@@ -1852,11 +2107,11 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       url.searchParams.delete('mode');
       url.searchParams.delete('privacy');
       url.searchParams.set('proposal', shareId);
-      window.history.replaceState({}, '', url.toString());
+      window.history.replaceState(window.history.state || { __thdrGuard: true }, '', url.toString());
     } catch {
       // ignore
     }
-  }, []);
+  }, [setModeState]);
 
   const signIn = useCallback(async () => {
     setAuthBusy(true);
@@ -2505,6 +2760,427 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     },
     [isContractorAdmin]
+  );
+
+  const deleteUserAccountRecord = useCallback(
+    async (targetUid: string) => {
+      if (!isPlatformOwner || !user) {
+        throw new Error('Platform Owner authorization required.');
+      }
+      if (!targetUid || targetUid === user.uid) {
+        throw new Error('The Platform Owner account cannot be deleted.');
+      }
+      const path = `userMemberships/${targetUid}`;
+      try {
+        const memRef = doc(db, 'userMemberships', targetUid);
+        const memSnap = await getDoc(memRef);
+        const tenantIdsToClean = new Set<string>();
+        if (memSnap.exists()) {
+          const data = memSnap.data();
+          if (Array.isArray(data.tenantIds)) {
+            data.tenantIds.forEach((tid: unknown) => {
+              if (typeof tid === 'string' && tid) tenantIdsToClean.add(tid);
+            });
+          }
+        }
+        const localRow = allUserMemberships.find((m) => m.uid === targetUid);
+        localRow?.tenantIds.forEach((tid) => {
+          if (tid) tenantIdsToClean.add(tid);
+        });
+        if (tenantMembers.some((m) => m.uid === targetUid)) {
+          tenantIdsToClean.add(activeTenantId);
+        }
+
+        const batch = writeBatch(db);
+        tenantIdsToClean.forEach((tid) => {
+          batch.delete(doc(db, 'tenants', tid, 'members', targetUid));
+        });
+        batch.delete(memRef);
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [isPlatformOwner, user, allUserMemberships, tenantMembers, activeTenantId]
+  );
+
+  // ===========================================================================
+  // SUBSCRIBER MARKETING & GOOGLE-AUTHENTICATED SUBSCRIPTION APPLICATIONS
+  // ===========================================================================
+  const submitSubscriptionApplication = useCallback(
+    async (input: {
+      contactName: string;
+      companyName: string;
+      phone: string;
+      serviceArea: string;
+      desiredDomain: string;
+      planTier: SubscriptionPlanTier;
+      billingCycle: SubscriptionBillingCycle;
+      requestedSeats: number;
+      notes: string;
+    }): Promise<SubscriptionApplicationRecord> => {
+      if (!user || !user.emailVerified || !user.email) {
+        throw new Error('Please sign in with a verified Google email account first.');
+      }
+      const companyName = clampStr(input.companyName, 140);
+      if (companyName.length < 2) {
+        throw new Error('Please enter your company or contracting business name.');
+      }
+      const contactName = clampStr(input.contactName || user.displayName || '', 120);
+      if (contactName.length < 1) {
+        throw new Error('Please enter your full name.');
+      }
+      const planInfo =
+        SUBSCRIPTION_PLAN_CATALOG.find((p) => p.tier === input.planTier) ||
+        SUBSCRIPTION_PLAN_CATALOG[1];
+      const id = makeSafeDocId('subapp');
+      const verifiedEmail = clampStr(user.email, 180);
+      const record: SubscriptionApplicationRecord = {
+        id,
+        applicantUid: user.uid,
+        applicantEmail: verifiedEmail,
+        contactName,
+        companyName,
+        phone: clampStr(input.phone, 40),
+        serviceArea: clampStr(input.serviceArea, 160),
+        desiredDomain: normalizeHostname(input.desiredDomain || ''),
+        planTier: planInfo.tier,
+        billingCycle: input.billingCycle === 'annual' ? 'annual' : 'monthly',
+        requestedSeats: clampNum(input.requestedSeats || planInfo.includedSeats, 1, 250),
+        notes: clampStr(input.notes, 1200),
+        status: 'pending',
+        approvedTenantId: '',
+        ownerNotes: '',
+        createdAtLabel: new Date().toLocaleString(),
+        createdAtMs: Date.now(),
+      };
+
+      const path = `subscriptionApplications/${id}`;
+      try {
+        await setDoc(doc(db, 'subscriptionApplications', id), {
+          applicantUid: record.applicantUid,
+          applicantEmail: record.applicantEmail,
+          contactName: record.contactName,
+          companyName: record.companyName,
+          phone: record.phone,
+          serviceArea: record.serviceArea,
+          desiredDomain: record.desiredDomain,
+          planTier: record.planTier,
+          billingCycle: record.billingCycle,
+          requestedSeats: record.requestedSeats,
+          notes: record.notes,
+          status: 'pending',
+          approvedTenantId: '',
+          ownerNotes: '',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, path);
+      }
+      return record;
+    },
+    [user]
+  );
+
+  const updateSubscriptionApplication = useCallback(
+    async (
+      appId: string,
+      patch: Partial<
+        Pick<
+          SubscriptionApplicationRecord,
+          | 'contactName'
+          | 'companyName'
+          | 'phone'
+          | 'serviceArea'
+          | 'desiredDomain'
+          | 'planTier'
+          | 'billingCycle'
+          | 'requestedSeats'
+          | 'notes'
+          | 'ownerNotes'
+        >
+      >
+    ) => {
+      if (!user || !user.emailVerified) {
+        throw new Error('Verified Google sign-in required.');
+      }
+      const path = `subscriptionApplications/${appId}`;
+      try {
+        const cleanPatch: Record<string, unknown> = { updatedAt: serverTimestamp() };
+        if (patch.contactName !== undefined) {
+          const val = clampStr(patch.contactName, 120);
+          if (val.length >= 1) cleanPatch.contactName = val;
+        }
+        if (patch.companyName !== undefined) {
+          const val = clampStr(patch.companyName, 140);
+          if (val.length >= 2) cleanPatch.companyName = val;
+        }
+        if (patch.phone !== undefined) cleanPatch.phone = clampStr(patch.phone, 40);
+        if (patch.serviceArea !== undefined) cleanPatch.serviceArea = clampStr(patch.serviceArea, 160);
+        if (patch.desiredDomain !== undefined) {
+          cleanPatch.desiredDomain = normalizeHostname(patch.desiredDomain);
+        }
+        if (patch.planTier !== undefined) cleanPatch.planTier = patch.planTier;
+        if (patch.billingCycle !== undefined) cleanPatch.billingCycle = patch.billingCycle;
+        if (patch.requestedSeats !== undefined) {
+          cleanPatch.requestedSeats = clampNum(patch.requestedSeats, 1, 250);
+        }
+        if (patch.notes !== undefined) cleanPatch.notes = clampStr(patch.notes, 1200);
+        if (isPlatformOwner && patch.ownerNotes !== undefined) {
+          cleanPatch.ownerNotes = clampStr(patch.ownerNotes, 1000);
+        }
+        await updateDoc(doc(db, 'subscriptionApplications', appId), cleanPatch);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+      }
+    },
+    [user, isPlatformOwner]
+  );
+
+  const approveSubscriptionApplication = useCallback(
+    async (
+      appId: string,
+      overrides?: {
+        planTier?: SubscriptionPlanTier;
+        licenseStatus?: LicenseStatus;
+        seatLimit?: number;
+        templateId?: string;
+        ownerNotes?: string;
+      }
+    ): Promise<TenantRecord> => {
+      if (!isPlatformOwner || !user) {
+        throw new Error('Platform Owner authorization required.');
+      }
+      const app = subscriptionApplications.find((a) => a.id === appId);
+      if (!app) {
+        throw new Error('Subscription application not found.');
+      }
+
+      const planTier: SubscriptionPlanTier = overrides?.planTier || app.planTier || 'pro';
+      const licenseStatus: LicenseStatus = overrides?.licenseStatus || 'active';
+      const seatLimit = clampNum(overrides?.seatLimit ?? app.requestedSeats ?? 5, 1, 500);
+      const tpl =
+        masterTemplates.find((t) => t.id === overrides?.templateId) ||
+        masterTemplates[0] ||
+        DEFAULT_MASTER_TEMPLATES[0];
+
+      // Ensure unique slug that does not collide with an existing subscriber tenant
+      let id = slugifyTenantId(app.companyName);
+      if (tenants.some((t) => t.id === id) || id === FOUNDING_TENANT_ID) {
+        const suffix = makeSafeDocId('s').slice(-4).toLowerCase();
+        id = slugifyTenantId(`${id}-${suffix}`);
+      }
+
+      const primaryDomain = normalizeHostname(app.desiredDomain || '');
+      const customDomains = primaryDomain
+        ? Array.from(
+            new Set([
+              primaryDomain,
+              primaryDomain.startsWith('www.') ? primaryDomain.slice(4) : `www.${primaryDomain}`,
+            ])
+          )
+        : [];
+      const applicantEmailLower = clampStr(app.applicantEmail, 180).toLowerCase();
+      const ownerNotes = clampStr(
+        overrides?.ownerNotes ??
+          app.ownerNotes ??
+          `Approved ${planTier.toUpperCase()} (${app.billingCycle}) subscription.`,
+        1000
+      );
+
+      // Read any existing userMemberships doc so we preserve other workspaces if present
+      const memRef = doc(db, 'userMemberships', app.applicantUid);
+      let existingTenantIds: string[] = [];
+      let existingRoles: Record<string, TenantMemberRole> = {};
+      let existingDefaultTenantId = '';
+      try {
+        const memSnap = await getDoc(memRef);
+        if (memSnap.exists()) {
+          const mv = memSnap.data();
+          if (Array.isArray(mv.tenantIds)) existingTenantIds = mv.tenantIds.map(String);
+          if (mv.rolesByTenant && typeof mv.rolesByTenant === 'object') {
+            existingRoles = mv.rolesByTenant as Record<string, TenantMemberRole>;
+          }
+          existingDefaultTenantId = String(mv.defaultTenantId ?? '');
+        }
+      } catch {
+        // Proceed cleanly as a new membership doc
+      }
+
+      const record: TenantRecord = {
+        id,
+        slug: id,
+        companyName: clampStr(app.companyName, 140),
+        primaryDomain,
+        customDomains,
+        planTier,
+        licenseStatus,
+        seatLimit,
+        customDomainEnabled: true,
+        whiteLabelEnabled: true,
+        templateId: tpl.id,
+        renewalDate: '',
+        ownerEmail: applicantEmailLower,
+        notes: ownerNotes,
+        createdAtLabel: new Date().toLocaleDateString(),
+      };
+
+      const batch = writeBatch(db);
+      // 1. Provision isolated contractor tenant
+      batch.set(doc(db, 'tenants', id), {
+        slug: record.slug,
+        companyName: record.companyName,
+        primaryDomain: record.primaryDomain,
+        customDomains: record.customDomains,
+        planTier: record.planTier,
+        licenseStatus: record.licenseStatus,
+        seatLimit: record.seatLimit,
+        customDomainEnabled: record.customDomainEnabled,
+        whiteLabelEnabled: record.whiteLabelEnabled,
+        templateId: record.templateId,
+        renewalDate: record.renewalDate,
+        ownerEmail: record.ownerEmail,
+        notes: record.notes,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      // 2. Seed isolated white-label storefront profile
+      batch.set(doc(db, 'tenants', id, 'public', 'storefront'), {
+        companyName: record.companyName,
+        tagline: 'Residential Remodeling & Precision Contracting',
+        serviceArea: clampStr(app.serviceArea || 'Local Service Area', 160),
+        phoneDisplay: clampStr(app.phone || '', 40),
+        emailDisplay: applicantEmailLower,
+        heroHeadline: `${record.companyName} — Transparent Home Project Estimates.`,
+        heroSubheadline:
+          'Select your interior or exterior project, enter your dimensions, and get an instant estimated price range.',
+        squareEmblemUrl: '',
+        wideLogoUrl: '',
+        documentLogoUrl: '',
+        heroPhotoUrl: '',
+        heroFocusPosition: 'center',
+        heroOverlayStrength: tpl.heroOverlayStrength,
+        heroBackdropMode: tpl.heroBackdropMode,
+        headerLogoMode: tpl.headerLogoMode,
+        footerLogoMode: tpl.footerLogoMode,
+        renovationLowPerSqFt: 85,
+        renovationHighPerSqFt: 150,
+        updatedAt: serverTimestamp(),
+      });
+
+      // 3. Bind requested custom domains if provided
+      for (const host of customDomains) {
+        batch.set(doc(db, 'domainBindings', hostnameToDocId(host)), {
+          hostname: host,
+          tenantId: id,
+          companyName: record.companyName,
+          active: record.licenseStatus !== 'suspended',
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      // 4. Directly grant active Contractor Admin membership to the Google-verified applicant
+      batch.set(doc(db, 'tenants', id, 'members', app.applicantUid), {
+        uid: app.applicantUid,
+        tenantId: id,
+        email: applicantEmailLower,
+        displayName: clampStr(app.contactName || record.companyName, 120),
+        role: 'contractor_admin',
+        active: true,
+        addedBy: user.email || PLATFORM_OWNER_EMAIL,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      // 5. Update global userMemberships directory
+      const nextTenantIds = Array.from(new Set([...existingTenantIds, id])).slice(0, 25);
+      const nextRoles: Record<string, TenantMemberRole> = {
+        ...existingRoles,
+        [id]: 'contractor_admin',
+      };
+      batch.set(memRef, {
+        uid: app.applicantUid,
+        email: applicantEmailLower,
+        tenantIds: nextTenantIds,
+        rolesByTenant: nextRoles,
+        defaultTenantId: existingDefaultTenantId || id,
+        updatedAt: serverTimestamp(),
+      });
+
+      // 6. Log welcome registration message in Owner <-> Subscriber comms
+      const commId = makeSafeDocId('rcomm');
+      batch.set(doc(db, 'registrationComms', commId), {
+        tenantId: id,
+        companyName: record.companyName,
+        senderUid: user.uid,
+        senderEmail: clampStr(user.email || PLATFORM_OWNER_EMAIL, 180).toLowerCase(),
+        senderName: clampStr(user.displayName || 'Platform Owner', 120) || 'Platform Owner',
+        senderRole: 'platform_owner',
+        recipientEmail: applicantEmailLower,
+        category: 'onboarding',
+        subject: `Welcome to THDR — ${record.companyName} Subscription Approved`,
+        body: clampStr(
+          `Your ${planTier.toUpperCase()} subscription (${seatLimit} seats, ${licenseStatus}) has been approved and provisioned. Sign in with ${applicantEmailLower} to access your Admin Portal, Field App, and Branded Website.${ownerNotes ? ` Note: ${ownerNotes}` : ''}`,
+          2000
+        ),
+        status: 'awaiting_subscriber',
+        pinned: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      // 7. Mark subscription application as approved with linked tenantId
+      batch.update(doc(db, 'subscriptionApplications', appId), {
+        planTier,
+        requestedSeats: clampNum(seatLimit, 1, 250),
+        status: 'approved',
+        approvedTenantId: id,
+        ownerNotes,
+        updatedAt: serverTimestamp(),
+      });
+
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `subscriptionApplications/${appId}`);
+      }
+      return record;
+    },
+    [isPlatformOwner, user, subscriptionApplications, masterTemplates, tenants]
+  );
+
+  const rejectSubscriptionApplication = useCallback(
+    async (appId: string, ownerNotes: string) => {
+      if (!isPlatformOwner) throw new Error('Platform Owner authorization required.');
+      const path = `subscriptionApplications/${appId}`;
+      try {
+        await updateDoc(doc(db, 'subscriptionApplications', appId), {
+          status: 'rejected',
+          ownerNotes: clampStr(ownerNotes, 1000),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+      }
+    },
+    [isPlatformOwner]
+  );
+
+  const deleteSubscriptionApplication = useCallback(
+    async (appId: string) => {
+      if (!user || !user.emailVerified) {
+        throw new Error('Verified Google sign-in required.');
+      }
+      const path = `subscriptionApplications/${appId}`;
+      try {
+        await deleteDoc(doc(db, 'subscriptionApplications', appId));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [user]
   );
 
   // ===========================================================================
@@ -3982,6 +4658,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     tenantMembers,
     tenantInvites,
     registrationComms,
+    subscriptionApplications,
     switchActiveTenant,
     createTenant,
     updateTenant,
@@ -4004,8 +4681,17 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     updateTenantMemberRole,
     revokeTenantMember,
     cancelTenantInvite,
+    deleteUserAccountRecord,
+    buildSubscribeMarketingUrl,
+    submitSubscriptionApplication,
+    updateSubscriptionApplication,
+    approveSubscriptionApplication,
+    rejectSubscriptionApplication,
+    deleteSubscriptionApplication,
     mode,
     setMode,
+    goBackMode,
+    canGoBackMode,
     fieldAppVariant,
     setFieldAppVariant,
     fieldViewportMode,
@@ -4018,8 +4704,12 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     buildStandaloneFieldUrl,
     adminSection,
     setAdminSection,
+    goBackAdminSection,
+    canGoBackAdminSection,
     ownerSection,
     setOwnerSection,
+    goBackOwnerSection,
+    canGoBackOwnerSection,
     activeShareId,
     openClientProposal,
     employees,

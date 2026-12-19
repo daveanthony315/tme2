@@ -115,7 +115,8 @@ function createInitialDraft(
 export interface EstimatorContextValue {
   route: AppRoute;
   setRoute: (route: AppRoute) => void;
-  goBack: () => void;
+  goBack: () => boolean;
+  canGoBack: boolean;
 
   // Data
   priceBook: PriceBookItem[];
@@ -535,9 +536,19 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
   }, []);
 
-  const goBack = useCallback(() => {
-    setRouteHistory((prev) => (prev.length > 1 ? prev.slice(0, -1) : ['home']));
-  }, []);
+  const canGoBack = routeHistory.length > 1 || route !== 'home';
+
+  const goBack = useCallback((): boolean => {
+    if (routeHistory.length > 1) {
+      setRouteHistory((prev) => (prev.length > 1 ? prev.slice(0, -1) : ['home']));
+      return true;
+    }
+    if (route !== 'home') {
+      setRouteHistory(['home']);
+      return true;
+    }
+    return false;
+  }, [routeHistory.length, route]);
 
   const setSettingsPreview = useCallback((preview: AppSettings | null) => {
     setSettingsPreviewState(preview);
@@ -598,9 +609,9 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     root.style.setProperty('--thdr-deep-orange', palette.accentSecondary);
     root.dataset.thdrThemeMode = palette.isDark ? 'dark' : 'light';
     root.dataset.thdrPreset = liveSettings.themePreset;
-    root.style.fontSize = liveSettings.largeFieldText ? '112%' : '';
+    root.dataset.thdrLargeText = liveSettings.largeFieldText ? 'true' : 'false';
     return () => {
-      root.style.fontSize = '';
+      delete root.dataset.thdrLargeText;
     };
   }, [palette, liveSettings.largeFieldText, liveSettings.themePreset]);
 
@@ -1853,6 +1864,7 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     route,
     setRoute,
     goBack,
+    canGoBack,
     priceBook,
     categories,
     timeframes,

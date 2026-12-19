@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  ArrowLeft,
   BarChart3,
   BookOpen,
   Building2,
@@ -44,6 +45,7 @@ import {
 } from 'lucide-react';
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
 import { useEstimator } from '../../context/EstimatorContext';
+import { useBackHandler } from '../../hooks/useBackNavigation';
 import {
   DEFAULT_BRAND_AUTH_LOADING_BG,
   DEFAULT_BRAND_BACKGROUND,
@@ -69,10 +71,12 @@ import {
   SnackbarToast,
   resolveBackdropSrc,
 } from '../../components/CommonComponents';
+import { FieldAppLoadingScreen } from '../../components/FieldAppLoadingScreen';
 import { OwnerOpeningDashboard } from './OwnerOpeningDashboard';
 import { RegistrationLayersAnalysisPanel } from './RegistrationLayersAnalysisPanel';
 import { RegistrationCommsPanel } from './RegistrationCommsPanel';
 import { OwnerUserEditPanel } from './OwnerUserEditPanel';
+import { SubscriptionApprovalsQueue } from './SubscriptionApprovalsQueue';
 import { AdminDashboardSection } from './AdminDashboardSection';
 import {
   AdminDocumentsTableSection,
@@ -209,6 +213,8 @@ export const PlatformOwnerConsole: React.FC = () => {
     setMode,
     ownerSection,
     setOwnerSection,
+    goBackOwnerSection,
+    canGoBackOwnerSection,
     fieldViewportMode,
     setFieldViewportMode,
     activeTenantId,
@@ -229,13 +235,18 @@ export const PlatformOwnerConsole: React.FC = () => {
     applyMasterTemplateToTenant,
     migrateLegacyDataToFoundingTenant,
     registrationComms,
+    subscriptionApplications,
     publicProfile,
   } = useCloudPlatform();
   const { showSnackbar, ensureDraftDocType, liveSettings, palette } = useEstimator();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const ownerMainRef = useRef<HTMLElement | null>(null);
+
+  useBackHandler(mobileMenuOpen, () => setMobileMenuOpen(false), 80);
+  useBackHandler(canGoBackOwnerSection, () => goBackOwnerSection(), 30);
 
   useEffect(() => {
     ownerMainRef.current?.scrollTo({ top: 0, behavior: 'auto' });
@@ -496,19 +507,11 @@ export const PlatformOwnerConsole: React.FC = () => {
   // Strict Platform Owner Gate
   if (!authReady) {
     return (
-      <div className="relative min-h-screen bg-[#0B1F3B] text-white flex items-center justify-center p-6 overflow-hidden">
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-          <img
-            src={DEFAULT_BRAND_AUTH_LOADING_BG}
-            alt=""
-            className="w-full h-full object-cover object-center opacity-55"
-          />
-          <div className="absolute inset-0 bg-[#0B1F3B]/72 thdr-blueprint-grid" />
-        </div>
-        <div className="relative z-10 thdr-top-card rounded-[10px] px-6 py-5 text-sm font-nav-thdr font-bold text-[#E6E6E6]">
-          Verifying Platform Owner credentials...
-        </div>
-      </div>
+      <FieldAppLoadingScreen
+        variant="loading"
+        companyName={activeTenant.companyName}
+        statusLabel="Verifying Platform Owner credentials..."
+      />
     );
   }
 
@@ -583,6 +586,14 @@ export const PlatformOwnerConsole: React.FC = () => {
                 Switch Google Account
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setMode('subscribe')}
+              className="w-full thdr-btn-steel inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold cursor-pointer"
+            >
+              <Building2 className="h-4 w-4" />
+              Looking to Subscribe? View Contractor Plans
+            </button>
           </div>
         </div>
       </div>
@@ -735,14 +746,19 @@ export const PlatformOwnerConsole: React.FC = () => {
                     const active =
                       ownerSection === item.id ||
                       (item.id === 'ops_proposals' && ownerSection === 'ops_proposal_builder');
+                    const pendingAppsCount = subscriptionApplications.filter(
+                      (a) => a.status === 'pending'
+                    ).length;
                     const badgeCount =
-                      item.id === 'communications'
-                        ? openCommsCount
-                        : item.id === 'ops_leads'
-                          ? unreadLeadsCount
-                          : item.id === 'ops_crew_hub'
-                            ? openChecklistsCount
-                            : 0;
+                      item.id === 'contractors'
+                        ? pendingAppsCount
+                        : item.id === 'communications'
+                          ? openCommsCount
+                          : item.id === 'ops_leads'
+                            ? unreadLeadsCount
+                            : item.id === 'ops_crew_hub'
+                              ? openChecklistsCount
+                              : 0;
 
                     return (
                       <button
@@ -793,9 +809,10 @@ export const PlatformOwnerConsole: React.FC = () => {
           </div>
           <button
             type="button"
-            onClick={() => void signOut()}
+            onClick={() => setConfirmSignOut(true)}
             className="p-1.5 rounded-lg text-sky-200/75 hover:text-white hover:bg-white/10 cursor-pointer"
             title="Sign Out"
+            aria-label="Sign Out"
           >
             <LogOut className="h-4 w-4" />
           </button>
@@ -825,6 +842,9 @@ export const PlatformOwnerConsole: React.FC = () => {
           </div>
         ))}
       </div>
+
+      {/* Marketing Link + Google-Authenticated Subscription Approvals Queue */}
+      <SubscriptionApprovalsQueue onOpenTenantSurface={openTenantSurface} />
 
       {/* Filter Toolbar */}
       <div className={`${glassCardCls} flex flex-wrap items-center justify-between gap-3`}>
@@ -1142,14 +1162,35 @@ export const PlatformOwnerConsole: React.FC = () => {
                             {isEditing ? 'Done' : 'Edit'}
                           </button>
                           {tenant.id !== FOUNDING_TENANT_ID && (
-                            <button
-                              type="button"
-                              onClick={() => setPendingDeleteTenant(tenant)}
-                              className="p-1.5 rounded-lg text-sky-200/70 hover:text-[#E6E6E6] hover:bg-[#08172E]/90 cursor-pointer align-middle"
-                              title={`Delete subscriber ${tenant.companyName}`}
-                            >
-                              <Trash2 className="h-3.5 w-3.5 inline" />
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const nextStatus: LicenseStatus =
+                                    tenant.licenseStatus === 'suspended' ? 'active' : 'suspended';
+                                  await updateTenant(tenant.id, { licenseStatus: nextStatus });
+                                  showSnackbar(
+                                    `${tenant.companyName} is now ${nextStatus.toUpperCase()}`
+                                  );
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg border border-sky-200/25 hover:bg-white/10 text-sky-100 font-semibold cursor-pointer"
+                                title={
+                                  tenant.licenseStatus === 'suspended'
+                                    ? 'Approve & reactivate subscriber license'
+                                    : 'Suspend subscriber license'
+                                }
+                              >
+                                {tenant.licenseStatus === 'suspended' ? 'Activate' : 'Suspend'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPendingDeleteTenant(tenant)}
+                                className="p-1.5 rounded-lg text-sky-200/70 hover:text-[#E6E6E6] hover:bg-[#08172E]/90 cursor-pointer align-middle"
+                                title={`Delete subscriber ${tenant.companyName}`}
+                              >
+                                <Trash2 className="h-3.5 w-3.5 inline" />
+                              </button>
+                            </>
                           )}
                         </td>
                       </tr>
@@ -1786,11 +1827,23 @@ export const PlatformOwnerConsole: React.FC = () => {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 -ml-1 rounded-lg text-sky-100 hover:bg-white/10 cursor-pointer"
+              className="lg:hidden p-2 -ml-1 rounded-lg text-sky-100 hover:bg-white/10 cursor-pointer shrink-0"
               aria-label="Open Owner Platform Menu"
             >
               <Menu className="h-5 w-5" />
             </button>
+            {canGoBackOwnerSection && (
+              <button
+                type="button"
+                onClick={() => goBackOwnerSection()}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[8px] border border-[#2A4E7D] bg-[#08172E]/85 hover:bg-[#10284B] text-white text-xs font-bold cursor-pointer shrink-0 transition-colors"
+                title="Go Back"
+                aria-label="Go Back"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 text-[#4DA3FF]" />
+                <span className="hidden sm:inline">Back</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setSidebarCollapsed((v) => !v)}
@@ -1903,11 +1956,12 @@ export const PlatformOwnerConsole: React.FC = () => {
         >
           <Suspense
             fallback={
-              <div className="flex items-center justify-center py-16">
-                <div className="rounded-2xl bg-[#10284B]/80 border border-[#2A4E7D] px-5 py-3 text-xs font-bold text-[#E6E6E6]">
-                  Loading workspace module...
-                </div>
-              </div>
+              <FieldAppLoadingScreen
+                variant="loading"
+                contained
+                companyName={activeTenant.companyName}
+                statusLabel="Loading workspace module..."
+              />
             }
           >
             {isFullBleedSurface ? (
@@ -1929,6 +1983,17 @@ export const PlatformOwnerConsole: React.FC = () => {
           danger
           onConfirm={() => void handleConfirmDeleteTenant()}
           onDismiss={() => setPendingDeleteTenant(null)}
+        />
+      )}
+
+      {confirmSignOut && (
+        <ConfirmActionDialog
+          title="Sign Out of Owner Platform?"
+          message={`You are signed in as ${user?.email || PLATFORM_OWNER_EMAIL}. Are you sure you want to sign out?`}
+          confirmText="Sign Out"
+          danger
+          onConfirm={() => void signOut()}
+          onDismiss={() => setConfirmSignOut(false)}
         />
       )}
 

@@ -1963,8 +1963,8 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
       ref={cardTopRef}
       className="blueprint-glass-canvas border border-[#2A4E7D] rounded-[10px] shadow-2xl overflow-x-clip scroll-mt-4"
     >
-      {/* Locked Top Progress Header (stays visible above scrolling estimator cards) */}
-      <div className="sticky top-0 z-30 rounded-t-3xl bg-[#0B1F3B] border-b border-[#2A4E7D] text-white px-5 sm:px-7 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-[0_8px_22px_rgba(3,10,24,0.5)]">
+      {/* Top Progress Header — scrolls cleanly on mobile, sticky on desktop */}
+      <div className="lg:sticky lg:top-0 lg:z-30 rounded-t-3xl bg-[#0B1F3B] border-b border-[#2A4E7D] text-white px-5 sm:px-7 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-[0_8px_22px_rgba(3,10,24,0.5)]">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="h-9 w-9 rounded-[8px] bg-[#0078FF]/20 border border-[#4DA3FF]/50 flex items-center justify-center shrink-0">
             <Layers className="h-4 w-4 text-[#4DA3FF]" />

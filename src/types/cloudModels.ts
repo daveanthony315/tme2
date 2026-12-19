@@ -4,7 +4,8 @@ export type WorkspaceMode =
   | 'field_app'
   | 'client_proposal'
   | 'platform_owner'
-  | 'privacy_policy';
+  | 'privacy_policy'
+  | 'subscribe';
 
 export type PlatformRole =
   | 'platform_owner'
@@ -16,7 +17,90 @@ export type TenantMemberRole = 'contractor_admin' | 'contractor_field';
 
 export type LicensePlanTier = 'founder' | 'starter' | 'pro' | 'enterprise';
 
+export type SubscriptionPlanTier = Exclude<LicensePlanTier, 'founder'>;
+
 export type LicenseStatus = 'active' | 'trial' | 'suspended';
+
+export type SubscriptionApplicationStatus = 'pending' | 'approved' | 'rejected';
+
+export type SubscriptionBillingCycle = 'monthly' | 'annual';
+
+export interface SubscriptionApplicationRecord {
+  id: string;
+  applicantUid: string;
+  applicantEmail: string;
+  contactName: string;
+  companyName: string;
+  phone: string;
+  serviceArea: string;
+  desiredDomain: string;
+  planTier: SubscriptionPlanTier;
+  billingCycle: SubscriptionBillingCycle;
+  requestedSeats: number;
+  notes: string;
+  status: SubscriptionApplicationStatus;
+  approvedTenantId: string;
+  ownerNotes: string;
+  createdAtLabel?: string;
+  createdAtMs?: number;
+}
+
+export interface SubscriptionPlanOption {
+  tier: SubscriptionPlanTier;
+  name: string;
+  tagline: string;
+  monthlyPrice: number;
+  annualMonthlyPrice: number;
+  includedSeats: number;
+  recommended?: boolean;
+  highlights: string[];
+}
+
+export const SUBSCRIPTION_PLAN_CATALOG: SubscriptionPlanOption[] = [
+  {
+    tier: 'starter',
+    name: 'Starter Contractor',
+    tagline: 'Solo remodelers & small crews ready to digitize estimating and client proposals.',
+    monthlyPrice: 99,
+    annualMonthlyPrice: 79,
+    includedSeats: 3,
+    highlights: [
+      'Up to 3 verified Google team seats (Admin + Field)',
+      'Dedicated Contractor Website & Customer Self-Estimator',
+      'Full Mobile Field Estimator + Printable Proposals',
+      'Custom Price Book, Customers & Lead Inbox',
+    ],
+  },
+  {
+    tier: 'pro',
+    name: 'Pro Remodeler',
+    tagline: 'Growing contracting teams running active job sites, crews, and branded proposals.',
+    monthlyPrice: 199,
+    annualMonthlyPrice: 159,
+    includedSeats: 10,
+    recommended: true,
+    highlights: [
+      'Up to 10 verified Google team seats (Admins + Field Crew)',
+      'Employee Light Crew App (Time Logs, Checklists & Messaging)',
+      'Custom Domain White-Label Website & Project Galleries',
+      'Job Costing, Expenses, Profit Reports & Google Workspace Sync',
+    ],
+  },
+  {
+    tier: 'enterprise',
+    name: 'Enterprise Fleet',
+    tagline: 'Multi-crew contracting operations requiring high seat capacity and priority onboarding.',
+    monthlyPrice: 349,
+    annualMonthlyPrice: 279,
+    includedSeats: 35,
+    highlights: [
+      'Up to 35 verified Google team seats with role-based access',
+      'Full White-Label Brand Templates & Priority Domain Setup',
+      'Unlimited Estimates, Shared Proposals & Client Approvals',
+      'Direct Owner Support Channel & Dedicated Onboarding',
+    ],
+  },
+];
 
 export type PlatformOwnerSection =
   | 'overview'

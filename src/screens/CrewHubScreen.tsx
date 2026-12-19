@@ -168,8 +168,8 @@ export const CrewHubScreen: React.FC = () => {
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 sm:px-5 pb-10">
-      {/* Locked Header & Segmented View Switcher */}
-      <ThdrCard accentBorder className="sticky top-2 z-20">
+      {/* Header & Segmented View Switcher — scrolls naturally so cards below stay unobstructed */}
+      <ThdrCard accentBorder>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div

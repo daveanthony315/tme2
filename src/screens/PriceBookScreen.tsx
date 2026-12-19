@@ -186,8 +186,8 @@ export const PriceBookScreen: React.FC = () => {
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 sm:px-5 pb-10">
-      {/* Locked Header & Filter Controls */}
-      <ThdrCard className="sticky top-2 z-20">
+      {/* Header & Filter Controls — scrolls naturally so items below stay unobstructed */}
+      <ThdrCard>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-xl sm:text-2xl font-extrabold">Editable Price Book</h1>

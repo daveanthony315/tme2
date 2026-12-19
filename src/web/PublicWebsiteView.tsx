@@ -35,6 +35,7 @@ import {
 } from '../domain/brandDefaults';
 import { useCloudPlatform } from '../context/CloudPlatformContext';
 import { useEstimator } from '../context/EstimatorContext';
+import { useBackHandler } from '../hooks/useBackNavigation';
 import { EstimatorEngine } from '../domain/estimatorEngine';
 import { GalleryPhotoSide } from '../types/cloudModels';
 import {
@@ -280,6 +281,28 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
     setView({ page: 'contact' });
     scrollToTop('auto');
   };
+
+  // Intercept phone Back button for mobile menu drawer and website sub-pages
+  useBackHandler(mobileMenuOpen, () => setMobileMenuOpen(false), 80);
+  useBackHandler(
+    view.page !== 'home',
+    () => {
+      if (view.page === 'folder') {
+        const folder = serviceFolders.find((f) => f.folderId === view.folderId);
+        if (activeNav === 'gallery') {
+          openGalleryDirectory();
+        } else if (folder) {
+          openDivisionPage(folder.side);
+        } else {
+          navigateHomeAndScroll('services', 'services');
+        }
+        return true;
+      }
+      navigateHomeAndScroll(view.page === 'division' ? 'services' : 'hero', 'home');
+      return true;
+    },
+    60
+  );
 
   const openQuickCalculator = (folderId?: string | null) => {
     setMobileMenuOpen(false);
@@ -770,7 +793,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                 <img
                   src={resolvedWideLogoUrl}
                   alt={publicProfile.companyName}
-                  className="h-11 md:h-12 w-auto max-w-[200px] object-contain bg-transparent"
+                  className="h-9 sm:h-11 md:h-12 w-auto max-w-[140px] sm:max-w-[200px] object-contain bg-transparent"
                 />
               ) : headerLogoMode === 'emblem_and_text' ? (
                 <>
@@ -862,7 +885,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
           </div>
 
           {/* Mobile Quick Tab Strip */}
-          <div className="lg:hidden border-t border-[#2A4E7D]/80 bg-[#08172E]/88 px-3 py-1.5 flex items-center justify-between gap-1 overflow-x-auto">
+          <div className="lg:hidden border-t border-[#2A4E7D]/80 bg-[#08172E]/88 px-2 py-1.5 flex items-center justify-between gap-1 overflow-x-auto">
             {topNavItems.map((item) => {
               const isActive = activeNav === item.id;
               return (
@@ -870,7 +893,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                   key={item.id}
                   type="button"
                   onClick={item.action}
-                  className={`flex-1 min-h-[38px] px-2.5 py-1.5 rounded-[6px] text-[11px] font-ui-thdr font-semibold uppercase tracking-wider whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`flex-1 min-h-[2.4rem] px-2 py-1.5 rounded-[6px] text-[10px] font-ui-thdr font-semibold uppercase tracking-wide whitespace-nowrap transition-colors cursor-pointer ${
                     isActive
                       ? 'bg-[#0078FF] text-white shadow-[0_0_12px_rgba(0,120,255,0.45)]'
                       : 'text-[#E6E6E6] hover:text-white'
@@ -1709,6 +1732,13 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                 © {new Date().getFullYear()} {publicProfile.companyName}. All rights reserved.
               </p>
               <div className="flex flex-wrap items-center gap-4 text-[#E6E6E6]/85">
+                <button
+                  type="button"
+                  onClick={() => setMode('subscribe')}
+                  className="text-[#4DA3FF] hover:text-white font-semibold transition-colors cursor-pointer"
+                >
+                  Contractor Subscriptions
+                </button>
                 <button
                   type="button"
                   onClick={() => setMode('privacy_policy')}

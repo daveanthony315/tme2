@@ -853,6 +853,99 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "SubscriptionApplication": {
+      "title": "SubscriptionApplication",
+      "description": "Google-authenticated contractor subscription request awaiting Platform Owner approval.",
+      "type": "object",
+      "properties": {
+        "applicantUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "applicantEmail": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 180
+        },
+        "contactName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "serviceArea": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "desiredDomain": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "planTier": {
+          "type": "string",
+          "enum": ["starter", "pro", "enterprise"]
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["monthly", "annual"]
+        },
+        "requestedSeats": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "approvedTenantId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "ownerNotes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "applicantUid",
+        "applicantEmail",
+        "contactName",
+        "companyName",
+        "phone",
+        "serviceArea",
+        "desiredDomain",
+        "planTier",
+        "billingCycle",
+        "requestedSeats",
+        "notes",
+        "status",
+        "approvedTenantId",
+        "ownerNotes",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -871,6 +964,10 @@
     "/registrationComms/{commId}": {
       "schema": { "$ref": "#/entities/RegistrationCommRecord" },
       "description": "Owner-to-subscriber registration, onboarding, licensing, and domain communications."
+    },
+    "/subscriptionApplications/{appId}": {
+      "schema": { "$ref": "#/entities/SubscriptionApplication" },
+      "description": "Google-authenticated contractor subscription applications managed and approved by the Platform Owner."
     },
     "/tenants/{tenantId}": {
       "schema": { "$ref": "#/entities/TenantRecord" },

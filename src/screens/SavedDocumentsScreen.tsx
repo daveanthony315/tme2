@@ -67,7 +67,7 @@ export const SavedDocumentsScreen: React.FC<{ docType: DocumentType }> = ({ docT
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 sm:px-5 pb-10">
-      <ThdrCard className="sticky top-2 z-20">
+      <ThdrCard>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-xl sm:text-2xl font-extrabold">

@@ -441,8 +441,8 @@ export const SettingsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         onChange={handleUploadThemeImage}
       />
 
-      {/* Compact Header + 3 Unified Category Tabs */}
-      <ThdrCard className={embedded ? '' : 'sticky top-2 z-30'}>
+      {/* Compact Header + 3 Unified Category Tabs — scrolls naturally so cards stay unobstructed on mobile */}
+      <ThdrCard>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <Settings className="h-6 w-6 shrink-0" style={{ color: palette.brandHighlight }} />
@@ -1194,12 +1194,12 @@ export const SettingsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         </div>
       </div>
 
-      {/* Sticky / Floating Bottom Action Bar */}
+      {/* Bottom Action Bar — inline on mobile so it never covers scrolling cards; sticky on desktop */}
       <div
         className={
           embedded
-            ? 'sticky bottom-3 z-30 pt-2'
-            : 'fixed bottom-16 md:bottom-4 left-0 right-0 z-30 px-3 sm:px-6 pointer-events-none'
+            ? 'pt-2 lg:sticky lg:bottom-3 lg:z-30'
+            : 'pt-2 lg:fixed lg:bottom-4 lg:left-0 lg:right-0 lg:z-30 lg:px-6 lg:pointer-events-none'
         }
       >
         <div

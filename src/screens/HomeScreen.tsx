@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { useCloudPlatform } from '../context/CloudPlatformContext';
 import { useEstimator } from '../context/EstimatorContext';
+import { useBackHandler } from '../hooks/useBackNavigation';
 import {
   ThdrCard,
   ThdrPrimaryButton,
@@ -105,6 +106,8 @@ export const HomeScreen: React.FC = () => {
 
   const [activeView, setActiveView] = useState<FieldDashboardView>('tiles');
   const [businessSubView, setBusinessSubView] = useState<'leads' | 'reports'>('leads');
+
+  useBackHandler(activeView !== 'tiles', () => setActiveView('tiles'), 60);
 
   const cur = settings.currencySymbol || '$';
 
@@ -470,10 +473,10 @@ export const HomeScreen: React.FC = () => {
         </div>
       )}
 
-      {/* Sub-Page Navigation Tabs — Shown ONLY when inside a section, never duplicated on homepage */}
+      {/* Sub-Page Navigation Tabs — Scrolls cleanly so it never covers cards on mobile */}
       {effectiveView !== 'tiles' && (
         <div
-          className="thdr-top-card sticky top-2 z-20 rounded-[10px] p-1.5 flex items-center gap-1.5 overflow-x-auto shadow-[0_8px_22px_rgba(6,17,36,0.45)]"
+          className="thdr-top-card rounded-[10px] p-1.5 flex items-center gap-1.5 overflow-x-auto shadow-[0_8px_22px_rgba(6,17,36,0.45)]"
           role="tablist"
           aria-label="Field App Section Navigation"
         >

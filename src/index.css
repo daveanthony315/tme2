@@ -69,6 +69,8 @@
   html,
   body,
   #root {
+    width: 100%;
+    max-width: 100vw;
     height: 100%;
     margin: 0;
     padding: 0;
@@ -78,7 +80,38 @@
     font-weight: 500;
     letter-spacing: 0.015em;
     -webkit-font-smoothing: antialiased;
-    overscroll-behavior-y: none;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    overflow-x: hidden;
+    touch-action: pan-x pan-y;
+    overscroll-behavior: none;
+  }
+
+  /* Default desktop root scale (16px) + optional Large Field Text (+12%) */
+  html {
+    font-size: 100%;
+  }
+
+  html[data-thdr-large-text="true"] {
+    font-size: 112%;
+  }
+
+  /* Mobile Version (+30% unified scale calibrated for Samsung Galaxy S25 Ultra & touch phones) */
+  @media (max-width: 1023px), (orientation: portrait), (pointer: coarse) {
+    html {
+      font-size: 130%;
+    }
+
+    html[data-thdr-large-text="true"] {
+      font-size: 142%;
+    }
+
+    /* Prevent mobile browsers (Chrome/Android/Safari) from auto-zooming on input focus */
+    input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+    select,
+    textarea {
+      font-size: max(16px, 1em);
+    }
   }
 
   /* Strict Typography Hierarchy across Website, Portal & Field App */
@@ -135,6 +168,28 @@
     font-family: var(--thdr-font-body);
     font-variant-numeric: tabular-nums;
     font-weight: 600;
+  }
+}
+
+/* Unlayered +30% mobile scaling for arbitrary fixed-px micro-text utilities (overrides @layer utilities) */
+@media (max-width: 1023px), (orientation: portrait), (pointer: coarse) {
+  .text-\[9px\] {
+    font-size: 11.7px;
+  }
+  .text-\[10px\] {
+    font-size: 13px;
+  }
+  .text-\[11px\] {
+    font-size: 14.3px;
+  }
+  .text-\[12px\] {
+    font-size: 15.6px;
+  }
+  .text-\[13px\] {
+    font-size: 16.9px;
+  }
+  .text-\[15px\] {
+    font-size: 19.5px;
   }
 }
 
@@ -623,9 +678,40 @@ html[data-thdr-theme-mode="light"] .thdr-top-card .text-white:not([data-on-dark=
 }
 
 .thdr-safe-bottom-nav {
-  padding-bottom: max(0.375rem, env(safe-area-inset-bottom, 0px));
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
   padding-left: max(0.375rem, env(safe-area-inset-left, 0px));
   padding-right: max(0.375rem, env(safe-area-inset-right, 0px));
+}
+
+/* Opening & Loading GIF Stage:
+   Full-bleed 100vw x 100dvh edge-to-edge on ALL phones & portrait screens (Samsung Galaxy S25 Ultra 19.5:9).
+   Only frames inside a sleek centered portrait cinema viewport on true desktop landscape monitors. */
+.thdr-opening-stage {
+  padding: 0;
+}
+
+.thdr-opening-frame {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+@media (orientation: landscape) and (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .thdr-opening-stage {
+    padding: 20px;
+  }
+
+  .thdr-opening-frame {
+    width: auto;
+    height: min(92dvh, 915px);
+    max-width: 440px;
+    aspect-ratio: 9 / 19.5;
+    border-radius: 20px;
+    border: 1.5px solid rgba(0, 120, 255, 0.55);
+    box-shadow: 0 0 48px rgba(0, 120, 255, 0.34), 0 24px 60px rgba(4, 12, 26, 0.78);
+  }
 }
 
 @media (orientation: landscape) and (max-height: 540px) {
