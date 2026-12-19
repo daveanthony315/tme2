@@ -23,7 +23,11 @@ import {
 } from 'lucide-react';
 import { useCloudPlatform } from '../context/CloudPlatformContext';
 import { useEstimator } from '../context/EstimatorContext';
-import { DEFAULT_BRAND_AUTH_LOADING_BG, DEFAULT_BRAND_EMBLEM } from '../domain/brandDefaults';
+import {
+  DEFAULT_BRAND_AUTH_LOADING_BG,
+  DEFAULT_BRAND_EMBLEM,
+  resolveSafeBrandAssetUrl,
+} from '../domain/brandDefaults';
 import {
   BlueprintBackdrop,
   ConfirmActionDialog,
@@ -227,10 +231,10 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
     };
   }, [showSplash, authReady, gifReady]);
 
-  const fieldBrandEmblem =
-    publicProfile.squareEmblemUrl ||
-    settings.customHeaderEmblemPath ||
-    DEFAULT_BRAND_EMBLEM;
+  const fieldBrandEmblem = resolveSafeBrandAssetUrl(
+    publicProfile.squareEmblemUrl || settings.customHeaderEmblemPath,
+    DEFAULT_BRAND_EMBLEM
+  );
 
   const showLoadingOverlay = !embeddedInOwner && (!authReady || showSplash);
 

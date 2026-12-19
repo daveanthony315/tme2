@@ -30,6 +30,7 @@ import {
   DEFAULT_BRAND_EMBLEM,
   DEFAULT_BRAND_LOGO,
   DEFAULT_BRAND_MASCOT,
+  resolveSafeBrandAssetUrl,
 } from '../domain/brandDefaults';
 
 export function resolveHeaderEmblemSrc(settings: AppSettings): string | null {
@@ -43,7 +44,7 @@ export function resolveHeaderEmblemSrc(settings: AppSettings): string | null {
     case HeaderEmblemChoice.FULL_LOCKUP:
       return DEFAULT_BRAND_LOGO;
     case HeaderEmblemChoice.CUSTOM:
-      return settings.customHeaderEmblemPath || DEFAULT_BRAND_EMBLEM;
+      return resolveSafeBrandAssetUrl(settings.customHeaderEmblemPath, DEFAULT_BRAND_EMBLEM);
     case HeaderEmblemChoice.DEFAULT_EMBLEM:
     default:
       return DEFAULT_BRAND_EMBLEM;
@@ -92,7 +93,7 @@ export function resolveMascotSrc(settings: AppSettings): string | null {
     case MascotSlotChoice.COMPANY_EMBLEM:
       return DEFAULT_BRAND_EMBLEM;
     case MascotSlotChoice.CUSTOM:
-      return settings.customMascotPath || DEFAULT_BRAND_MASCOT;
+      return resolveSafeBrandAssetUrl(settings.customMascotPath, DEFAULT_BRAND_MASCOT);
     case MascotSlotChoice.STANDING_MASCOT:
     default:
       return DEFAULT_BRAND_MASCOT;

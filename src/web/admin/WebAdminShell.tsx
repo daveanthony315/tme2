@@ -165,9 +165,12 @@ export const WebAdminShell: React.FC = () => {
     liveSettings.headerEmblemChoice === HeaderEmblemChoice.HIDDEN
       ? null
       : liveSettings.headerEmblemChoice === HeaderEmblemChoice.CUSTOM
-        ? liveSettings.customHeaderEmblemPath || publicProfile.squareEmblemUrl || DEFAULT_BRAND_EMBLEM
+        ? resolveSafeBrandAssetUrl(
+            liveSettings.customHeaderEmblemPath || publicProfile.squareEmblemUrl,
+            DEFAULT_BRAND_EMBLEM
+          )
         : liveSettings.headerEmblemChoice === HeaderEmblemChoice.DEFAULT_EMBLEM
-          ? publicProfile.squareEmblemUrl || DEFAULT_BRAND_EMBLEM
+          ? resolveSafeBrandAssetUrl(publicProfile.squareEmblemUrl, DEFAULT_BRAND_EMBLEM)
           : resolveHeaderEmblemSrc(liveSettings);
 
   const resolvedBackdrop = resolveBackdropSrc(liveSettings);

@@ -23,7 +23,8 @@ export const DEFAULT_BRAND_STEEL_PANEL_TEXTURE = thdrSteelPanelTextureImg;
 
 export const DEFAULT_BRAND_LOGO = '/assets/branding/thdr_brand_logo.png';
 
-export const DEFAULT_BRAND_EMBLEM = '/assets/branding/thdr_logo.png';
+export const DEFAULT_BRAND_EMBLEM =
+  '/assets/aistudio/Untitled_-_November_29__2026_at_20.22.46-6__3__774c126a.png';
 
 export const DEFAULT_BRAND_MASCOT = DEFAULT_BRAND_EMBLEM;
 
@@ -36,6 +37,7 @@ const REMOVED_LEGACY_AISTUDIO_ASSETS = new Set([
   '/assets/aistudio/NB__2__53c432df.png',
   '/assets/aistudio/House_DR_Avatar_Transparent_7a67ed04.png',
   '/assets/aistudio/Untitled_-_November_29__2026_at_20.22.46-7_d59aa949.png',
+  '/assets/aistudio/Website-3_62b96bb0.png',
   '/assets/aistudio/Blueprint_Nightfall__Warmly_Lit_Craftsman_Home_a2e7700b.png',
   '/assets/aistudio/Gemini_Generated_Image_z0mvxkz0mvxkz0mv_34fce092.jpeg',
   '/assets/aistudio/Gemini_Generated_Image_xsf8l3xsf8l3xsf8_452de833.jpeg',
@@ -47,6 +49,7 @@ const REMOVED_LEGACY_AISTUDIO_ASSETS = new Set([
   '/assets/branding/blueprint_nightfall_bg.webp',
   '/assets/branding/field_loading.webp',
   '/assets/branding/thdr_mascot_avatar.png',
+  '/assets/branding/thdr_logo.png',
 ]);
 
 /**
