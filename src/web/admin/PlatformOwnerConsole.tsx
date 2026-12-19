@@ -1,8 +1,9 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ArrowLeft,
   BarChart3,
+  Bell,
   BookOpen,
   Building2,
   Check,
@@ -88,18 +89,26 @@ import {
 } from './AdminPriceBookCustomersSettings';
 import { AdminTimeManagementSection } from './AdminTimeManagementSection';
 import { AdminCrewHubSection } from './AdminCrewHubSection';
+import { NotificationCenterPanel } from './NotificationCenterPanel';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
 
-const PublicWebsiteView = lazy(() =>
-  import('../PublicWebsiteView').then((m) => ({ default: m.PublicWebsiteView }))
+const PublicWebsiteView = lazyWithRetry(
+  () => import('../PublicWebsiteView').then((m) => ({ default: m.PublicWebsiteView })),
+  'PublicWebsiteView'
 );
-const FieldAppWorkspace = lazy(() =>
-  import('../../components/FieldAppWorkspace').then((m) => ({ default: m.FieldAppWorkspace }))
+const FieldAppWorkspace = lazyWithRetry(
+  () =>
+    import('../../components/FieldAppWorkspace').then((m) => ({ default: m.FieldAppWorkspace })),
+  'FieldAppWorkspace'
 );
-const GoogleWorkspaceHub = lazy(() =>
-  import('../../components/GoogleWorkspaceHub').then((m) => ({ default: m.GoogleWorkspaceHub }))
+const GoogleWorkspaceHub = lazyWithRetry(
+  () =>
+    import('../../components/GoogleWorkspaceHub').then((m) => ({ default: m.GoogleWorkspaceHub })),
+  'GoogleWorkspaceHub'
 );
-const AdminReportsSection = lazy(() =>
-  import('./AdminReportsSection').then((m) => ({ default: m.AdminReportsSection }))
+const AdminReportsSection = lazyWithRetry(
+  () => import('./AdminReportsSection').then((m) => ({ default: m.AdminReportsSection })),
+  'AdminReportsSection'
 );
 
 type OwnerNavGroupKey = 'platform' | 'operations' | 'governance';
@@ -120,6 +129,7 @@ const OWNER_NAV_GROUPS: {
     label: 'Owner Platform & Apps',
     items: [
       { id: 'overview', label: 'Owner Dashboard', icon: LayoutDashboard },
+      { id: 'notifications', label: 'Notification Center', icon: Bell },
       { id: 'live_website', label: 'Live Customer Website', icon: Globe },
       { id: 'field_full', label: 'Field App (Full)', icon: Smartphone },
       { id: 'field_light', label: 'Field App (Employee Light)', icon: HardHat },
@@ -158,6 +168,7 @@ const OWNER_NAV_GROUPS: {
 
 const SECTION_LABELS: Record<PlatformOwnerSection, string> = {
   overview: 'Owner Dashboard',
+  notifications: 'Live Notification Center',
   live_website: 'Live Customer Website',
   field_full: 'Field App (Full Edition)',
   field_light: 'Field App (Employee Light)',
@@ -233,6 +244,12 @@ export const PlatformOwnerConsole: React.FC = () => {
     registrationComms,
     subscriptionApplications,
     publicProfile,
+    unreadNotificationCount,
+    latestLiveAlert,
+    dismissLatestLiveAlert,
+    markNotificationStatus,
+    navigationLockNotice,
+    clearNavigationLockNotice,
   } = useCloudPlatform();
   const { showSnackbar, liveSettings, palette } = useEstimator();
 
@@ -756,15 +773,17 @@ export const PlatformOwnerConsole: React.FC = () => {
                       (a) => a.status === 'pending'
                     ).length;
                     const badgeCount =
-                      item.id === 'contractors'
-                        ? pendingAppsCount
-                        : item.id === 'communications'
-                          ? openCommsCount
-                          : item.id === 'ops_leads'
-                            ? unreadLeadsCount
-                            : item.id === 'ops_crew_hub'
-                              ? openChecklistsCount
-                              : 0;
+                      item.id === 'notifications'
+                        ? unreadNotificationCount
+                        : item.id === 'contractors'
+                          ? pendingAppsCount
+                          : item.id === 'communications'
+                            ? openCommsCount
+                            : item.id === 'ops_leads'
+                              ? unreadLeadsCount
+                              : item.id === 'ops_crew_hub'
+                                ? openChecklistsCount
+                                : 0;
 
                     return (
                       <button
@@ -1222,56 +1241,151 @@ export const PlatformOwnerConsole: React.FC = () => {
   );
 
   const renderDomainsTab = () => {
-    const selectedDomain = FOUNDING_TENANT_DOMAIN;
+    const apexDomain = FOUNDING_TENANT_DOMAIN;
+    const wwwDomain = `www.${FOUNDING_TENANT_DOMAIN}`;
+    const fieldDomain = `field.${FOUNDING_TENANT_DOMAIN}`;
+    const hasApexBinding = domainBindings.some((b) => b.hostname === apexDomain && b.active);
+    const hasWwwBinding = domainBindings.some((b) => b.hostname === wwwDomain && b.active);
+    const hasFieldBinding = domainBindings.some((b) => b.hostname === fieldDomain && b.active);
+
+    const handleSyncFoundingDomains = async () => {
+      setBindingBusy(true);
+      try {
+        for (const host of [apexDomain, wwwDomain, fieldDomain]) {
+          await bindDomainToTenant(host, FOUNDING_TENANT_ID);
+        }
+        showSnackbar('Synced apex, www storefront, and field subdomain bindings.');
+      } catch (err) {
+        showSnackbar(err instanceof Error ? err.message : 'Unable to sync domain bindings.');
+      } finally {
+        setBindingBusy(false);
+      }
+    };
+
     return (
       <div className="space-y-5">
-        {/* IONOS + Firebase Launch Checklist for thehousedrcny.com */}
+        {/* Strict Subdomain Split Architecture & IONOS DNS Cutover */}
         <div className={`${glassCardCls} space-y-4`}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="text-[11px] font-bold uppercase tracking-widest text-[#4DA3FF]">
-                Founding Domain Cutover · IONOS DNS
+                Subdomain Separation &amp; IONOS DNS Cutover
               </div>
               <h2 className="text-base font-extrabold text-white mt-0.5">
-                Connecting {selectedDomain} to Your Live Customer Webpage
+                {wwwDomain} (Website) &amp; {fieldDomain} (Field App)
               </h2>
+              <p className="text-xs text-sky-100/80 mt-1">
+                Bare apex <span className="font-mono text-white">{apexDomain}</span> automatically
+                redirects (<span className="font-mono text-white">301</span>) to{' '}
+                <span className="font-mono text-white">https://{wwwDomain}/</span>. Both sites
+                share your single live Cloud Firestore database while hiding all staff UI and PWA
+                prompts from website visitors.
+              </p>
             </div>
             <button
               type="button"
-              onClick={() => void copyText(`https://${selectedDomain}/`, 'domain URL')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-200/25 bg-[#08172E]/55 hover:bg-white/10 text-xs font-bold text-sky-100 cursor-pointer"
+              disabled={bindingBusy}
+              onClick={() => void handleSyncFoundingDomains()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0078FF] hover:bg-[#0066DB] disabled:opacity-50 text-xs font-bold text-white cursor-pointer shrink-0"
             >
-              <Copy className="h-3.5 w-3.5 text-[#4DA3FF]" />
-              https://{selectedDomain}/
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>{bindingBusy ? 'Syncing...' : 'Sync All 3 Host Bindings'}</span>
             </button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div className="rounded-xl border border-sky-200/20 bg-[#08172E]/55 p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-extrabold text-white">Apex Redirect (@)</span>
+                <span className="font-mono text-[11px] font-bold text-[#4DA3FF]">
+                  {hasApexBinding ? 'Bound' : 'Needs Sync'}
+                </span>
+              </div>
+              <div className="font-mono text-xs text-sky-100">{apexDomain}</div>
+              <p className="text-sky-100/75 leading-relaxed">
+                301 redirects permanently to{' '}
+                <span className="font-mono text-white">https://{wwwDomain}/</span>. Point IONOS `@`
+                A/AAAA records to Cloud Run (or enable IONOS domain forward to{' '}
+                <span className="font-mono text-white">www</span>).
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-sky-200/20 bg-[#08172E]/55 p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-extrabold text-white">Customer Website</span>
+                <span className="font-mono text-[11px] font-bold text-[#4DA3FF]">
+                  {hasWwwBinding ? 'Bound' : 'Needs Sync'}
+                </span>
+              </div>
+              <div className="font-mono text-xs text-sky-100">{wwwDomain}</div>
+              <p className="text-sky-100/75 leading-relaxed">
+                Locked to customer storefront, Quick Calc, gallery &amp; shared proposals. Zero
+                staff login links or Field PWA install prompts. IONOS CNAME{' '}
+                <span className="font-mono text-white">www</span> → Cloud Run target.
+              </p>
+              <button
+                type="button"
+                onClick={() => void copyText(`https://${wwwDomain}/`, 'customer website URL')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-sky-200/25 bg-[#10284B]/80 hover:bg-white/10 text-[11px] font-bold text-white cursor-pointer"
+              >
+                <Copy className="h-3 w-3 text-[#4DA3FF]" />
+                <span>Copy https://{wwwDomain}/</span>
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-sky-200/20 bg-[#08172E]/55 p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-extrabold text-white">Field App &amp; Admin PWA</span>
+                <span className="font-mono text-[11px] font-bold text-[#4DA3FF]">
+                  {hasFieldBinding ? 'Bound' : 'Needs Sync'}
+                </span>
+              </div>
+              <div className="font-mono text-xs text-sky-100">{fieldDomain}</div>
+              <p className="text-sky-100/75 leading-relaxed">
+                Installable mobile Field App PWA &amp; Google Auth Admin portal. IONOS CNAME{' '}
+                <span className="font-mono text-white">field</span> → Cloud Run target (e.g.{' '}
+                <span className="font-mono text-white">ghs.googlehosted.com</span>).
+              </p>
+              <button
+                type="button"
+                onClick={() => void copyText(`https://${fieldDomain}/`, 'Field App URL')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-sky-200/25 bg-[#10284B]/80 hover:bg-white/10 text-[11px] font-bold text-white cursor-pointer"
+              >
+                <Copy className="h-3 w-3 text-[#4DA3FF]" />
+                <span>Copy https://{fieldDomain}/</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             <div className="rounded-xl border border-sky-200/20 bg-[#08172E]/45 p-4 space-y-1.5">
-              <div className="font-extrabold text-white">1. Map Custom Domain in Host</div>
+              <div className="font-extrabold text-white">1. Deploy &amp; Map Domains in Cloud Run</div>
               <p className="text-sky-100/80 leading-relaxed">
-                In your live deployment host (Google Cloud Run Domain Mappings or Firebase Hosting),
-                add <span className="font-mono text-white">{selectedDomain}</span> and{' '}
-                <span className="font-mono text-white">www.{selectedDomain}</span> to receive your
-                exact A/AAAA and CNAME records.
+                Publish your app to Cloud Run, then open Domain Mappings and add all 3 hosts:{' '}
+                <span className="font-mono text-white">{apexDomain}</span>,{' '}
+                <span className="font-mono text-white">{wwwDomain}</span>, and{' '}
+                <span className="font-mono text-white">{fieldDomain}</span>.
               </p>
             </div>
             <div className="rounded-xl border border-sky-200/20 bg-[#08172E]/45 p-4 space-y-1.5">
-              <div className="font-extrabold text-white">2. Update IONOS DNS Records</div>
+              <div className="font-extrabold text-white">2. Set IONOS DNS Records</div>
               <p className="text-sky-100/80 leading-relaxed">
-                In IONOS Domains &amp; SSL → DNS, add the TXT verification record, set apex{' '}
-                <span className="font-mono text-white">@</span> A/AAAA records, and point{' '}
-                <span className="font-mono text-white">www</span> CNAME to your host target. SSL
-                provisions automatically once DNS propagates.
+                In IONOS Domains &amp; SSL → DNS, add the `@` A/AAAA records (or set apex forwarding
+                to <span className="font-mono text-white">https://{wwwDomain}</span>), set{' '}
+                <span className="font-mono text-white">www</span> CNAME →{' '}
+                <span className="font-mono text-white">ghs.googlehosted.com</span>, and set{' '}
+                <span className="font-mono text-white">field</span> CNAME →{' '}
+                <span className="font-mono text-white">ghs.googlehosted.com</span>.
               </p>
             </div>
             <div className="rounded-xl border border-sky-200/20 bg-[#08172E]/45 p-4 space-y-1.5">
-              <div className="font-extrabold text-white">3. Authorize Firebase Auth</div>
+              <div className="font-extrabold text-white">3. Authorize Firebase Google Sign-In</div>
               <p className="text-sky-100/80 leading-relaxed">
                 In Firebase Console → Authentication → Settings → Authorized Domains, add{' '}
-                <span className="font-mono text-white">{selectedDomain}</span> and{' '}
-                <span className="font-mono text-white">www.{selectedDomain}</span> so Google Sign-In
-                works seamlessly on your custom domain.
+                <span className="font-mono text-white">{apexDomain}</span>,{' '}
+                <span className="font-mono text-white">{wwwDomain}</span>, and{' '}
+                <span className="font-mono text-white">{fieldDomain}</span> so crew &amp; owner
+                login works on <span className="font-mono text-white">{fieldDomain}</span>.
               </p>
             </div>
           </div>
@@ -1693,6 +1807,13 @@ export const PlatformOwnerConsole: React.FC = () => {
             onLaunchEmployeeLight={(tid) => launchTenantFieldVariant(tid, 'employee_light')}
           />
         );
+      case 'notifications':
+        return (
+          <NotificationCenterPanel
+            viewerRole="owner"
+            onNavigateOwnerSection={(sec) => selectOwnerSection(sec)}
+          />
+        );
       case 'live_website':
         return <PublicWebsiteView embedded />;
       case 'field_full':
@@ -1912,6 +2033,26 @@ export const PlatformOwnerConsole: React.FC = () => {
 
             <button
               type="button"
+              onClick={() => selectOwnerSection('notifications')}
+              className={`relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                ownerSection === 'notifications'
+                  ? 'border-[#0078FF]/65 bg-[#0078FF] text-white'
+                  : 'border-sky-200/25 bg-[#08172E]/70 hover:bg-[#10284B]/80 text-sky-100'
+              }`}
+              title="Open Live Notification Center"
+              aria-label="Open Live Notification Center"
+            >
+              <Bell className="h-3.5 w-3.5" />
+              <span className="hidden lg:inline">Alerts</span>
+              {unreadNotificationCount > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white font-mono text-[10px] font-extrabold leading-tight">
+                  {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={() => selectOwnerSection('live_website')}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
                 ownerSection === 'live_website'
@@ -1949,6 +2090,68 @@ export const PlatformOwnerConsole: React.FC = () => {
             </button>
           </div>
         </header>
+
+        {(latestLiveAlert || navigationLockNotice) && (
+          <div className="shrink-0 z-20 px-3 sm:px-5 pt-2.5 space-y-2">
+            {latestLiveAlert && (
+              <div className="rounded-xl border border-[#0078FF]/65 bg-[#08172E]/95 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#0078FF] text-white shrink-0">
+                    <Bell className="h-3.5 w-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-extrabold text-white truncate">
+                      {latestLiveAlert.title} ·{' '}
+                      <span className="text-[#4DA3FF]">{latestLiveAlert.companyName}</span>
+                    </div>
+                    <div className="text-[11px] text-sky-100/80 truncate">
+                      {latestLiveAlert.message}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void markNotificationStatus(
+                        latestLiveAlert.id,
+                        'read',
+                        'platform',
+                        latestLiveAlert.tenantId
+                      );
+                      dismissLatestLiveAlert();
+                      selectOwnerSection('notifications');
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-[#0078FF] hover:bg-[#0066DB] text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    Review in Center
+                  </button>
+                  <button
+                    type="button"
+                    onClick={dismissLatestLiveAlert}
+                    className="p-1 rounded-lg text-sky-200/70 hover:text-white cursor-pointer"
+                    aria-label="Dismiss live alert"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+            {navigationLockNotice && (
+              <div className="rounded-xl border border-amber-300/45 bg-amber-950/60 px-3.5 py-2 flex items-center justify-between gap-2 text-xs text-amber-100">
+                <span>{navigationLockNotice}</span>
+                <button
+                  type="button"
+                  onClick={clearNavigationLockNotice}
+                  className="p-1 text-amber-200 hover:text-white cursor-pointer"
+                  aria-label="Dismiss notice"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         <main
           ref={ownerMainRef}

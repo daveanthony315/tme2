@@ -2,6 +2,14 @@ import {createRoot} from 'react-dom/client';
 import {registerSW} from 'virtual:pwa-register';
 import App from './App.tsx';
 import './index.css';
+import {clearDevServiceWorkersAndCaches} from './utils/lazyWithRetry';
+import {isBareApexDomain, isFieldPwaAllowedContext} from './utils/hostRouting';
+
+// Redirect bare apex domains (e.g., thehousedrcny.com -> www.thehousedrcny.com) immediately
+if (typeof window !== 'undefined' && isBareApexDomain(window.location.hostname)) {
+  const target = `https://www.${window.location.hostname}${window.location.pathname}${window.location.search}${window.location.hash}`;
+  window.location.replace(target);
+}
 
 // Enforce strict locked viewport with zero pinch-zoom, double-tap zoom, or browser zoom gestures
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
@@ -66,9 +74,20 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 }
 
 if ('serviceWorker' in navigator) {
-  registerSW({
-    immediate: true,
-  });
+  const allowFieldPwa =
+    import.meta.env.PROD &&
+    isFieldPwaAllowedContext(
+      window.location.hostname,
+      window.location.search,
+      window.location.pathname
+    );
+  if (allowFieldPwa) {
+    registerSW({
+      immediate: true,
+    });
+  } else {
+    void clearDevServiceWorkersAndCaches();
+  }
 }
 
 createRoot(document.getElementById('root')!).render(<App />);

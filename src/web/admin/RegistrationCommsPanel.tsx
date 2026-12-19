@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Mail,
+  MailCheck,
   MessageSquare,
   Pin,
   Search,
@@ -11,6 +12,7 @@ import {
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
 import { useEstimator } from '../../context/EstimatorContext';
 import {
+  PENDING_ONBOARDING_TENANT_ID,
   RegistrationCommCategory,
   RegistrationCommStatus,
 } from '../../types/cloudModels';
@@ -73,12 +75,14 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
     updateRegistrationCommStatus,
     toggleRegistrationCommPinned,
     deleteRegistrationComm,
+    subscriptionApplications,
   } = useCloudPlatform();
   const { showSnackbar } = useEstimator();
 
   const [composeTenantId, setComposeTenantId] = useState<string>(
     initialTenantFilter && initialTenantFilter !== 'all' ? initialTenantFilter : activeTenantId
   );
+  const [composeAppId, setComposeAppId] = useState<string>('');
   const [category, setCategory] = useState<RegistrationCommCategory>('registration');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
@@ -98,16 +102,39 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
     }
   }, [initialTenantFilter]);
 
+  const pendingApps = useMemo(
+    () => subscriptionApplications.filter((a) => a.status === 'pending'),
+    [subscriptionApplications]
+  );
+
+  const selectedPendingApp = useMemo(
+    () => pendingApps.find((a) => a.id === composeAppId) || pendingApps[0],
+    [pendingApps, composeAppId]
+  );
+
   const selectedComposeTenant = useMemo(
     () => tenants.find((t) => t.id === composeTenantId) || activeTenant,
     [tenants, composeTenantId, activeTenant]
   );
 
   useEffect(() => {
-    if (isPlatformOwner) {
+    if (!isPlatformOwner) return;
+    if (composeTenantId === PENDING_ONBOARDING_TENANT_ID) {
+      setRecipientEmail(selectedPendingApp?.applicantEmail || '');
+      if (selectedPendingApp && !composeAppId) {
+        setComposeAppId(selectedPendingApp.id);
+      }
+    } else {
       setRecipientEmail(selectedComposeTenant.ownerEmail || '');
     }
-  }, [isPlatformOwner, selectedComposeTenant.id, selectedComposeTenant.ownerEmail]);
+  }, [
+    isPlatformOwner,
+    composeTenantId,
+    composeAppId,
+    selectedPendingApp,
+    selectedComposeTenant.id,
+    selectedComposeTenant.ownerEmail,
+  ]);
 
   const filteredComms = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -141,16 +168,24 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
     }
     setSending(true);
     try {
-      await sendRegistrationComm({
+      const isPendingCompose = isPlatformOwner && composeTenantId === PENDING_ONBOARDING_TENANT_ID;
+      const sent = await sendRegistrationComm({
         tenantId: isPlatformOwner ? composeTenantId : activeTenantId,
         category,
         subject: subject.trim(),
         body: body.trim(),
         recipientEmail: recipientEmail.trim() || undefined,
+        applicationId: isPendingCompose ? selectedPendingApp?.id : undefined,
+        applicantUid: isPendingCompose ? selectedPendingApp?.applicantUid : undefined,
+        sendEmailCopy: true,
       });
       setSubject('');
       setBody('');
-      showSnackbar('Registration communication saved and delivered to subscriber inbox');
+      showSnackbar(
+        sent.emailDeliveryStatus === 'sent'
+          ? 'Registration email dispatched & thread saved'
+          : 'Registration communication logged & live-notified'
+      );
     } catch (err) {
       showSnackbar(err instanceof Error ? err.message : 'Unable to send communication.');
     } finally {
@@ -237,7 +272,9 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {isPlatformOwner && (
             <div>
-              <label className="block text-[11px] font-bold text-sky-100 mb-1">Subscriber *</label>
+              <label className="block text-[11px] font-bold text-sky-100 mb-1">
+                Subscriber / Applicant *
+              </label>
               <select
                 value={composeTenantId}
                 onChange={(e) => setComposeTenantId(e.target.value)}
@@ -248,7 +285,24 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
                     {t.companyName} ({t.slug})
                   </option>
                 ))}
+                <option value={PENDING_ONBOARDING_TENANT_ID} className="bg-[#08172E]">
+                  Pending Onboarding Applicant ({pendingApps.length})
+                </option>
               </select>
+              {composeTenantId === PENDING_ONBOARDING_TENANT_ID && pendingApps.length > 0 && (
+                <select
+                  value={composeAppId || selectedPendingApp?.id || ''}
+                  onChange={(e) => setComposeAppId(e.target.value)}
+                  className={`${inputCls} mt-2`}
+                  aria-label="Select pending applicant"
+                >
+                  {pendingApps.map((a) => (
+                    <option key={a.id} value={a.id} className="bg-[#08172E]">
+                      {a.companyName} ({a.applicantEmail})
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
           )}
 
@@ -345,7 +399,10 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
             className="rounded-xl border border-sky-200/25 bg-[#08172E]/55 px-3 py-2 text-xs font-bold text-white cursor-pointer"
           >
             <option value="all" className="bg-[#08172E]">
-              All Subscribers
+              All Subscribers &amp; Applicants
+            </option>
+            <option value={PENDING_ONBOARDING_TENANT_ID} className="bg-[#08172E]">
+              Pending Onboarding Applicants
             </option>
             {tenants.map((t) => (
               <option key={t.id} value={t.id} className="bg-[#08172E]">
@@ -438,6 +495,18 @@ export const RegistrationCommsPanel: React.FC<RegistrationCommsPanelProps> = ({
                           ? 'Platform Owner'
                           : 'Subscriber Admin'}
                       </span>
+                      {comm.emailDeliveryStatus && comm.emailDeliveryStatus !== 'not_sent' && (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px] font-bold ${
+                            comm.emailDeliveryStatus === 'sent'
+                              ? 'border-emerald-300/40 bg-emerald-500/15 text-emerald-200'
+                              : 'border-sky-200/25 bg-[#08172E]/70 text-sky-200'
+                          }`}
+                        >
+                          <MailCheck className="h-3 w-3" />
+                          {comm.emailDeliveryStatus === 'sent' ? 'Email Dispatched' : 'Logged In-App'}
+                        </span>
+                      )}
                     </div>
                     <h3 className="text-sm sm:text-base font-extrabold text-white">
                       {comm.subject}

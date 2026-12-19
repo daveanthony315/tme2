@@ -55,7 +55,6 @@ import {
   ServiceFolderDetailPage,
   getPhotosForFolder,
 } from './WebsiteServiceGalleryViews';
-import { PWAInstallButton } from '../components/PWAInstallButton';
 import {
   resolveBackdropSrc,
   resolveBrandLogoSrc,
@@ -127,15 +126,6 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
     publicProfile,
     galleryPhotos,
     setMode,
-    setAdminSection,
-    setOwnerSection,
-    user,
-    signIn,
-    authBusy,
-    isPlatformOwner,
-    isContractorAdmin,
-    isFieldUser,
-    isVerifiedContractor,
     submitPublicQuoteRequest,
   } = useCloudPlatform();
   const { priceBook, settings, liveSettings, palette } = useEstimator();
@@ -396,17 +386,6 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
     } finally {
       setSubmittingLead(false);
     }
-  };
-
-  const openAdminSuite = () => {
-    setMobileMenuOpen(false);
-    setAdminSection('dashboard');
-    setMode('web_admin');
-  };
-
-  const openFieldApp = () => {
-    setMobileMenuOpen(false);
-    setMode('field_app');
   };
 
   const headerLogoMode = publicProfile.headerLogoMode ?? 'wide_logo';
@@ -843,20 +822,6 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
 
             {/* Primary CTAs & Mobile Menu Trigger */}
             <div className="flex items-center gap-2 shrink-0">
-              {isPlatformOwner && !embedded && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOwnerSection('overview');
-                    setMode('platform_owner');
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-[8px] border border-[#0078FF]/60 bg-[#0078FF]/18 hover:bg-[#0078FF]/32 text-white font-ui-thdr font-semibold text-xs uppercase tracking-[0.08em] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                  title="Return to Owner Opening Dashboard"
-                >
-                  <span>Owner Hub</span>
-                </button>
-              )}
-              <PWAInstallButton variant="glass" />
               <button
                 type="button"
                 onClick={() => openQuickCalculator()}
@@ -1701,28 +1666,6 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                       Contact Us / Request Quote
                     </button>
                   </li>
-                  {isContractorAdmin && (
-                    <li>
-                      <button
-                        type="button"
-                        onClick={openAdminSuite}
-                        className="text-[#4DA3FF] hover:text-white font-semibold transition-colors cursor-pointer"
-                      >
-                        Contractor Web Admin Suite
-                      </button>
-                    </li>
-                  )}
-                  {isVerifiedContractor && (
-                    <li>
-                      <button
-                        type="button"
-                        onClick={openFieldApp}
-                        className="hover:text-white transition-colors cursor-pointer"
-                      >
-                        THDR EZ Estimator (Field App)
-                      </button>
-                    </li>
-                  )}
                 </ul>
               </div>
             </div>
@@ -1734,77 +1677,11 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
               <div className="flex flex-wrap items-center gap-4 text-[#E6E6E6]/85">
                 <button
                   type="button"
-                  onClick={() => setMode('subscribe')}
-                  className="text-[#4DA3FF] hover:text-white font-semibold transition-colors cursor-pointer"
-                >
-                  Contractor Subscriptions
-                </button>
-                <button
-                  type="button"
                   onClick={() => setMode('privacy_policy')}
                   className="hover:text-white transition-colors cursor-pointer"
                 >
                   Privacy Policy
                 </button>
-                {!user ? (
-                  <>
-                    <button
-                      type="button"
-                      disabled={authBusy}
-                      onClick={() => void signIn()}
-                      className="hover:text-white transition-colors cursor-pointer"
-                    >
-                      {authBusy ? 'Signing in...' : 'Staff Sign-In'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={openAdminSuite}
-                      className="hover:text-white transition-colors cursor-pointer"
-                    >
-                      Admin Login
-                    </button>
-                    <button
-                      type="button"
-                      onClick={openFieldApp}
-                      className="hover:text-white transition-colors cursor-pointer"
-                    >
-                      Crew Login
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    {isPlatformOwner && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOwnerSection('overview');
-                          setMode('platform_owner');
-                        }}
-                        className="text-[#4DA3FF] hover:text-white font-semibold transition-colors cursor-pointer"
-                      >
-                        Owner Dashboard
-                      </button>
-                    )}
-                    {isContractorAdmin && (
-                      <button
-                        type="button"
-                        onClick={openAdminSuite}
-                        className="hover:text-white transition-colors cursor-pointer"
-                      >
-                        Contractor Admin
-                      </button>
-                    )}
-                    {(isVerifiedContractor || isFieldUser) && (
-                      <button
-                        type="button"
-                        onClick={openFieldApp}
-                        className="hover:text-white transition-colors cursor-pointer"
-                      >
-                        Field App
-                      </button>
-                    )}
-                  </>
-                )}
               </div>
             </div>
           </div>

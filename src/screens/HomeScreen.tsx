@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   BarChart3,
+  Bell,
   BookOpen,
   Calculator,
   ClipboardCheck,
@@ -42,12 +43,39 @@ import {
   DEFAULT_BRAND_HERO_HEADER,
 } from '../domain/brandDefaults';
 import { EstimatorEngine } from '../domain/estimatorEngine';
-import { CustomersScreen } from './CustomersScreen';
-import { TeamAccessPanel } from '../web/admin/TeamAccessPanel';
-import { AdminTimeManagementSection } from '../web/admin/AdminTimeManagementSection';
-import { AdminSettingsSection } from '../web/admin/AdminPriceBookCustomersSettings';
-import { AdminLeadsSection } from '../web/admin/AdminEstimatingViews';
-import { AdminReportsSection } from '../web/admin/AdminReportsSection';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+
+const CustomersScreen = lazyWithRetry(
+  () => import('./CustomersScreen').then((m) => ({ default: m.CustomersScreen })),
+  'CustomersScreen'
+);
+const TeamAccessPanel = lazyWithRetry(
+  () => import('../web/admin/TeamAccessPanel').then((m) => ({ default: m.TeamAccessPanel })),
+  'TeamAccessPanel'
+);
+const AdminTimeManagementSection = lazyWithRetry(
+  () =>
+    import('../web/admin/AdminTimeManagementSection').then((m) => ({
+      default: m.AdminTimeManagementSection,
+    })),
+  'AdminTimeManagementSection'
+);
+const AdminSettingsSection = lazyWithRetry(
+  () =>
+    import('../web/admin/AdminPriceBookCustomersSettings').then((m) => ({
+      default: m.AdminSettingsSection,
+    })),
+  'AdminSettingsSection'
+);
+const AdminLeadsSection = lazyWithRetry(
+  () => import('../web/admin/AdminEstimatingViews').then((m) => ({ default: m.AdminLeadsSection })),
+  'AdminLeadsSection'
+);
+const AdminReportsSection = lazyWithRetry(
+  () =>
+    import('../web/admin/AdminReportsSection').then((m) => ({ default: m.AdminReportsSection })),
+  'AdminReportsSection'
+);
 
 type FieldDashboardView =
   | 'tiles'
@@ -99,6 +127,8 @@ export const HomeScreen: React.FC = () => {
     crewChecklists,
     crewMessages,
     galleryPhotos,
+    notifications,
+    unreadNotificationCount,
   } = useCloudPlatform();
 
   const isCrewLight = isFieldUser || fieldAppVariant === 'employee_light';
@@ -286,6 +316,17 @@ export const HomeScreen: React.FC = () => {
       action: () => setRoute('crew_hub'),
     },
     {
+      id: 'notifications',
+      title: 'Notifications',
+      subtitle:
+        unreadNotificationCount > 0
+          ? `${unreadNotificationCount} unread alerts`
+          : `${notifications.length} live updates`,
+      icon: Bell,
+      accent: 'orange',
+      action: () => setRoute('notifications'),
+    },
+    {
       id: 'materials',
       title: 'Materials',
       subtitle: '9 trade calculators',
@@ -329,6 +370,17 @@ export const HomeScreen: React.FC = () => {
       icon: ClipboardCheck,
       accent: 'cyan',
       action: () => setRoute('crew_hub'),
+    },
+    {
+      id: 'notifications',
+      title: 'Notifications',
+      subtitle:
+        unreadNotificationCount > 0
+          ? `${unreadNotificationCount} unread alerts`
+          : `${notifications.length} crew updates`,
+      icon: Bell,
+      accent: 'orange',
+      action: () => setRoute('notifications'),
     },
     {
       id: 'time_log',
@@ -996,32 +1048,41 @@ export const HomeScreen: React.FC = () => {
         </div>
       )}
 
-      {/* VIEW 3: EMPLOYEES, TEAM ACCESS & SHIFT TIME MANAGEMENT */}
-      {effectiveView === 'employees' && !isCrewLight && (
-        <div className="admin-translucent-canvas flex flex-col gap-5">
-          <TeamAccessPanel variant="glass" />
-          <AdminTimeManagementSection />
-        </div>
-      )}
+      <Suspense
+        fallback={
+          <div className="p-6 text-center text-xs font-bold text-[#4DA3FF]">
+            Loading section...
+          </div>
+        }
+      >
+        {/* VIEW 3: EMPLOYEES, TEAM ACCESS & SHIFT TIME MANAGEMENT */}
+        {effectiveView === 'employees' && !isCrewLight && (
+          <div className="admin-translucent-canvas flex flex-col gap-5">
+            <TeamAccessPanel variant="glass" />
+            <AdminTimeManagementSection />
+          </div>
+        )}
 
-      {/* VIEW 4: CUSTOMERS DIRECTORY */}
-      {effectiveView === 'customers' && <CustomersScreen embedded />}
+        {/* VIEW 4: CUSTOMERS DIRECTORY */}
+        {effectiveView === 'customers' && <CustomersScreen embedded />}
 
-      {/* VIEW 5: WEBSITE SETTINGS, BRAND STUDIO & SERVICE GALLERY FOLDERS */}
-      {effectiveView === 'website_settings' && !isCrewLight && (
-        <div className="admin-translucent-canvas flex flex-col gap-5">
-          <AdminSettingsSection hideTeamAccess hideAppSettings />
-        </div>
-      )}
+        {/* VIEW 5: WEBSITE SETTINGS, BRAND STUDIO & SERVICE GALLERY FOLDERS */}
+        {effectiveView === 'website_settings' && !isCrewLight && (
+          <div className="admin-translucent-canvas flex flex-col gap-5">
+            <AdminSettingsSection hideTeamAccess hideAppSettings />
+          </div>
+        )}
 
-      {/* VIEW 6: WEBSITE LEADS & FINANCIAL REPORTS */}
-      {effectiveView === 'leads_reports' && !isCrewLight && (
-        <div className="admin-translucent-canvas flex flex-col gap-4">
-          <div
-            className={
-              isMobileViewport ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-2 sm:flex sm:items-center gap-2'
-            }
-          >
+        {/* VIEW 6: WEBSITE LEADS & FINANCIAL REPORTS */}
+        {effectiveView === 'leads_reports' && !isCrewLight && (
+          <div className="admin-translucent-canvas flex flex-col gap-4">
+            <div
+              className={
+                isMobileViewport
+                  ? 'grid grid-cols-2 gap-2'
+                  : 'grid grid-cols-2 sm:flex sm:items-center gap-2'
+              }
+            >
               <button
                 type="button"
                 onClick={() => setBusinessSubView('leads')}
@@ -1060,13 +1121,14 @@ export const HomeScreen: React.FC = () => {
               </button>
             </div>
 
-          {businessSubView === 'leads' ? (
-            <AdminLeadsSection onConvertNavigate={() => setRoute('estimator')} />
-          ) : (
-            <AdminReportsSection />
-          )}
-        </div>
-      )}
+            {businessSubView === 'leads' ? (
+              <AdminLeadsSection onConvertNavigate={() => setRoute('estimator')} />
+            ) : (
+              <AdminReportsSection />
+            )}
+          </div>
+        )}
+      </Suspense>
     </div>
   );
 };

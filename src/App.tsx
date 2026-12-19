@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CloudPlatformProvider, useCloudPlatform } from './context/CloudPlatformContext';
@@ -7,27 +7,35 @@ import { BlueprintBackdrop, SnackbarToast } from './components/CommonComponents'
 import { FieldAppLoadingScreen } from './components/FieldAppLoadingScreen';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { useBackHandler, useGlobalPhoneBackGuard } from './hooks/useBackNavigation';
+import { lazyWithRetry } from './utils/lazyWithRetry';
 
-const FieldAppWorkspace = lazy(() =>
-  import('./components/FieldAppWorkspace').then((m) => ({ default: m.FieldAppWorkspace }))
+const FieldAppWorkspace = lazyWithRetry(
+  () => import('./components/FieldAppWorkspace').then((m) => ({ default: m.FieldAppWorkspace })),
+  'FieldAppWorkspace'
 );
-const PrivacyPolicyScreen = lazy(() =>
-  import('./screens/PrivacyPolicyScreen').then((m) => ({ default: m.PrivacyPolicyScreen }))
+const PrivacyPolicyScreen = lazyWithRetry(
+  () => import('./screens/PrivacyPolicyScreen').then((m) => ({ default: m.PrivacyPolicyScreen })),
+  'PrivacyPolicyScreen'
 );
-const PublicWebsiteView = lazy(() =>
-  import('./web/PublicWebsiteView').then((m) => ({ default: m.PublicWebsiteView }))
+const PublicWebsiteView = lazyWithRetry(
+  () => import('./web/PublicWebsiteView').then((m) => ({ default: m.PublicWebsiteView })),
+  'PublicWebsiteView'
 );
-const ClientProposalView = lazy(() =>
-  import('./web/ClientProposalView').then((m) => ({ default: m.ClientProposalView }))
+const ClientProposalView = lazyWithRetry(
+  () => import('./web/ClientProposalView').then((m) => ({ default: m.ClientProposalView })),
+  'ClientProposalView'
 );
-const WebAdminShell = lazy(() =>
-  import('./web/admin/WebAdminShell').then((m) => ({ default: m.WebAdminShell }))
+const WebAdminShell = lazyWithRetry(
+  () => import('./web/admin/WebAdminShell').then((m) => ({ default: m.WebAdminShell })),
+  'WebAdminShell'
 );
-const PlatformOwnerConsole = lazy(() =>
-  import('./web/admin/PlatformOwnerConsole').then((m) => ({ default: m.PlatformOwnerConsole }))
+const PlatformOwnerConsole = lazyWithRetry(
+  () => import('./web/admin/PlatformOwnerConsole').then((m) => ({ default: m.PlatformOwnerConsole })),
+  'PlatformOwnerConsole'
 );
-const SubscriberMarketingView = lazy(() =>
-  import('./web/SubscriberMarketingView').then((m) => ({ default: m.SubscriberMarketingView }))
+const SubscriberMarketingView = lazyWithRetry(
+  () => import('./web/SubscriberMarketingView').then((m) => ({ default: m.SubscriberMarketingView })),
+  'SubscriberMarketingView'
 );
 
 const OPENING_SESSION_KEY = 'thdr_opening_seen';
@@ -67,12 +75,30 @@ const StandalonePrivacyPolicyView: React.FC = () => {
 };
 
 const UnifiedPlatformRouter: React.FC = () => {
-  const { mode, authReady, publicProfile, goBackMode, canGoBackMode } = useCloudPlatform();
+  const {
+    mode,
+    authReady,
+    publicProfile,
+    goBackMode,
+    canGoBackMode,
+    isLockedPublicStorefrontHost,
+    isFieldPwaEnabled,
+  } = useCloudPlatform();
   const { pdfPreviewHtml, closePdfPreview, showSnackbar } = useEstimator();
+
+  const isCustomerPublicView =
+    isLockedPublicStorefrontHost ||
+    mode === 'public_site' ||
+    mode === 'client_proposal' ||
+    mode === 'privacy_policy';
 
   // Global Android / Mobile Hardware Back Guard — prevents Back from exiting the app or logging out
   useGlobalPhoneBackGuard(() => {
-    showSnackbar('You are on the Home screen · Use Sign Out to log out');
+    showSnackbar(
+      isCustomerPublicView
+        ? 'You are on the home page'
+        : 'You are on the Home screen · Use Sign Out to log out'
+    );
   });
 
   // Close open PDF preview modal on Back before changing screens
@@ -108,7 +134,7 @@ const UnifiedPlatformRouter: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!showOpeningPage || !authReady) return;
+    if (isCustomerPublicView || !showOpeningPage || !authReady) return;
     const durationMs = openingGifReady ? 3500 : 4800;
     const fadeTimer = window.setTimeout(() => {
       try {
@@ -126,7 +152,7 @@ const UnifiedPlatformRouter: React.FC = () => {
       window.clearTimeout(fadeTimer);
       window.clearTimeout(hideTimer);
     };
-  }, [showOpeningPage, authReady, openingGifReady]);
+  }, [isCustomerPublicView, showOpeningPage, authReady, openingGifReady]);
 
   let screen: React.ReactNode;
   if (mode === 'platform_owner') {
@@ -147,8 +173,9 @@ const UnifiedPlatformRouter: React.FC = () => {
 
   return (
     <>
+      {(isFieldPwaEnabled || !isLockedPublicStorefrontHost) && <OfflineIndicator />}
       <Suspense fallback={<RouteLoadingFallback />}>{screen}</Suspense>
-      {showOpeningPage && (
+      {!isCustomerPublicView && showOpeningPage && (
         <FieldAppLoadingScreen
           variant="opening"
           companyName={publicProfile.companyName || 'The House DR Home Improvement'}
@@ -169,7 +196,6 @@ export function App() {
     <ErrorBoundary>
       <CloudPlatformProvider>
         <EstimatorProvider>
-          <OfflineIndicator />
           <UnifiedPlatformRouter />
         </EstimatorProvider>
       </CloudPlatformProvider>

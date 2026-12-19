@@ -2132,5 +2132,6 @@ export type AppRoute =
   | 'customers'
   | 'field_time_log'
   | 'crew_hub'
+  | 'notifications'
   | 'settings'
   | 'privacy_policy';

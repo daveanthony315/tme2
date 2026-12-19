@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Activity,
   ArrowUpRight,
+  Bell,
   Building2,
   Globe,
   HardHat,
@@ -42,11 +43,17 @@ export const OwnerOpeningDashboard: React.FC<OwnerOpeningDashboardProps> = ({
     domainBindings,
     allUserMemberships,
     registrationComms,
+    notifications,
+    unreadNotificationCount,
+    subscriptionApplications,
   } = useCloudPlatform();
 
   const activeLicenses = tenants.filter((t) => t.licenseStatus === 'active').length;
   const trialLicenses = tenants.filter((t) => t.licenseStatus === 'trial').length;
   const openCommsCount = registrationComms.filter((c) => c.status !== 'resolved').length;
+  const pendingApplicationsCount = subscriptionApplications.filter(
+    (a) => a.status === 'pending'
+  ).length;
   const totalSeatCapacity = tenants.reduce((sum, t) => sum + (t.seatLimit || 0), 0);
 
   const glassCardCls =
@@ -145,6 +152,41 @@ export const OwnerOpeningDashboard: React.FC<OwnerOpeningDashboardProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Live Notification Center Quick-Open Bar */}
+        <button
+          type="button"
+          onClick={() => onNavigateSection('notifications')}
+          className="mt-4 w-full rounded-[8px] border border-[#0078FF]/55 bg-[#0078FF]/12 hover:bg-[#0078FF]/22 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-left cursor-pointer transition-colors"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-9 w-9 rounded-[8px] bg-[#0078FF] text-white flex items-center justify-center shrink-0">
+              <Bell className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-extrabold text-white">
+                Live Notification Center ·{' '}
+                <span className="text-[#4DA3FF]">
+                  {unreadNotificationCount} unread alert{unreadNotificationCount === 1 ? '' : 's'}
+                </span>
+                {pendingApplicationsCount > 0 && (
+                  <span className="ml-2 px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-300/40 text-emerald-200 text-[10px] uppercase">
+                    {pendingApplicationsCount} pending subscriber
+                    {pendingApplicationsCount === 1 ? '' : 's'}
+                  </span>
+                )}
+              </div>
+              <div className="text-[11px] text-[#E6E6E6]/80 truncate">
+                {notifications[0]
+                  ? `Latest: ${notifications[0].title} (${notifications[0].companyName})`
+                  : 'All live interactions from websites, subscribers, registration emails, and field apps land here.'}
+              </div>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1 font-nav-thdr text-xs font-bold uppercase tracking-wider text-[#4DA3FF] shrink-0">
+            Open Inbox <ArrowUpRight className="h-4 w-4" />
+          </span>
+        </button>
       </section>
 
       {/* Primary Launchpad — Symmetric 2x2 Surface Launcher */}

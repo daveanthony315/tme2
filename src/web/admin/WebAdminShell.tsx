@@ -1,7 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   BarChart3,
+  Bell,
   BookOpen,
   ClipboardCheck,
   Clock,
@@ -57,11 +59,21 @@ import {
   AdminPriceBookSection,
   AdminSettingsSection,
 } from './AdminPriceBookCustomersSettings';
-import { AdminReportsSection } from './AdminReportsSection';
 import { AdminTimeManagementSection } from './AdminTimeManagementSection';
 import { AdminCrewHubSection } from './AdminCrewHubSection';
 import { RegistrationCommsPanel } from './RegistrationCommsPanel';
-import { GoogleWorkspaceHub } from '../../components/GoogleWorkspaceHub';
+import { NotificationCenterPanel } from './NotificationCenterPanel';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
+
+const AdminReportsSection = lazyWithRetry(
+  () => import('./AdminReportsSection').then((m) => ({ default: m.AdminReportsSection })),
+  'AdminReportsSection'
+);
+const GoogleWorkspaceHub = lazyWithRetry(
+  () =>
+    import('../../components/GoogleWorkspaceHub').then((m) => ({ default: m.GoogleWorkspaceHub })),
+  'GoogleWorkspaceHub'
+);
 
 interface NavGroup {
   groupLabel: string;
@@ -75,7 +87,10 @@ interface NavGroup {
 const ADMIN_NAV_GROUPS: NavGroup[] = [
   {
     groupLabel: 'Overview',
-    items: [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }],
+    items: [
+      { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+      { id: 'notifications', label: 'Notification Center', icon: Bell },
+    ],
   },
   {
     groupLabel: 'Estimating & Sales',
@@ -106,6 +121,7 @@ const ADMIN_NAV_GROUPS: NavGroup[] = [
 
 const SECTION_TITLES: Record<WebAdminSection, string> = {
   dashboard: 'Dashboard',
+  notifications: 'Notification Center',
   estimating: 'Estimates & Proposals',
   estimate_builder: 'Proposal & Estimate Builder',
   saved_estimates: 'Estimates & Proposals',
@@ -148,6 +164,14 @@ export const WebAdminShell: React.FC = () => {
     switchActiveTenant,
     launchStandaloneFieldApp,
     launchFieldAppVariant,
+    unreadNotificationCount,
+    latestLiveAlert,
+    dismissLatestLiveAlert,
+    markNotificationStatus,
+    workflowLock,
+    canSwitchTenants,
+    navigationLockNotice,
+    clearNavigationLockNotice,
   } = useCloudPlatform();
   const { cloudSyncState, liveSettings, palette } = useEstimator();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -392,10 +416,19 @@ export const WebAdminShell: React.FC = () => {
     );
   }
 
+  const isWorkspaceSuspended = workflowLock === 'subscriber_suspended' && !isPlatformOwner;
+
   const renderSection = () => {
     switch (adminSection) {
       case 'dashboard':
         return <AdminDashboardSection />;
+      case 'notifications':
+        return (
+          <NotificationCenterPanel
+            viewerRole="tenant_admin"
+            onNavigateAdminSection={(sec) => setAdminSection(sec)}
+          />
+        );
       case 'estimating':
       case 'saved_estimates':
       case 'proposals':
@@ -505,6 +538,14 @@ export const WebAdminShell: React.FC = () => {
                       <Icon className="h-4 w-4 shrink-0" />
                       <span className="truncate">{item.label}</span>
                     </span>
+                    {item.id === 'notifications' && unreadNotificationCount > 0 && (
+                      <span
+                        className="font-mono text-[10px] px-1.5 py-0.5 rounded font-extrabold"
+                        style={{ backgroundColor: '#E11D48', color: '#FFFFFF' }}
+                      >
+                        {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
+                      </span>
+                    )}
                     {item.id === 'leads' && unreadLeads > 0 && (
                       <span
                         className="font-mono text-[10px] px-1.5 py-0.5 rounded font-extrabold"
@@ -559,7 +600,7 @@ export const WebAdminShell: React.FC = () => {
               <Shield className="h-4 w-4 shrink-0" style={{ color: palette.accent }} />
               Owner Opening Dashboard
             </button>
-            {tenants.length > 1 && (
+            {canSwitchTenants && tenants.length > 1 && (
               <select
                 value={activeTenantId}
                 onChange={(e) => switchActiveTenant(e.target.value)}
@@ -585,47 +626,63 @@ export const WebAdminShell: React.FC = () => {
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-1.5">
+        {isWorkspaceSuspended ? (
           <button
             type="button"
-            onClick={() => launchStandaloneFieldApp()}
-            className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-bold cursor-pointer transition-opacity hover:opacity-90"
-            style={{
-              backgroundColor: ColorHexCodec.hexWithAlpha(palette.primary, palette.isDark ? 0.4 : 0.16),
-              border: `1px solid ${palette.outlineSubtle}`,
-              color: palette.textPrimary,
+            onClick={() => {
+              setAdminSection('owner_comms');
+              setMobileMenuOpen(false);
             }}
-            title="Launch Full Field App"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-amber-300/40 bg-amber-950/50 text-amber-100 text-xs font-bold cursor-pointer"
           >
-            <Smartphone className="h-3.5 w-3.5 shrink-0" style={{ color: palette.accent }} />
-            <span className="truncate">Full Field</span>
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            Contact Owner to Reactivate
           </button>
-          <button
-            type="button"
-            onClick={() => launchFieldAppVariant('employee_light')}
-            className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border text-[11px] font-semibold cursor-pointer transition-opacity hover:opacity-85"
-            style={{
-              borderColor: palette.outlineSubtle,
-              color: palette.textPrimary,
-            }}
-            title="Launch Employee Light App"
-          >
-            <Users className="h-3.5 w-3.5 shrink-0" style={{ color: palette.brandHighlight }} />
-            <span className="truncate">Crew Light</span>
-          </button>
-        </div>
-        <button
-          type="button"
-          onClick={() => setMode('public_site')}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-semibold cursor-pointer transition-opacity hover:opacity-85"
-          style={{
-            borderColor: palette.outlineSubtle,
-            color: palette.textMuted,
-          }}
-        >
-          <Globe className="h-4 w-4 shrink-0" />
-          View Public Website
-        </button>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => launchStandaloneFieldApp()}
+                className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-bold cursor-pointer transition-opacity hover:opacity-90"
+                style={{
+                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.primary, palette.isDark ? 0.4 : 0.16),
+                  border: `1px solid ${palette.outlineSubtle}`,
+                  color: palette.textPrimary,
+                }}
+                title="Launch Full Field App"
+              >
+                <Smartphone className="h-3.5 w-3.5 shrink-0" style={{ color: palette.accent }} />
+                <span className="truncate">Full Field</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => launchFieldAppVariant('employee_light')}
+                className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border text-[11px] font-semibold cursor-pointer transition-opacity hover:opacity-85"
+                style={{
+                  borderColor: palette.outlineSubtle,
+                  color: palette.textPrimary,
+                }}
+                title="Launch Employee Light App"
+              >
+                <Users className="h-3.5 w-3.5 shrink-0" style={{ color: palette.brandHighlight }} />
+                <span className="truncate">Crew Light</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMode('public_site')}
+              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-semibold cursor-pointer transition-opacity hover:opacity-85"
+              style={{
+                borderColor: palette.outlineSubtle,
+                color: palette.textMuted,
+              }}
+            >
+              <Globe className="h-4 w-4 shrink-0" />
+              View Public Website
+            </button>
+          </>
+        )}
 
         {user ? (
           <div
@@ -815,26 +872,151 @@ export const WebAdminShell: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => setMode('field_app')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-opacity hover:opacity-90"
+              onClick={() => setAdminSection('notifications')}
+              className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-opacity hover:opacity-90"
               style={{
-                backgroundColor: ColorHexCodec.hexWithAlpha(palette.primaryDeep, 0.72),
-                border: `1px solid ${palette.outlineSubtle}`,
+                backgroundColor:
+                  adminSection === 'notifications'
+                    ? palette.primary
+                    : ColorHexCodec.hexWithAlpha(palette.primaryDeep, 0.72),
+                borderColor:
+                  adminSection === 'notifications' ? palette.brandHighlight : palette.outlineSubtle,
                 color: palette.headerText,
               }}
+              title="Open Notification Center"
+              aria-label="Open Notification Center"
             >
-              <Smartphone className="h-3.5 w-3.5" style={{ color: palette.accent }} />
-              Field App
+              <Bell className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Alerts</span>
+              {unreadNotificationCount > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white font-mono text-[10px] font-extrabold leading-tight">
+                  {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
+                </span>
+              )}
             </button>
+
+            {!isWorkspaceSuspended && (
+              <button
+                type="button"
+                onClick={() => setMode('field_app')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-opacity hover:opacity-90"
+                style={{
+                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.primaryDeep, 0.72),
+                  border: `1px solid ${palette.outlineSubtle}`,
+                  color: palette.headerText,
+                }}
+              >
+                <Smartphone className="h-3.5 w-3.5" style={{ color: palette.accent }} />
+                Field App
+              </button>
+            )}
           </div>
         </header>
+
+        {(isWorkspaceSuspended || latestLiveAlert || navigationLockNotice) && (
+          <div className="shrink-0 z-20 px-4 sm:px-6 pt-3 space-y-2 max-w-[1440px] w-full mx-auto">
+            {isWorkspaceSuspended && (
+              <div className="rounded-xl border border-amber-300/45 bg-amber-950/75 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-100 shadow-lg">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <AlertTriangle className="h-4 w-4 text-amber-300 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-extrabold text-white">
+                      Subscription Workspace Paused ({activeTenant.companyName})
+                    </div>
+                    <p className="text-[11px] text-amber-100/85 mt-0.5">
+                      Field Crew, Website Storefront, and surface switching are temporarily locked while your license is suspended. Message the Platform Owner to reactivate.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAdminSection('owner_comms')}
+                  className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-[11px] cursor-pointer shrink-0"
+                >
+                  Message Platform Owner
+                </button>
+              </div>
+            )}
+
+            {latestLiveAlert && (
+              <div className="rounded-xl border border-[#0078FF]/65 bg-[#08172E]/95 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#0078FF] text-white shrink-0">
+                    <Bell className="h-3.5 w-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-extrabold text-white truncate">
+                      {latestLiveAlert.title}
+                    </div>
+                    <div className="text-[11px] text-sky-100/80 truncate">
+                      {latestLiveAlert.message}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void markNotificationStatus(
+                        latestLiveAlert.id,
+                        'read',
+                        'tenant',
+                        latestLiveAlert.tenantId
+                      );
+                      dismissLatestLiveAlert();
+                      setAdminSection('notifications');
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-[#0078FF] hover:bg-[#0066DB] text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    Open Alerts
+                  </button>
+                  <button
+                    type="button"
+                    onClick={dismissLatestLiveAlert}
+                    className="p-1 rounded-lg text-sky-200/70 hover:text-white cursor-pointer"
+                    aria-label="Dismiss alert"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {navigationLockNotice && (
+              <div className="rounded-xl border border-amber-300/40 bg-amber-950/60 px-3.5 py-2 flex items-center justify-between gap-2 text-xs text-amber-100">
+                <span>{navigationLockNotice}</span>
+                <button
+                  type="button"
+                  onClick={clearNavigationLockNotice}
+                  className="p-1 text-amber-200 hover:text-white cursor-pointer"
+                  aria-label="Dismiss notice"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Independent Scrolling Admin Workspace View */}
         <main
           ref={adminMainRef}
           className="admin-translucent-canvas flex-1 min-h-0 overflow-y-auto overscroll-contain"
         >
-          <div className="p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">{renderSection()}</div>
+          <div className="p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+            <Suspense
+              fallback={
+                <FieldAppLoadingScreen
+                  variant="loading"
+                  contained
+                  companyName={sidebarCompanyName}
+                  statusLabel="Loading admin section..."
+                />
+              }
+            >
+              {renderSection()}
+            </Suspense>
+          </div>
         </main>
       </div>
 

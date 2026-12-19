@@ -289,6 +289,62 @@ function buildCatalogPrompt(catalogSummary?: CatalogCategorySummary[]): string {
   return `AVAILABLE CONTRACTOR PRICE BOOK & ESTIMATOR CATALOG:\n${lines.join('\n')}\n\nFULL RENOVATION VALID VALUES:\n- renovationProjectType: "Kitchen Renovation", "Bathroom Remodel", "Basement Finishing / Remodel", "Primary Suite Remodel", "Complete Interior Renovation", "Whole-Home Remodel", "Other Renovation Project"\n- projectCondition: "Existing space in good shape — updating finishes & layout", "Dated interior — standard demolition & full refresh", "Older / worn condition — repair & restoration expected", "Unfinished / open framing — build-out from bare structure", "Unsure — needs contractor on-site walkthrough"`;
 }
 
+function extractRequestHost(req: express.Request): string {
+  const rawForwarded = req.headers['x-forwarded-host'];
+  const forwarded = Array.isArray(rawForwarded) ? rawForwarded[0] : rawForwarded;
+  const rawHost = forwarded || req.headers.host || '';
+  return String(rawHost)
+    .split(',')[0]
+    .trim()
+    .toLowerCase()
+    .replace(/:\d+$/, '')
+    .replace(/\.+$/, '');
+}
+
+function isPreviewOrLocalHostServer(host: string): boolean {
+  return (
+    !host ||
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '0.0.0.0' ||
+    host.endsWith('.run.app') ||
+    host.endsWith('.web.app') ||
+    host.endsWith('.firebaseapp.com') ||
+    host.endsWith('.googleusercontent.com') ||
+    /^\d{1,3}(\.\d{1,3}){3}$/.test(host)
+  );
+}
+
+function isDedicatedFieldHostServer(host: string): boolean {
+  return host.startsWith('field.') || host.startsWith('app.') || host.startsWith('crew.');
+}
+
+function isBareApexHostServer(host: string): boolean {
+  if (
+    !host ||
+    isPreviewOrLocalHostServer(host) ||
+    isDedicatedFieldHostServer(host) ||
+    host.startsWith('www.')
+  ) {
+    return false;
+  }
+  const parts = host.split('.').filter(Boolean);
+  return parts.length === 2;
+}
+
+function isPublicStorefrontHostServer(host: string): boolean {
+  return Boolean(host) && !isPreviewOrLocalHostServer(host) && !isDedicatedFieldHostServer(host);
+}
+
+function isFieldPwaAllowedServer(req: express.Request, host: string): boolean {
+  if (isDedicatedFieldHostServer(host)) return true;
+  if (!isPreviewOrLocalHostServer(host)) return false;
+  const url = req.originalUrl || '';
+  return /(?:[?&](?:mode=field|standalone=1|launch=field)\b|^\/(?:field|app)(?:$|[/?#]))/i.test(
+    url
+  );
+}
+
 async function createApp() {
   const {
     validateMasterPriceBookJson,
@@ -300,7 +356,34 @@ async function createApp() {
   } = await loadPdfBackendBridge();
 
   const app = express();
+  app.set('trust proxy', true);
   app.use(express.json({ limit: '4mb' }));
+
+  // Edge host routing:
+  // 1) Bare apex domains (thehousedrcny.com) -> permanent 301 to www.thehousedrcny.com
+  // 2) Public website hosts never serve Field App PWA manifests or service workers
+  app.use((req, res, next) => {
+    if (req.path.startsWith('/api/')) {
+      next();
+      return;
+    }
+    const host = extractRequestHost(req);
+    if ((req.method === 'GET' || req.method === 'HEAD') && isBareApexHostServer(host)) {
+      res.redirect(301, `https://www.${host}${req.originalUrl || '/'}`);
+      return;
+    }
+    if (
+      isPublicStorefrontHostServer(host) &&
+      (/^\/manifest\.webmanifest$/i.test(req.path) ||
+        /^\/sw\.js$/i.test(req.path) ||
+        /^\/workbox-.*\.js$/i.test(req.path) ||
+        /^\/registerSW\.js$/i.test(req.path))
+    ) {
+      res.status(404).set('Cache-Control', 'no-store').send('Not found');
+      return;
+    }
+    next();
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
@@ -585,6 +668,226 @@ Analyze what the homeowner wants, list what's typically needed for this job, gen
     }
   });
 
+  // ── Registration & Onboarding Email Dispatch Endpoints ─────────────────────
+  const emailOutboxLog: Array<{
+    id: string;
+    to: string;
+    subject: string;
+    category: string;
+    deliveryStatus: 'sent' | 'logged_fallback';
+    provider: string;
+    sentAt: string;
+  }> = [];
+
+  const escapeEmailHtml = (val: string): string =>
+    val
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const safeHttpUrl = (raw?: string): string => {
+    if (!raw || typeof raw !== 'string') return '';
+    try {
+      const parsed = new URL(raw.trim());
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : '';
+    } catch {
+      return '';
+    }
+  };
+
+  app.get('/api/emails/status', (_req, res) => {
+    const hasResend = Boolean(process.env.RESEND_API_KEY?.trim());
+    const hasWebhook = Boolean(process.env.REGISTRATION_EMAIL_WEBHOOK_URL?.trim());
+    res.json({
+      ok: true,
+      providerConfigured: hasResend || hasWebhook,
+      provider: hasResend ? 'resend' : hasWebhook ? 'webhook' : 'in_app_logged',
+      recentCount: emailOutboxLog.length,
+      recent: emailOutboxLog.slice(0, 20),
+    });
+  });
+
+  app.post('/api/emails/registration', async (req, res) => {
+    try {
+      const payload = (req.body ?? {}) as {
+        to?: unknown;
+        recipientName?: unknown;
+        subject?: unknown;
+        body?: unknown;
+        category?: unknown;
+        companyName?: unknown;
+        actionUrl?: unknown;
+        actionLabel?: unknown;
+        replyTo?: unknown;
+      };
+
+      const to = typeof payload.to === 'string' ? payload.to.replace(/[\r\n]/g, '').trim().toLowerCase() : '';
+      const subject =
+        typeof payload.subject === 'string'
+          ? payload.subject.replace(/[\r\n]/g, ' ').trim().slice(0, 180)
+          : '';
+      const bodyText =
+        typeof payload.body === 'string' ? payload.body.trim().slice(0, 4000) : '';
+      const recipientName =
+        typeof payload.recipientName === 'string'
+          ? payload.recipientName.replace(/[\r\n]/g, ' ').trim().slice(0, 120)
+          : '';
+      const category =
+        typeof payload.category === 'string'
+          ? payload.category.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) || 'registration'
+          : 'registration';
+      const companyName =
+        typeof payload.companyName === 'string'
+          ? payload.companyName.trim().slice(0, 140) || 'THDR Platform'
+          : 'THDR Platform';
+      const actionUrl = safeHttpUrl(typeof payload.actionUrl === 'string' ? payload.actionUrl : '');
+      const actionLabel =
+        typeof payload.actionLabel === 'string'
+          ? payload.actionLabel.trim().slice(0, 80) || 'Open Workspace'
+          : 'Open Workspace';
+      const replyTo =
+        typeof payload.replyTo === 'string' &&
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.replyTo.trim())
+          ? payload.replyTo.trim().toLowerCase()
+          : '';
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+        res.status(400).json({ ok: false, error: 'A valid recipient email address is required.' });
+        return;
+      }
+      if (!subject || !bodyText) {
+        res.status(400).json({ ok: false, error: 'Email subject and body are required.' });
+        return;
+      }
+
+      const greetingLine = recipientName ? `Hello ${recipientName},` : 'Hello,';
+      const fullPlainText = [
+        greetingLine,
+        '',
+        bodyText,
+        ...(actionUrl ? ['', `${actionLabel}: ${actionUrl}`] : []),
+        '',
+        `— ${companyName}`,
+      ].join('\n');
+
+      const htmlBody = `
+        <div style="font-family:Inter,Arial,sans-serif;background:#08172E;color:#E6E6E6;padding:28px;">
+          <div style="max-width:600px;margin:0 auto;background:#0B1F3B;border:1px solid #2A4E7D;border-radius:10px;padding:26px;">
+            <div style="font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#4DA3FF;margin-bottom:8px;">
+              ${escapeEmailHtml(companyName)} · Registration &amp; Onboarding
+            </div>
+            <h2 style="margin:0 0 14px 0;font-size:19px;color:#FFFFFF;">${escapeEmailHtml(subject)}</h2>
+            <p style="margin:0 0 12px 0;font-size:14px;color:#E6E6E6;">${escapeEmailHtml(greetingLine)}</p>
+            <div style="font-size:14px;line-height:1.65;color:#E6E6E6;white-space:pre-wrap;">${escapeEmailHtml(bodyText)}</div>
+            ${
+              actionUrl
+                ? `<div style="margin-top:20px;">
+                    <a href="${escapeEmailHtml(actionUrl)}" style="display:inline-block;padding:11px 18px;background:#0078FF;color:#FFFFFF;text-decoration:none;border-radius:6px;font-weight:700;font-size:13px;">
+                      ${escapeEmailHtml(actionLabel)}
+                    </a>
+                  </div>`
+                : ''
+            }
+            <hr style="border:0;border-top:1px solid #2A4E7D;margin:22px 0 14px 0;" />
+            <div style="font-size:12px;color:#9BB4D4;">
+              Sent via ${escapeEmailHtml(companyName)} Notification &amp; Registration Hub
+            </div>
+          </div>
+        </div>
+      `;
+
+      const mailtoUrl = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(fullPlainText)}`;
+      const dispatchId = `mail_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+
+      const resendApiKey = process.env.RESEND_API_KEY?.trim();
+      const fromEmail =
+        process.env.RESEND_FROM_EMAIL?.trim() || 'THDR Platform <onboarding@resend.dev>';
+      const webhookUrl = safeHttpUrl(process.env.REGISTRATION_EMAIL_WEBHOOK_URL);
+
+      let delivered = false;
+      let provider = 'in_app_logged';
+      let providerMessageId = dispatchId;
+
+      if (resendApiKey) {
+        const resendRes = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${resendApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: fromEmail,
+            to: [to],
+            ...(replyTo ? { reply_to: replyTo } : {}),
+            subject,
+            text: fullPlainText,
+            html: htmlBody,
+          }),
+        });
+        if (resendRes.ok) {
+          const data = (await resendRes.json().catch(() => ({}))) as { id?: string };
+          delivered = true;
+          provider = 'resend';
+          if (data.id) providerMessageId = data.id;
+        } else {
+          const errText = await resendRes.text().catch(() => '');
+          console.warn('[Registration Email Resend Fallback]', resendRes.status, errText.slice(0, 200));
+        }
+      } else if (webhookUrl) {
+        const whRes = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: dispatchId,
+            to,
+            recipientName,
+            replyTo,
+            subject,
+            text: fullPlainText,
+            html: htmlBody,
+            category,
+            companyName,
+            actionUrl,
+            sentAt: new Date().toISOString(),
+          }),
+        });
+        if (whRes.ok) {
+          delivered = true;
+          provider = 'webhook';
+        } else {
+          console.warn('[Registration Email Webhook Fallback]', whRes.status);
+        }
+      }
+
+      const deliveryStatus: 'sent' | 'logged_fallback' = delivered ? 'sent' : 'logged_fallback';
+      emailOutboxLog.unshift({
+        id: providerMessageId,
+        to,
+        subject,
+        category,
+        deliveryStatus,
+        provider,
+        sentAt: new Date().toISOString(),
+      });
+      if (emailOutboxLog.length > 100) emailOutboxLog.length = 100;
+
+      res.json({
+        ok: true,
+        delivered,
+        deliveryStatus,
+        provider,
+        messageId: providerMessageId,
+        mailtoUrl,
+      });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.error('[Registration Email API Error]', message);
+      res.status(500).json({ ok: false, error: 'Failed to process registration email.' });
+    }
+  });
+
   app.all('/api/*', (_req, res) => {
     res.status(404).json({ error: 'API endpoint not found.' });
   });
@@ -619,14 +922,52 @@ Analyze what the homeowner wants, list what's typically needed for this job, gen
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
+    app.use(express.static(distPath, { index: false }));
+    app.get('*', (req, res) => {
       const indexHtml = path.join(distPath, 'index.html');
-      if (fs.existsSync(indexHtml)) {
-        res.sendFile(indexHtml);
-      } else {
+      if (!fs.existsSync(indexHtml)) {
         res.status(404).send('Build output not found. Run npm run build first.');
+        return;
       }
+      const host = extractRequestHost(req);
+      let html = fs.readFileSync(indexHtml, 'utf8');
+      const canonicalOrigin =
+        host && !isPreviewOrLocalHostServer(host)
+          ? `https://${host}`
+          : 'https://www.thehousedrcny.com';
+      html = html
+        .replace(
+          /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i,
+          `<meta property="og:url" content="${canonicalOrigin}/" />`
+        )
+        .replace(
+          /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
+          `<link rel="canonical" href="${canonicalOrigin}/" />`
+        );
+
+      if (!isFieldPwaAllowedServer(req, host)) {
+        html = html
+          .replace(/<link[^>]*rel=["']manifest["'][^>]*>\s*/gi, '')
+          .replace(
+            /<meta[^>]*name=["'](?:mobile-web-app-capable|apple-mobile-web-app-capable)["'][^>]*>\s*/gi,
+            ''
+          );
+      }
+
+      if (isPublicStorefrontHostServer(host)) {
+        html = html.replace(
+          /<title>[^<]*<\/title>/i,
+          '<title>The House DR Home Improvement — Home Remodeling &amp; Estimates</title>'
+        );
+      } else if (isDedicatedFieldHostServer(host)) {
+        html = html.replace(
+          /<title>[^<]*<\/title>/i,
+          '<title>The Mindless Estimator — Field App</title>'
+        );
+      }
+
+      res.set('Cache-Control', 'no-cache');
+      res.type('html').send(html);
     });
   }
 

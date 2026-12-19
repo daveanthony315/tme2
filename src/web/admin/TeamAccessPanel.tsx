@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
 import { useEstimator } from '../../context/EstimatorContext';
-import { TenantMemberRole } from '../../types/cloudModels';
+import { EmailDeliveryStatus, TenantMemberRole } from '../../types/cloudModels';
 
 interface TeamAccessPanelProps {
   /** Optional tenant override (used inside Platform Owner Console when inspecting another tenant) */
@@ -56,6 +56,13 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
   const [role, setRole] = useState<TenantMemberRole>('contractor_field');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [lastInviteResult, setLastInviteResult] = useState<{
+    email: string;
+    role: TenantMemberRole;
+    emailDeliveryStatus: EmailDeliveryStatus;
+    inviteUrl: string;
+    mailtoUrl: string;
+  } | null>(null);
 
   const pendingInvites = tenantInvites.filter((inv) => inv.status === 'pending');
   const activeSeatsCount = tenantMembers.filter((m) => m.active).length;
@@ -70,17 +77,26 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
     }
     setSubmitting(true);
     try {
-      await inviteTenantMember(targetTenantId, {
+      const res = await inviteTenantMember(targetTenantId, {
         email: cleanEmail,
         displayName: displayName.trim() || cleanEmail.split('@')[0],
         role,
       });
+      setLastInviteResult({
+        email: cleanEmail,
+        role,
+        emailDeliveryStatus: res.emailDeliveryStatus,
+        inviteUrl: res.inviteUrl,
+        mailtoUrl: res.mailtoUrl,
+      });
       setEmail('');
       setDisplayName('');
       showSnackbar(
-        `Invited ${cleanEmail} as ${
-          role === 'contractor_admin' ? 'Contractor Admin' : 'Field User'
-        }`
+        res.emailDeliveryStatus === 'sent'
+          ? `Invitation & registration email sent to ${cleanEmail}`
+          : `Invited ${cleanEmail} as ${
+              role === 'contractor_admin' ? 'Contractor Admin' : 'Employee Light Field User'
+            }`
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to send invite right now.');
@@ -258,8 +274,44 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
           </div>
           <p className="text-[11px] text-sky-100/65">
             When the invited user signs in with that verified Google email on your workspace link,
-            their role activates automatically under strict tenant isolation.
+            their role activates automatically and Employees stay locked to Employee Light Field App.
           </p>
+          {lastInviteResult && (
+            <div className="rounded-xl border border-emerald-400/40 bg-emerald-950/35 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="space-y-0.5 min-w-0">
+                <div className="font-extrabold text-emerald-200">
+                  {lastInviteResult.emailDeliveryStatus === 'sent'
+                    ? `Registration email delivered to ${lastInviteResult.email}`
+                    : `Invite queued & logged for ${lastInviteResult.email}`}
+                </div>
+                <div className="text-sky-100/80 font-mono truncate">
+                  {lastInviteResult.inviteUrl}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(lastInviteResult.inviteUrl);
+                    showSnackbar('Copied direct onboarding link');
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0078FF] text-white font-bold cursor-pointer"
+                >
+                  <Copy className="h-3 w-3" />
+                  Copy Link
+                </button>
+                {lastInviteResult.emailDeliveryStatus !== 'sent' && (
+                  <a
+                    href={lastInviteResult.mailtoUrl}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-sky-200/30 text-sky-100 font-bold"
+                  >
+                    <Mail className="h-3 w-3" />
+                    Email App
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
         </form>
       ) : (
         <div className="rounded-xl border border-[#0078FF]/30 bg-[#08172E]/85 p-3.5 text-xs text-[#4DA3FF] flex items-center gap-2">

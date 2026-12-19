@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Bell,
   BookOpen,
   Calculator,
   ClipboardCheck,
@@ -20,6 +21,7 @@ import {
   Shield,
   Smartphone,
   Users,
+  X,
 } from 'lucide-react';
 import { useCloudPlatform } from '../context/CloudPlatformContext';
 import { useEstimator } from '../context/EstimatorContext';
@@ -38,18 +40,60 @@ import {
 import { useBackHandler } from '../hooks/useBackNavigation';
 import { PWAInstallButton } from './PWAInstallButton';
 import { FieldAppLoadingScreen } from './FieldAppLoadingScreen';
-import { HomeScreen } from '../screens/HomeScreen';
-import { EstimatorScreen } from '../screens/EstimatorScreen';
-import { SavedDocumentsScreen } from '../screens/SavedDocumentsScreen';
-import { CustomersScreen } from '../screens/CustomersScreen';
-import { PriceBookScreen } from '../screens/PriceBookScreen';
-import { MaterialsScreen } from '../screens/MaterialsScreen';
-import { FieldTimeLogScreen } from '../screens/FieldTimeLogScreen';
-import { CrewHubScreen } from '../screens/CrewHubScreen';
-import { SettingsScreen } from '../screens/SettingsScreen';
-import { PrivacyPolicyScreen } from '../screens/PrivacyPolicyScreen';
-import { GoogleWorkspaceHub } from './GoogleWorkspaceHub';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { AppRoute, ColorHexCodec, DocumentType } from '../types/models';
+
+const HomeScreen = lazyWithRetry(
+  () => import('../screens/HomeScreen').then((m) => ({ default: m.HomeScreen })),
+  'HomeScreen'
+);
+const EstimatorScreen = lazyWithRetry(
+  () => import('../screens/EstimatorScreen').then((m) => ({ default: m.EstimatorScreen })),
+  'EstimatorScreen'
+);
+const SavedDocumentsScreen = lazyWithRetry(
+  () => import('../screens/SavedDocumentsScreen').then((m) => ({ default: m.SavedDocumentsScreen })),
+  'SavedDocumentsScreen'
+);
+const CustomersScreen = lazyWithRetry(
+  () => import('../screens/CustomersScreen').then((m) => ({ default: m.CustomersScreen })),
+  'CustomersScreen'
+);
+const PriceBookScreen = lazyWithRetry(
+  () => import('../screens/PriceBookScreen').then((m) => ({ default: m.PriceBookScreen })),
+  'PriceBookScreen'
+);
+const MaterialsScreen = lazyWithRetry(
+  () => import('../screens/MaterialsScreen').then((m) => ({ default: m.MaterialsScreen })),
+  'MaterialsScreen'
+);
+const FieldTimeLogScreen = lazyWithRetry(
+  () => import('../screens/FieldTimeLogScreen').then((m) => ({ default: m.FieldTimeLogScreen })),
+  'FieldTimeLogScreen'
+);
+const CrewHubScreen = lazyWithRetry(
+  () => import('../screens/CrewHubScreen').then((m) => ({ default: m.CrewHubScreen })),
+  'CrewHubScreen'
+);
+const SettingsScreen = lazyWithRetry(
+  () => import('../screens/SettingsScreen').then((m) => ({ default: m.SettingsScreen })),
+  'SettingsScreen'
+);
+const PrivacyPolicyScreen = lazyWithRetry(
+  () => import('../screens/PrivacyPolicyScreen').then((m) => ({ default: m.PrivacyPolicyScreen })),
+  'PrivacyPolicyScreen'
+);
+const GoogleWorkspaceHub = lazyWithRetry(
+  () => import('./GoogleWorkspaceHub').then((m) => ({ default: m.GoogleWorkspaceHub })),
+  'GoogleWorkspaceHub'
+);
+const NotificationCenterPanel = lazyWithRetry(
+  () =>
+    import('../web/admin/NotificationCenterPanel').then((m) => ({
+      default: m.NotificationCenterPanel,
+    })),
+  'NotificationCenterPanel'
+);
 
 const ADMIN_DESKTOP_NAV: {
   route: AppRoute;
@@ -82,6 +126,7 @@ const ADMIN_MOBILE_EXTRA_LINKS: {
   label: string;
   icon: React.FC<{ className?: string }>;
 }[] = [
+  { route: 'notifications', label: 'Alerts', icon: Bell },
   { route: 'price_book', label: 'Price Book', icon: BookOpen },
   { route: 'customers', label: 'Customers', icon: Users },
   { route: 'google_workspace', label: 'Forms & Docs', icon: FileText },
@@ -136,6 +181,13 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
     isStandaloneFieldLaunch,
     isLockedStandaloneFieldHost,
     exitStandaloneFieldMode,
+    unreadNotificationCount,
+    latestLiveAlert,
+    dismissLatestLiveAlert,
+    markNotificationStatus,
+    workflowLock,
+    navigationLockNotice,
+    clearNavigationLockNotice,
   } = useCloudPlatform();
 
   const [showSplash, setShowSplash] = useState(() => {
@@ -445,6 +497,15 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
         return <CustomersScreen />;
       case 'settings':
         return isCrewLightView ? <HomeScreen /> : <SettingsScreen />;
+      case 'notifications':
+        return (
+          <div className="p-3 sm:p-5 max-w-5xl mx-auto">
+            <NotificationCenterPanel
+              viewerRole={isCrewLightView ? 'field_employee' : 'tenant_admin'}
+              onNavigateFieldRoute={(nextRoute) => setRoute(nextRoute)}
+            />
+          </div>
+        );
       case 'privacy_policy':
         return <PrivacyPolicyScreen />;
       default:
@@ -542,6 +603,31 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
           {/* Desktop Site View keeps viewport toggle on the right */}
           {!isMobileView && renderViewportToggle()}
 
+          {/* Live Notifications Bell Badge */}
+          <button
+            type="button"
+            onClick={() => setRoute('notifications')}
+            className="relative inline-flex items-center gap-1 px-2 py-1 rounded-lg border cursor-pointer transition-colors"
+            style={{
+              backgroundColor:
+                route === 'notifications'
+                  ? palette.primary
+                  : ColorHexCodec.hexWithAlpha(palette.surface, 0.85),
+              borderColor:
+                route === 'notifications' ? palette.brandHighlight : palette.outline,
+              color: route === 'notifications' ? '#FFFFFF' : palette.textPrimary,
+            }}
+            title="Open Notifications"
+            aria-label="Open Notifications"
+          >
+            <Bell className="h-3.5 w-3.5 shrink-0" />
+            {unreadNotificationCount > 0 && (
+              <span className="px-1 py-0.2 rounded-full bg-rose-500 text-white font-mono text-[9px] font-extrabold leading-tight">
+                {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
+              </span>
+            )}
+          </button>
+
           {/* Owner Full <-> Employee Light toggle */}
           {isPlatformOwner && !isFieldUser && (
             <button
@@ -608,24 +694,27 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
                 </button>
               )}
 
-              {!isPlatformOwner && !isCrewLightView && !isMobileView && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAdminSection('dashboard');
-                    setMode('web_admin');
-                  }}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border cursor-pointer transition-colors"
-                  style={{
-                    backgroundColor: palette.surface,
-                    borderColor: palette.outline,
-                    color: palette.textPrimary,
-                  }}
-                >
-                  <LayoutDashboard className="h-3 w-3" style={{ color: palette.brandHighlight }} />
-                  <span>Admin</span>
-                </button>
-              )}
+              {!isPlatformOwner &&
+                !isCrewLightView &&
+                workflowLock !== 'employee_field_locked' &&
+                !isMobileView && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdminSection('dashboard');
+                      setMode('web_admin');
+                    }}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border cursor-pointer transition-colors"
+                    style={{
+                      backgroundColor: palette.surface,
+                      borderColor: palette.outline,
+                      color: palette.textPrimary,
+                    }}
+                  >
+                    <LayoutDashboard className="h-3 w-3" style={{ color: palette.brandHighlight }} />
+                    <span>Admin</span>
+                  </button>
+                )}
 
               {!isStandaloneFieldLaunch ? (
                 !isMobileView && (
@@ -670,6 +759,53 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
       </div>
 
       <ThdrHeaderBar />
+
+      {(latestLiveAlert || navigationLockNotice) && (
+        <div className="px-2.5 py-1.5 border-b border-[#2A4E7D] bg-[#08172E]/95 space-y-1 text-[11px] text-white">
+          {latestLiveAlert && (
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  void markNotificationStatus(
+                    latestLiveAlert.id,
+                    'read',
+                    'tenant',
+                    latestLiveAlert.tenantId
+                  );
+                  dismissLatestLiveAlert();
+                  setRoute('notifications');
+                }}
+                className="flex items-center gap-1.5 min-w-0 text-left cursor-pointer hover:underline"
+              >
+                <Bell className="h-3 w-3 text-[#4DA3FF] shrink-0" />
+                <span className="font-bold truncate">{latestLiveAlert.title}</span>
+              </button>
+              <button
+                type="button"
+                onClick={dismissLatestLiveAlert}
+                className="p-0.5 text-sky-200/70 hover:text-white cursor-pointer shrink-0"
+                aria-label="Dismiss notification toast"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </div>
+          )}
+          {navigationLockNotice && (
+            <div className="flex items-center justify-between gap-2 text-amber-200">
+              <span className="truncate">{navigationLockNotice}</span>
+              <button
+                type="button"
+                onClick={clearNavigationLockNotice}
+                className="p-0.5 text-amber-200 hover:text-white cursor-pointer shrink-0"
+                aria-label="Dismiss lock notice"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Mobile Full Edition Quick Secondary Tools Strip — shown on inner screens (hidden on Dashboard where tiles already appear) */}
       {isMobileView && !isCrewLightView && route !== 'home' && (
@@ -761,7 +897,18 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
             isMobileView ? 'pb-4' : ''
           }`}
         >
-          {renderScreen()}
+          <Suspense
+            fallback={
+              <FieldAppLoadingScreen
+                variant="loading"
+                contained
+                companyName={activeTenant.companyName}
+                statusLabel="Loading workspace screen..."
+              />
+            }
+          >
+            {renderScreen()}
+          </Suspense>
         </main>
       </div>
 

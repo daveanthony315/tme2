@@ -85,8 +85,16 @@ service cloud.firestore {
       return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
     }
 
+    function isValidNumber(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
     function isValidOptionalNumber(data, field, minVal, maxVal) {
       return !(field in data) || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
     }
 
     // -------------------------------------------------------------------------
@@ -560,7 +568,8 @@ service cloud.firestore {
         data.keys().hasOnly([
           'tenantId', 'companyName', 'senderUid', 'senderEmail', 'senderName',
           'senderRole', 'recipientEmail', 'category', 'subject', 'body',
-          'status', 'pinned', 'createdAt', 'updatedAt'
+          'status', 'pinned', 'applicationId', 'applicantUid', 'emailDeliveryStatus',
+          'emailRecipient', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.tenantId) &&
         isValidString(data.companyName, 1, 140) &&
@@ -577,6 +586,62 @@ service cloud.firestore {
         isValidString(data.body, 1, 2000) &&
         data.status in ['open', 'awaiting_subscriber', 'resolved'] &&
         data.pinned is bool &&
+        isValidOptionalString(data, 'applicationId', 128) &&
+        isValidOptionalString(data, 'applicantUid', 128) &&
+        (!('emailDeliveryStatus' in data) || data.emailDeliveryStatus in ['sent', 'logged_fallback', 'not_sent']) &&
+        isValidOptionalString(data, 'emailRecipient', 180) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+          'tenantId', 'companyName', 'sourceSurface', 'category', 'priority',
+          'status', 'audience', 'title', 'message', 'actorUid', 'actorName',
+          'actorEmail', 'actorRole', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'tenantId', 'companyName', 'sourceSurface', 'category', 'priority',
+          'status', 'audience', 'title', 'message', 'actorUid', 'actorName',
+          'actorEmail', 'actorRole', 'applicationId', 'commId', 'leadId',
+          'shareId', 'checklistId', 'messageId', 'timeEntryId',
+          'emailDispatched', 'emailDeliveryStatus', 'emailRecipient',
+          'targetSection', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.tenantId) &&
+        isValidString(data.companyName, 1, 140) &&
+        data.sourceSurface in [
+          'customer_website', 'client_proposal', 'potential_subscriber',
+          'field_app', 'subscriber_admin', 'system_owner'
+        ] &&
+        data.category in [
+          'quote_lead', 'preliminary_estimate', 'proposal_response',
+          'subscription_application', 'subscriber_update', 'registration_email',
+          'crew_message', 'crew_checklist', 'time_entry', 'invite_claimed'
+        ] &&
+        data.priority in ['normal', 'high', 'urgent'] &&
+        data.status in ['unread', 'read', 'resolved'] &&
+        data.audience in ['owner_only', 'tenant_admins', 'all_staff'] &&
+        isValidString(data.title, 1, 180) &&
+        isValidString(data.message, 1, 1500) &&
+        isValidId(data.actorUid) &&
+        isValidString(data.actorName, 1, 120) &&
+        isValidString(data.actorEmail, 0, 180) &&
+        data.actorRole in [
+          'public', 'client', 'applicant', 'contractor_field',
+          'contractor_admin', 'platform_owner'
+        ] &&
+        isValidOptionalString(data, 'applicationId', 128) &&
+        isValidOptionalString(data, 'commId', 128) &&
+        isValidOptionalString(data, 'leadId', 128) &&
+        isValidOptionalString(data, 'shareId', 128) &&
+        isValidOptionalString(data, 'checklistId', 128) &&
+        isValidOptionalString(data, 'messageId', 128) &&
+        isValidOptionalString(data, 'timeEntryId', 128) &&
+        isValidOptionalBool(data, 'emailDispatched') &&
+        (!('emailDeliveryStatus' in data) || data.emailDeliveryStatus in ['sent', 'logged_fallback', 'not_sent']) &&
+        isValidOptionalString(data, 'emailRecipient', 180) &&
+        isValidOptionalString(data, 'targetSection', 80) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -665,21 +730,34 @@ service cloud.firestore {
       allow delete: if isValidId(uid) && isPlatformOwner();
     }
 
-    // Platform Owner <-> Subscriber Registration & Onboarding Communications
+    // Platform Owner <-> Subscriber & Pending Applicant Registration Communications
     match /registrationComms/{commId} {
       allow get: if isValidId(commId) && (
         isPlatformOwner() ||
-        isTenantAdmin(existing().tenantId)
+        (isVerifiedUser() && 'applicantUid' in existing() && existing().applicantUid == request.auth.uid) ||
+        (existing().tenantId != 'pending_onboarding' && isTenantAdmin(existing().tenantId))
       );
-      allow list: if isPlatformOwner() || isTenantAdmin(existing().tenantId);
+      allow list: if isPlatformOwner() ||
+        (isVerifiedUser() && 'applicantUid' in resource.data && resource.data.applicantUid == request.auth.uid) ||
+        (resource.data.tenantId != 'pending_onboarding' && isTenantAdmin(resource.data.tenantId));
       allow create: if isValidId(commId) &&
+        isVerifiedUser() &&
         isValidRegistrationComm(incoming()) &&
         incoming().senderUid == request.auth.uid &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time && (
           (isPlatformOwner() && incoming().senderRole == 'platform_owner') ||
           (
+            incoming().tenantId != 'pending_onboarding' &&
             isTenantAdmin(incoming().tenantId) &&
+            incoming().senderRole == 'contractor_admin' &&
+            incoming().pinned == false &&
+            incoming().status == 'open'
+          ) ||
+          (
+            incoming().tenantId == 'pending_onboarding' &&
+            'applicantUid' in incoming() &&
+            incoming().applicantUid == request.auth.uid &&
             incoming().senderRole == 'contractor_admin' &&
             incoming().pinned == false &&
             incoming().status == 'open'
@@ -697,10 +775,11 @@ service cloud.firestore {
             isPlatformOwner() &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'companyName', 'recipientEmail', 'category', 'subject',
-              'body', 'status', 'pinned', 'updatedAt'
+              'body', 'status', 'pinned', 'emailDeliveryStatus', 'emailRecipient', 'updatedAt'
             ])
           ) ||
           (
+            existing().tenantId != 'pending_onboarding' &&
             isTenantAdmin(existing().tenantId) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'status', 'updatedAt'
@@ -708,6 +787,43 @@ service cloud.firestore {
           )
         );
       allow delete: if isValidId(commId) && isPlatformOwner();
+    }
+
+    // Platform Owner Live Notification Center (cross-tenant website leads, proposals, subscribers, and crew alerts)
+    match /platformNotifications/{notifId} {
+      allow get: if isValidId(notifId) && isPlatformOwner();
+      allow list: if isPlatformOwner();
+      allow create: if isValidId(notifId) &&
+        isValidNotification(incoming()) &&
+        incoming().status == 'unread' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isPlatformOwner() ||
+          (
+            isVerifiedUser() &&
+            incoming().actorUid == request.auth.uid &&
+            request.auth.token.email is string &&
+            incoming().actorEmail.lower() == request.auth.token.email.lower() &&
+            incoming().sourceSurface in ['potential_subscriber', 'subscriber_admin', 'field_app'] &&
+            incoming().actorRole in ['applicant', 'contractor_field', 'contractor_admin']
+          ) ||
+          (
+            incoming().sourceSurface in ['customer_website', 'client_proposal'] &&
+            incoming().actorRole in ['public', 'client'] &&
+            exists(/databases/$(database)/documents/tenants/$(incoming().tenantId))
+          )
+        );
+      allow update: if isValidId(notifId) &&
+        isPlatformOwner() &&
+        isValidNotification(incoming()) &&
+        incoming().tenantId == existing().tenantId &&
+        incoming().sourceSurface == existing().sourceSurface &&
+        incoming().category == existing().category &&
+        incoming().actorUid == existing().actorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(notifId) && isPlatformOwner();
     }
 
     // Google-Authenticated Subscription Applications (Applicant creates/reads own; Platform Owner approves/edits/deletes)
@@ -1178,6 +1294,51 @@ service cloud.firestore {
             'folderId', 'side', 'title', 'caption', 'imageUrl', 'sortOrder', 'published', 'updatedAt'
           ]);
         allow delete: if isValidId(tenantId) && isValidId(photoId) && isTenantAdmin(tenantId);
+      }
+
+      // Tenant-Isolated Live Notification Feed (Website leads, Client proposals, Field crew alerts, Owner notices)
+      match /notifications/{notifId} {
+        allow get: if isValidId(tenantId) && isValidId(notifId) && (
+          isTenantAdmin(tenantId) ||
+          (isTenantStaff(tenantId) && existing().audience == 'all_staff')
+        );
+        allow list: if isValidId(tenantId) && (
+          isTenantAdmin(tenantId) ||
+          (isTenantStaff(tenantId) && resource.data.audience == 'all_staff')
+        );
+        allow create: if isValidId(tenantId) && isValidId(notifId) &&
+          exists(/databases/$(database)/documents/tenants/$(tenantId)) &&
+          isValidNotification(incoming()) &&
+          incoming().tenantId == tenantId &&
+          incoming().status == 'unread' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time && (
+            isTenantAdmin(tenantId) ||
+            (
+              isTenantStaff(tenantId) &&
+              incoming().actorUid == request.auth.uid &&
+              incoming().sourceSurface == 'field_app' &&
+              incoming().actorRole == 'contractor_field'
+            ) ||
+            (
+              incoming().sourceSurface in ['customer_website', 'client_proposal'] &&
+              incoming().actorRole in ['public', 'client'] &&
+              incoming().audience == 'tenant_admins'
+            )
+          );
+        allow update: if isValidId(tenantId) && isValidId(notifId) &&
+          isValidNotification(incoming()) &&
+          incoming().tenantId == existing().tenantId &&
+          incoming().sourceSurface == existing().sourceSurface &&
+          incoming().category == existing().category &&
+          incoming().actorUid == existing().actorUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) && (
+            isTenantAdmin(tenantId) ||
+            (isTenantStaff(tenantId) && existing().audience == 'all_staff')
+          );
+        allow delete: if isValidId(tenantId) && isValidId(notifId) && isTenantAdmin(tenantId);
       }
     }
 

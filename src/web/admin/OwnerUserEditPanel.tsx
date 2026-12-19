@@ -17,6 +17,7 @@ import {
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
 import { useEstimator } from '../../context/EstimatorContext';
 import {
+  EmailDeliveryStatus,
   TenantInviteRecord,
   TenantMemberRecord,
   TenantMemberRole,
@@ -52,6 +53,12 @@ export const OwnerUserEditPanel: React.FC = () => {
   const [newName, setNewName] = useState('');
   const [newRole, setNewRole] = useState<TenantMemberRole>('contractor_field');
   const [inviting, setInviting] = useState(false);
+  const [lastInviteResult, setLastInviteResult] = useState<{
+    email: string;
+    emailDeliveryStatus: EmailDeliveryStatus;
+    inviteUrl: string;
+    mailtoUrl: string;
+  } | null>(null);
 
   // Inline Member Edit State
   const [editingMemberUid, setEditingMemberUid] = useState<string | null>(null);
@@ -142,17 +149,25 @@ export const OwnerUserEditPanel: React.FC = () => {
     }
     setInviting(true);
     try {
-      await inviteTenantMember(activeTenantId, {
+      const res = await inviteTenantMember(activeTenantId, {
         email: cleanEmail,
         displayName: newName.trim() || cleanEmail.split('@')[0],
         role: newRole,
       });
+      setLastInviteResult({
+        email: cleanEmail,
+        emailDeliveryStatus: res.emailDeliveryStatus,
+        inviteUrl: res.inviteUrl,
+        mailtoUrl: res.mailtoUrl,
+      });
       setNewEmail('');
       setNewName('');
       showSnackbar(
-        `Invited ${cleanEmail} to ${activeTenant.companyName} as ${
-          newRole === 'contractor_admin' ? 'Contractor Admin' : 'Employee Light (Field Crew)'
-        }`
+        res.emailDeliveryStatus === 'sent'
+          ? `Invited ${cleanEmail} & dispatched registration email`
+          : `Invited ${cleanEmail} to ${activeTenant.companyName} as ${
+              newRole === 'contractor_admin' ? 'Contractor Admin' : 'Employee Light (Field Crew)'
+            }`
       );
     } catch (err) {
       showSnackbar(err instanceof Error ? err.message : 'Unable to add user invite.');
@@ -309,6 +324,40 @@ export const OwnerUserEditPanel: React.FC = () => {
             </button>
           </div>
         </div>
+        {lastInviteResult && (
+          <div className="rounded-xl border border-emerald-400/40 bg-emerald-950/35 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="space-y-0.5 min-w-0">
+              <div className="font-extrabold text-emerald-200">
+                {lastInviteResult.emailDeliveryStatus === 'sent'
+                  ? `Registration email dispatched to ${lastInviteResult.email}`
+                  : `Invite logged in-app for ${lastInviteResult.email}`}
+              </div>
+              <div className="text-sky-100/80 font-mono truncate">{lastInviteResult.inviteUrl}</div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(lastInviteResult.inviteUrl);
+                  showSnackbar('Copied direct onboarding link');
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0078FF] text-white font-bold cursor-pointer"
+              >
+                <Copy className="h-3 w-3" />
+                Copy Link
+              </button>
+              {lastInviteResult.emailDeliveryStatus !== 'sent' && (
+                <a
+                  href={lastInviteResult.mailtoUrl}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-sky-200/30 text-sky-100 font-bold"
+                >
+                  <Mail className="h-3 w-3" />
+                  Email App
+                </a>
+              )}
+            </div>
+          </div>
+        )}
       </form>
 
       {/* Active Workspace Members — Inline User Edit Section */}

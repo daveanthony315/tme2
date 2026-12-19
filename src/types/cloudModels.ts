@@ -104,6 +104,7 @@ export const SUBSCRIPTION_PLAN_CATALOG: SubscriptionPlanOption[] = [
 
 export type PlatformOwnerSection =
   | 'overview'
+  | 'notifications'
   | 'live_website'
   | 'field_full'
   | 'field_light'
@@ -142,6 +143,8 @@ export type RegistrationCommCategory =
 
 export type RegistrationCommStatus = 'open' | 'awaiting_subscriber' | 'resolved';
 
+export type EmailDeliveryStatus = 'sent' | 'logged_fallback' | 'not_sent';
+
 export interface RegistrationCommRecord {
   id: string;
   tenantId: string;
@@ -156,9 +159,86 @@ export interface RegistrationCommRecord {
   body: string;
   status: RegistrationCommStatus;
   pinned: boolean;
+  applicationId?: string;
+  applicantUid?: string;
+  emailDeliveryStatus?: EmailDeliveryStatus;
+  emailRecipient?: string;
   createdAtLabel?: string;
   createdAtMs?: number;
 }
+
+export type NotificationSourceSurface =
+  | 'customer_website'
+  | 'client_proposal'
+  | 'potential_subscriber'
+  | 'field_app'
+  | 'subscriber_admin'
+  | 'system_owner';
+
+export type NotificationCategory =
+  | 'quote_lead'
+  | 'preliminary_estimate'
+  | 'proposal_response'
+  | 'subscription_application'
+  | 'subscriber_update'
+  | 'registration_email'
+  | 'crew_message'
+  | 'crew_checklist'
+  | 'time_entry'
+  | 'invite_claimed';
+
+export type NotificationPriority = 'normal' | 'high' | 'urgent';
+export type NotificationStatus = 'unread' | 'read' | 'resolved';
+export type NotificationAudience = 'owner_only' | 'tenant_admins' | 'all_staff';
+export type NotificationActorRole =
+  | 'public'
+  | 'client'
+  | 'applicant'
+  | 'contractor_field'
+  | 'contractor_admin'
+  | 'platform_owner';
+
+export interface PlatformNotificationRecord {
+  id: string;
+  tenantId: string;
+  companyName: string;
+  sourceSurface: NotificationSourceSurface;
+  category: NotificationCategory;
+  priority: NotificationPriority;
+  status: NotificationStatus;
+  audience: NotificationAudience;
+  title: string;
+  message: string;
+  actorUid: string;
+  actorName: string;
+  actorEmail: string;
+  actorRole: NotificationActorRole;
+  applicationId?: string;
+  commId?: string;
+  leadId?: string;
+  shareId?: string;
+  checklistId?: string;
+  messageId?: string;
+  timeEntryId?: string;
+  emailDispatched?: boolean;
+  emailDeliveryStatus?: EmailDeliveryStatus;
+  emailRecipient?: string;
+  targetSection?: string;
+  createdAtLabel?: string;
+  createdAtMs?: number;
+}
+
+export type UserWorkflowLockState =
+  | 'platform_owner'
+  | 'contractor_admin_active'
+  | 'subscriber_pending'
+  | 'subscriber_rejected'
+  | 'subscriber_suspended'
+  | 'employee_field_locked'
+  | 'public_visitor';
+
+export type PendingOnboardingTenantSentinel = 'pending_onboarding';
+export const PENDING_ONBOARDING_TENANT_ID: PendingOnboardingTenantSentinel = 'pending_onboarding';
 
 export type RegistrationLayerHealth = 'healthy' | 'warning' | 'critical';
 
@@ -216,6 +296,7 @@ export interface RegistrationLayerReport {
 
 export type WebAdminSection =
   | 'dashboard'
+  | 'notifications'
   | 'estimating'
   | 'estimate_builder'
   | 'saved_estimates'
