@@ -3,14 +3,34 @@ import express from 'express';
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
+import type * as PdfBackendBridgeModule from './src/server/pdfBackendBridge.ts';
+import type {
+  AppSettings,
+  Customer,
+  EstimateDraft,
+  PriceBookItem,
+} from './src/types/models.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
 const IS_DEV = process.argv.includes('--dev');
+const MASTER_PRICEBOOK_DRAFT_CANDIDATES = [
+  path.resolve(__dirname, 'public', 'assets', 'aistudio', 'THDR_Master_Pricebook_Review_Draft_94ae5a38.json'),
+  path.resolve(__dirname, 'dist', 'assets', 'aistudio', 'THDR_Master_Pricebook_Review_Draft_94ae5a38.json'),
+];
+
+async function loadPdfBackendBridge(): Promise<typeof PdfBackendBridgeModule> {
+  const distBridgePath = path.resolve(__dirname, 'dist', 'server-pdf-bridge.mjs');
+  if (!IS_DEV && fs.existsSync(distBridgePath)) {
+    return (await import(pathToFileURL(distBridgePath).href)) as typeof PdfBackendBridgeModule;
+  }
+  const devBridgePath = path.resolve(__dirname, 'src', 'server', 'pdfBackendBridge.ts');
+  return (await import(pathToFileURL(devBridgePath).href)) as typeof PdfBackendBridgeModule;
+}
 
 interface AiQuestionAnswer {
   questionId: string;
@@ -270,11 +290,176 @@ function buildCatalogPrompt(catalogSummary?: CatalogCategorySummary[]): string {
 }
 
 async function createApp() {
+  const {
+    validateMasterPriceBookJson,
+    getDefaultMasterDescriptionsValidation,
+    assertSafeIdentifier,
+    defaultPdfStorageAdapter,
+    generateEstimatePDF,
+    registerEstimateInServerStore,
+  } = await loadPdfBackendBridge();
+
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '4mb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
+  });
+
+  // ── Master Price Book Service Descriptions Validation Endpoint (read-only, never replaces approved pricing) ──
+  app.get('/api/pricebook/master-descriptions', (_req, res) => {
+    try {
+      const foundDraftPath = MASTER_PRICEBOOK_DRAFT_CANDIDATES.find((candidate) =>
+        fs.existsSync(candidate)
+      );
+      const validation = foundDraftPath
+        ? validateMasterPriceBookJson(fs.readFileSync(foundDraftPath, 'utf8'))
+        : getDefaultMasterDescriptionsValidation();
+      res.json({
+        ok: true,
+        valid: validation.valid,
+        schemaVersion: validation.schemaVersion,
+        sourceVersion: validation.sourceVersion,
+        status: validation.status,
+        totalItems: validation.totalItems,
+        validCount: validation.validServiceRecords.length,
+        missingServiceIdIndices: validation.missingServiceIdIndices,
+        duplicateServiceIds: validation.duplicateServiceIds,
+        missingDescriptionServiceIds: validation.missingDescriptionServiceIds,
+        duplicateDescriptionGroups: validation.duplicateDescriptionGroups,
+        inactiveServiceIds: validation.inactiveServiceIds,
+        errors: validation.errors,
+        records: validation.validServiceRecords,
+      });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.error('[Master Descriptions API Error]', message);
+      res.status(500).json({ ok: false, error: 'Failed to read Master Price Book descriptions.' });
+    }
+  });
+
+  // ── Store / sync estimate draft for server-side generateEstimatePDF(estimateId) ──
+  app.post('/api/estimates/:estimateId/snapshot', (req, res) => {
+    try {
+      const estimateId = assertSafeIdentifier(req.params.estimateId, 'estimateId');
+      const body = (req.body ?? {}) as {
+        draft?: EstimateDraft;
+        customer?: Customer | null;
+        settings?: AppSettings;
+        priceBook?: PriceBookItem[];
+      };
+      if (!body.draft || typeof body.draft !== 'object') {
+        res.status(400).json({ ok: false, error: 'Estimate draft payload is required.' });
+        return;
+      }
+      const stored = registerEstimateInServerStore(estimateId, {
+        draft: body.draft,
+        customer: body.customer ?? null,
+        settings: body.settings,
+        priceBook: body.priceBook,
+      });
+      res.json({ ok: true, estimateId: stored.estimateId, storedAt: stored.storedAt });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      res.status(400).json({ ok: false, error: message });
+    }
+  });
+
+  // ── Reusable Backend PDF Generation Endpoint: generateEstimatePDF(estimateId) ──
+  app.post('/api/estimates/:estimateId/pdf', async (req, res) => {
+    try {
+      const estimateId = assertSafeIdentifier(req.params.estimateId, 'estimateId');
+      const body = (req.body ?? {}) as {
+        draft?: EstimateDraft;
+        customer?: Customer | null;
+        settings?: AppSettings;
+        priceBook?: PriceBookItem[];
+        showOwnerWarningsInHtml?: boolean;
+      };
+
+      const result = await generateEstimatePDF(estimateId, {
+        draft: body.draft,
+        customer: body.customer,
+        settings: body.settings,
+        priceBook: body.priceBook,
+        showOwnerWarningsInHtml: body.showOwnerWarningsInHtml,
+      });
+
+      res.json({
+        ok: true,
+        pdfId: result.pdfId,
+        estimateId: result.estimateId,
+        documentNumber: result.documentNumber,
+        filename: result.filename,
+        pdfRef: result.pdfRef,
+        pdfUrl: result.pdfUrl,
+        htmlUrl: result.htmlUrl,
+        generatedAt: result.generatedAt,
+        lineItemCount: result.lineItemCount,
+        descriptionsIncludedCount: result.descriptionsIncludedCount,
+        warnings: result.warnings,
+        pdfByteLength: result.pdfByteLength,
+        resolvedLines: result.resolvedLines,
+      });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      const status = message.includes('was not found')
+        ? 404
+        : message.includes('Invalid ')
+          ? 400
+          : 500;
+      console.error('[generateEstimatePDF API Error]', message);
+      res.status(status).json({ ok: false, error: message });
+    }
+  });
+
+  app.get('/api/estimates/:estimateId/pdfs', async (req, res) => {
+    try {
+      const estimateId = assertSafeIdentifier(req.params.estimateId, 'estimateId');
+      const items = await defaultPdfStorageAdapter.listPdfsForEstimate(estimateId);
+      res.json({ ok: true, estimateId, pdfs: items });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      res.status(400).json({ ok: false, error: message });
+    }
+  });
+
+  app.get('/api/pdfs/:pdfId', async (req, res) => {
+    try {
+      const pdfId = assertSafeIdentifier(req.params.pdfId, 'pdfId');
+      const [meta, binary] = await Promise.all([
+        defaultPdfStorageAdapter.getPdfMetadata(pdfId),
+        defaultPdfStorageAdapter.getPdfBinary(pdfId),
+      ]);
+      if (!meta || !binary) {
+        res.status(404).json({ ok: false, error: 'Generated PDF document not found.' });
+        return;
+      }
+      const safeFilename = meta.filename.replace(/[^A-Za-z0-9._-]/g, '_');
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `inline; filename="${safeFilename}"`);
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      res.send(binary);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      res.status(400).json({ ok: false, error: message });
+    }
+  });
+
+  app.get('/api/pdfs/:pdfId/html', async (req, res) => {
+    try {
+      const pdfId = assertSafeIdentifier(req.params.pdfId, 'pdfId');
+      const html = await defaultPdfStorageAdapter.getPdfHtml(pdfId);
+      if (!html) {
+        res.status(404).json({ ok: false, error: 'Generated PDF HTML view not found.' });
+        return;
+      }
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.send(html);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      res.status(400).json({ ok: false, error: message });
+    }
   });
 
   app.post('/api/ai/scope-estimator', async (req, res) => {
@@ -411,6 +596,7 @@ Analyze what the homeowner wants, list what's typically needed for this job, gen
     const hmrDisabled = process.env.DISABLE_HMR === 'true';
     const vite = await createViteServer({
       server: {
+        allowedHosts: true,
         middlewareMode: true,
         ws: { server: httpServer },
         hmr: hmrDisabled ? false : { server: httpServer },
@@ -421,6 +607,7 @@ Analyze what the homeowner wants, list what's typically needed for this job, gen
           config(userConfig) {
             userConfig.server = {
               ...userConfig.server,
+              allowedHosts: true,
               ws: { server: httpServer },
               hmr: hmrDisabled ? false : { server: httpServer },
             };

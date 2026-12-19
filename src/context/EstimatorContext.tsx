@@ -28,7 +28,17 @@ import {
   upsertWorkspaceSettingsToCloud,
 } from '../domain/firestoreSync';
 import { EstimatorEngine } from '../domain/estimatorEngine';
-import { buildEstimateHtml, printHtmlViaHiddenIframe } from '../domain/printHelper';
+import {
+  buildEstimateHtml,
+  buildEstimateHtmlWithReport,
+  printHtmlViaHiddenIframe,
+} from '../domain/printHelper';
+import {
+  isEstimateIssued,
+  linkMasterDescriptionsToPriceBook,
+  resolveServiceRecordById,
+  snapshotEstimateDescriptions,
+} from '../domain/serviceDescriptionRegistry';
 import { paletteFor, ThdrPalette } from '../theme/palette';
 import {
   AppRoute,
@@ -136,13 +146,28 @@ export interface EstimatorContextValue {
   showSnackbar: (msg: string) => void;
   clearSnackbar: () => void;
 
-  // PDF Preview Modal
+  // PDF Preview Modal & Backend PDF Generation
   pdfPreviewHtml: string | null;
   pdfPreviewTitle: string;
+  pdfPreviewWarnings: string[];
+  pdfPreviewDownloadUrl: string | null;
+  pdfPreviewFilename: string | null;
+  isGeneratingPdf: boolean;
   openPdfPreview: (
     docDraft?: EstimateDraft,
     docCustomer?: Customer | null
   ) => void;
+  generateAndStoreEstimatePdf: (
+    docDraft?: EstimateDraft,
+    docCustomer?: Customer | null
+  ) => Promise<{
+    pdfId: string;
+    pdfRef: string;
+    pdfUrl: string;
+    htmlUrl: string;
+    filename: string;
+    warnings: string[];
+  } | null>;
   closePdfPreview: () => void;
   printDocument: (docDraft?: EstimateDraft, docCustomer?: Customer | null) => void;
   printSavedProposal: (proposal: SavedProposal) => void;
@@ -237,6 +262,7 @@ export interface EstimatorContextValue {
   exportPriceBookJson: () => string;
   importPriceBookJson: (jsonStr: string) => void;
   resetPriceBookToSeed: () => void;
+  relinkMasterDescriptions: (preserveOwnerEdits?: boolean) => void;
 
   // Timeframes
   addTimeframe: (tf: Omit<TimeframeBenchmark, 'id'>) => void;
@@ -299,7 +325,11 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const [priceBook, setPriceBook] = useState<PriceBookItem[]>(() => {
     const saved = readStorage<PriceBookItem[]>(STORAGE_KEYS.priceBook);
-    if (saved && saved.length > 0) return saved;
+    if (saved && saved.length > 0) {
+      return linkMasterDescriptionsToPriceBook(saved, undefined, {
+        preserveOwnerEdits: true,
+      }).items;
+    }
     return loadSeedPriceBook().items;
   });
 
@@ -340,6 +370,12 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [snackbar, setSnackbar] = useState<string | null>(null);
   const [pdfPreviewHtml, setPdfPreviewHtml] = useState<string | null>(null);
   const [pdfPreviewTitle, setPdfPreviewTitle] = useState('');
+  const [pdfPreviewWarnings, setPdfPreviewWarnings] = useState<string[]>([]);
+  const [pdfPreviewDownloadUrl, setPdfPreviewDownloadUrl] = useState<string | null>(null);
+  const [pdfPreviewFilename, setPdfPreviewFilename] = useState<string | null>(null);
+  const [pdfPreviewDraftSnapshot, setPdfPreviewDraftSnapshot] = useState<EstimateDraft | null>(null);
+  const [pdfPreviewCustomerSnapshot, setPdfPreviewCustomerSnapshot] = useState<Customer | null>(null);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
 
   const {
     user,
@@ -376,7 +412,11 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       readStorage<Partial<AppSettings>>(STORAGE_KEYS.settings);
     setSettings(savedSettings ? mergeLoadedSettings(savedSettings) : DEFAULT_APP_SETTINGS);
     const savedPb = readStorage<PriceBookItem[]>(`${tenantPrefix}priceBook`);
-    setPriceBook(savedPb && savedPb.length > 0 ? savedPb : loadSeedPriceBook().items);
+    setPriceBook(
+      savedPb && savedPb.length > 0
+        ? linkMasterDescriptionsToPriceBook(savedPb, undefined, { preserveOwnerEdits: true }).items
+        : loadSeedPriceBook().items
+    );
     const savedCats = readStorage<CategoryMeta[]>(`${tenantPrefix}categories`);
     setCategories(savedCats && savedCats.length > 0 ? savedCats : loadSeedPriceBook().categories);
     const savedTf = readStorage<TimeframeBenchmark[]>(`${tenantPrefix}timeframes`);
@@ -483,7 +523,12 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               map.set(numericId, { ...(v.payload as PriceBookItem), id: numericId });
             }
           }
-          setPriceBook(Array.from(map.values()).sort((a, b) => a.id - b.id));
+          const mergedItems = Array.from(map.values()).sort((a, b) => a.id - b.id);
+          setPriceBook(
+            linkMasterDescriptionsToPriceBook(mergedItems, undefined, {
+              preserveOwnerEdits: true,
+            }).items
+          );
         },
         (error) => {
           handleFirestoreError(
@@ -630,20 +675,12 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const headerStatus = useMemo(() => {
     if (route === 'proposals') {
-      const proposalCount = savedProposals.filter((p) => p.docType === DocumentType.PROPOSAL).length;
-      return `${proposalCount} Proposal${proposalCount === 1 ? '' : 's'}`;
+      const totalDocs = savedProposals.length;
+      return `${totalDocs} Saved Doc${totalDocs === 1 ? '' : 's'}`;
     }
     if (route === 'saved_estimates') {
       const estimateCount = savedProposals.filter((p) => p.docType === DocumentType.ESTIMATE).length;
       return `${estimateCount} Estimate${estimateCount === 1 ? '' : 's'}`;
-    }
-    if (route === 'proposal_builder') {
-      if (draft.rooms.length === 0) return `Proposal · ${priceBook.length} PB items`;
-      return `Proposal · ${draft.rooms.length} room${draft.rooms.length === 1 ? '' : 's'} · ${EstimatorEngine.formatMoney(takeoff.grandTotal, settings.currencySymbol)}`;
-    }
-    if (route === 'estimator') {
-      if (draft.rooms.length === 0) return `Estimate · ${priceBook.length} PB items`;
-      return `Estimate · ${draft.rooms.length} room${draft.rooms.length === 1 ? '' : 's'} · ${EstimatorEngine.formatMoney(takeoff.grandTotal, settings.currencySymbol)}`;
     }
     const type = documentTypeTitle(draft.docType);
     if (draft.rooms.length === 0) return `${type} · ${priceBook.length} PB items`;
@@ -841,7 +878,10 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           const current =
             room.serviceSelections[service] ?? createRoomServiceSelection(service);
           const chosen =
-            items.find((it) => it.item === current.selectedPbItemName) ?? items[0] ?? null;
+            resolveServiceRecordById(current.selectedServiceId, priceBook) ??
+            items.find((it) => it.item === current.selectedPbItemName) ??
+            items[0] ??
+            null;
           const updatedSel = updater(current, chosen);
           const nextRoom: EstimateRoom = {
             ...room,
@@ -903,25 +943,28 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const saveCurrentDocument = useCallback(
     (overrideDraft?: EstimateDraft) => {
       const targetDraft = overrideDraft ?? draft;
-      const targetTakeoff = overrideDraft
-        ? EstimatorEngine.computeTakeoff(
-            overrideDraft.rooms,
-            priceBook,
-            overrideDraft.manualMaterials,
-            Math.max(0, parseFloat(overrideDraft.discountText) || 0),
-            Math.max(0, parseFloat(overrideDraft.taxText) || 0),
-            settings
-          )
-        : takeoff;
       const existingId = targetDraft.id;
       const nextId =
         existingId ??
         (savedProposals.reduce((maxId, p) => Math.max(maxId, p.id), 0) + 1);
-      const updatedDraft: EstimateDraft = {
+      const baseDraft: EstimateDraft = {
         ...targetDraft,
         id: nextId,
         date: targetDraft.date.trim() || todayIsoDate(),
       };
+      const { draft: updatedDraft, warnings } = snapshotEstimateDescriptions(
+        baseDraft,
+        priceBook,
+        { lockSnapshot: isEstimateIssued(baseDraft) }
+      );
+      const targetTakeoff = EstimatorEngine.computeTakeoff(
+        updatedDraft.rooms,
+        priceBook,
+        updatedDraft.manualMaterials,
+        Math.max(0, parseFloat(updatedDraft.discountText) || 0),
+        Math.max(0, parseFloat(updatedDraft.taxText) || 0),
+        settings
+      );
       const record: SavedProposal = {
         id: nextId,
         docType: updatedDraft.docType,
@@ -940,6 +983,10 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             : 0,
         revisionNotes: updatedDraft.revisionNotes ?? '',
         shareToken: updatedDraft.shareToken ?? '',
+        generatedPdfId: updatedDraft.generatedPdfId,
+        generatedPdfUrl: updatedDraft.generatedPdfUrl,
+        generatedPdfRef: updatedDraft.generatedPdfRef,
+        generatedPdfAt: updatedDraft.generatedPdfAt,
       };
       setDraft(updatedDraft);
       setSavedProposals((prev) => {
@@ -950,17 +997,22 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (isVerifiedContractor && user) {
         void upsertEstimateToCloud(activeTenantId, user.uid, updatedDraft, record, targetTakeoff);
       }
-      showSnackbar(
-        isVerifiedContractor
-          ? `Saved ${documentTypeTitle(updatedDraft.docType)} to Cloud: ${record.project}`
-          : `Saved ${documentTypeTitle(updatedDraft.docType)}: ${record.project}`
-      );
+      if (warnings.length > 0) {
+        showSnackbar(
+          `Saved ${documentTypeTitle(updatedDraft.docType)} (${warnings.length} service description warning${warnings.length === 1 ? '' : 's'} — review before issuing PDF)`
+        );
+      } else {
+        showSnackbar(
+          isVerifiedContractor
+            ? `Saved ${documentTypeTitle(updatedDraft.docType)} to Cloud: ${record.project}`
+            : `Saved ${documentTypeTitle(updatedDraft.docType)}: ${record.project}`
+        );
+      }
       return record;
     },
     [
       draft,
       savedProposals,
-      takeoff,
       priceBook,
       settings,
       isVerifiedContractor,
@@ -1017,26 +1069,42 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const updateSavedProposalStatus = useCallback(
     (id: number, status: ProposalStatus) => {
+      const shouldLockSnapshots =
+        status === ProposalStatus.SENT || status === ProposalStatus.APPROVED;
       setSavedProposals((prev) =>
         prev.map((p) => {
           if (p.id !== id) return p;
           let payloadJson = p.payloadJson;
           try {
             const decoded = decodeEstimateDraftJson(p.payloadJson);
-            payloadJson = encodeEstimateDraftJson({ ...decoded, proposalStatus: status });
+            const nextDraft: EstimateDraft = { ...decoded, proposalStatus: status };
+            const snapshotted = shouldLockSnapshots
+              ? snapshotEstimateDescriptions(nextDraft, priceBook, { lockSnapshot: true }).draft
+              : nextDraft;
+            payloadJson = encodeEstimateDraftJson(snapshotted);
           } catch {
             // keep existing payload
           }
           return { ...p, status, payloadJson };
         })
       );
-      setDraft((prev) => (prev.id === id ? { ...prev, proposalStatus: status } : prev));
+      setDraft((prev) => {
+        if (prev.id !== id) return prev;
+        const nextDraft: EstimateDraft = { ...prev, proposalStatus: status };
+        return shouldLockSnapshots
+          ? snapshotEstimateDescriptions(nextDraft, priceBook, { lockSnapshot: true }).draft
+          : nextDraft;
+      });
       if (isVerifiedContractor && user) {
         void updateEstimateStatusInCloud(activeTenantId, id, status);
       }
-      showSnackbar(`Updated status to ${status.toUpperCase()}`);
+      showSnackbar(
+        shouldLockSnapshots
+          ? `Updated status to ${status.toUpperCase()} · Service descriptions locked`
+          : `Updated status to ${status.toUpperCase()}`
+      );
     },
-    [isVerifiedContractor, user, activeTenantId, showSnackbar]
+    [isVerifiedContractor, user, activeTenantId, priceBook, showSnackbar]
   );
 
   const attachShareToken = useCallback(
@@ -1068,7 +1136,7 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         const decoded = decodeEstimateDraftJson(proposal.payloadJson);
         const nextId =
           savedProposals.reduce((maxId, p) => Math.max(maxId, p.id), 0) + 1;
-        const converted: EstimateDraft = {
+        const baseConverted: EstimateDraft = {
           ...decoded,
           id: nextId,
           docType: DocumentType.PROPOSAL,
@@ -1080,6 +1148,9 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             EstimatorEngine.formatQty(settings.defaultProposalDepositPct),
           termsText: decoded.termsText || settings.defaultProposalTerms,
         };
+        const converted = snapshotEstimateDescriptions(baseConverted, priceBook, {
+          lockSnapshot: false,
+        }).draft;
         const targetTakeoff = EstimatorEngine.computeTakeoff(
           converted.rooms,
           priceBook,
@@ -1162,16 +1233,146 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               settings
             );
       const cust = docCustomer !== undefined ? docCustomer : resolveCustomerForDraft(target);
-      const html = buildEstimateHtml(target, targetTakeoff, priceBook, settings, cust);
+      const report = buildEstimateHtmlWithReport(
+        target,
+        targetTakeoff,
+        priceBook,
+        settings,
+        cust,
+        { showOwnerWarnings: true }
+      );
       setPdfPreviewTitle(
         `${documentTypeTitle(target.docType)} — ${target.project.trim() || target.customer.trim() || 'Draft'}`
       );
-      setPdfPreviewHtml(html);
+      setPdfPreviewWarnings(report.warnings);
+      setPdfPreviewDownloadUrl(target.generatedPdfUrl ?? null);
+      setPdfPreviewFilename(null);
+      setPdfPreviewDraftSnapshot(target);
+      setPdfPreviewCustomerSnapshot(cust);
+      setPdfPreviewHtml(report.html);
+      if (report.warnings.length > 0) {
+        showSnackbar(
+          `PDF Preview generated with ${report.warnings.length} service description warning${report.warnings.length === 1 ? '' : 's'}.`
+        );
+      }
     },
-    [draft, takeoff, priceBook, settings, resolveCustomerForDraft]
+    [draft, takeoff, priceBook, settings, resolveCustomerForDraft, showSnackbar]
   );
 
-  const closePdfPreview = useCallback(() => setPdfPreviewHtml(null), []);
+  const generateAndStoreEstimatePdf = useCallback(
+    async (docDraft?: EstimateDraft, docCustomer?: Customer | null) => {
+      const target = docDraft ?? pdfPreviewDraftSnapshot ?? draft;
+      const cust =
+        docCustomer !== undefined
+          ? docCustomer
+          : pdfPreviewCustomerSnapshot ?? resolveCustomerForDraft(target);
+      const estimateId = target.id != null ? String(target.id) : `draft_${Date.now()}`;
+      setIsGeneratingPdf(true);
+      try {
+        const response = await fetch(
+          `/api/estimates/${encodeURIComponent(estimateId)}/pdf`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              draft: target,
+              customer: cust,
+              settings,
+              priceBook,
+              showOwnerWarningsInHtml: true,
+            }),
+          }
+        );
+        const data = (await response.json()) as {
+          ok?: boolean;
+          error?: string;
+          pdfId?: string;
+          pdfRef?: string;
+          pdfUrl?: string;
+          htmlUrl?: string;
+          filename?: string;
+          generatedAt?: string;
+          warnings?: string[];
+        };
+        if (!response.ok || !data.ok || !data.pdfId || !data.pdfUrl || !data.pdfRef) {
+          throw new Error(data.error || 'Failed to generate estimate PDF.');
+        }
+
+        const warnings = Array.isArray(data.warnings) ? data.warnings : [];
+        setPdfPreviewWarnings(warnings);
+        setPdfPreviewDownloadUrl(data.pdfUrl);
+        setPdfPreviewFilename(data.filename ?? `${estimateId}.pdf`);
+
+        // Persist PDF reference onto active draft & saved proposal if matched
+        if (target.id != null) {
+          setDraft((prev) =>
+            prev.id === target.id
+              ? {
+                  ...prev,
+                  generatedPdfId: data.pdfId,
+                  generatedPdfUrl: data.pdfUrl,
+                  generatedPdfRef: data.pdfRef,
+                  generatedPdfAt: data.generatedAt,
+                }
+              : prev
+          );
+          setSavedProposals((prev) =>
+            prev.map((p) =>
+              p.id === target.id
+                ? {
+                    ...p,
+                    generatedPdfId: data.pdfId,
+                    generatedPdfUrl: data.pdfUrl,
+                    generatedPdfRef: data.pdfRef,
+                    generatedPdfAt: data.generatedAt,
+                  }
+                : p
+            )
+          );
+        }
+
+        showSnackbar(
+          warnings.length > 0
+            ? `Stored PDF ${data.filename ?? ''} (${warnings.length} description warning${warnings.length === 1 ? '' : 's'})`
+            : `Generated & stored official PDF (${data.filename ?? 'Ready'})`
+        );
+
+        return {
+          pdfId: data.pdfId,
+          pdfRef: data.pdfRef,
+          pdfUrl: data.pdfUrl,
+          htmlUrl: data.htmlUrl ?? '',
+          filename: data.filename ?? `${estimateId}.pdf`,
+          warnings,
+        };
+      } catch (err) {
+        showSnackbar(
+          err instanceof Error ? err.message : 'Unable to generate PDF on backend.'
+        );
+        return null;
+      } finally {
+        setIsGeneratingPdf(false);
+      }
+    },
+    [
+      draft,
+      pdfPreviewDraftSnapshot,
+      pdfPreviewCustomerSnapshot,
+      priceBook,
+      settings,
+      resolveCustomerForDraft,
+      showSnackbar,
+    ]
+  );
+
+  const closePdfPreview = useCallback(() => {
+    setPdfPreviewHtml(null);
+    setPdfPreviewWarnings([]);
+    setPdfPreviewDownloadUrl(null);
+    setPdfPreviewFilename(null);
+    setPdfPreviewDraftSnapshot(null);
+    setPdfPreviewCustomerSnapshot(null);
+  }, []);
 
   const printDocument = useCallback(
     (docDraft?: EstimateDraft, docCustomer?: Customer | null) => {
@@ -1200,7 +1401,16 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     (proposal: SavedProposal) => {
       try {
         const decoded = decodeEstimateDraftJson(proposal.payloadJson);
-        openPdfPreview({ ...decoded, id: proposal.id, docType: proposal.docType });
+        openPdfPreview({
+          ...decoded,
+          id: proposal.id,
+          docType: proposal.docType,
+          proposalStatus: proposal.status,
+          generatedPdfId: proposal.generatedPdfId ?? decoded.generatedPdfId,
+          generatedPdfUrl: proposal.generatedPdfUrl ?? decoded.generatedPdfUrl,
+          generatedPdfRef: proposal.generatedPdfRef ?? decoded.generatedPdfRef,
+          generatedPdfAt: proposal.generatedPdfAt ?? decoded.generatedPdfAt,
+        });
       } catch {
         showSnackbar('Could not build PDF for saved document.');
       }
@@ -1549,22 +1759,52 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const importPriceBookJson = useCallback(
     (jsonStr: string) => {
+      if (isVerifiedContractor && !canEditPriceBook) {
+        showSnackbar('Price Book import requires Owner / Administrator permission.');
+        return;
+      }
       const decoded = decodePriceBookBackupJson(jsonStr);
-      setPriceBook(decoded.items);
+      const linked = linkMasterDescriptionsToPriceBook(decoded.items, undefined, {
+        preserveOwnerEdits: true,
+      });
+      setPriceBook(linked.items);
       setCategories(decoded.categories);
       if (decoded.timeframes) setTimeframes(decoded.timeframes);
-      showSnackbar(`Imported ${decoded.items.length} Price Book items`);
+      showSnackbar(
+        `Imported ${linked.items.length} Price Book items (${linked.audit.descriptionsConnectedCount} descriptions linked)`
+      );
     },
-    [showSnackbar]
+    [isVerifiedContractor, canEditPriceBook, showSnackbar]
   );
 
   const resetPriceBookToSeed = useCallback(() => {
+    if (isVerifiedContractor && !canEditPriceBook) {
+      showSnackbar('Price Book reset requires Owner / Administrator permission.');
+      return;
+    }
     const seed = loadSeedPriceBook();
     setPriceBook(seed.items);
     setCategories(seed.categories);
     setTimeframes(loadSeedTimeframes());
-    showSnackbar('Restored default THDR Price Book & Timeframes');
-  }, [showSnackbar]);
+    showSnackbar('Restored default THDR Price Book & Timeframes (300 descriptions linked)');
+  }, [isVerifiedContractor, canEditPriceBook, showSnackbar]);
+
+  const relinkMasterDescriptions = useCallback(
+    (preserveOwnerEdits = true) => {
+      if (isVerifiedContractor && !canEditPriceBook) {
+        showSnackbar('Re-linking Master JSON descriptions requires Owner / Administrator permission.');
+        return;
+      }
+      const result = linkMasterDescriptionsToPriceBook(priceBook, undefined, {
+        preserveOwnerEdits,
+      });
+      setPriceBook(result.items);
+      showSnackbar(
+        `Linked ${result.audit.descriptionsConnectedCount}/${result.audit.totalPriceBookServices} Master JSON descriptions (approved pricing preserved)`
+      );
+    },
+    [priceBook, isVerifiedContractor, canEditPriceBook, showSnackbar]
+  );
 
   // Timeframes
   const addTimeframe = useCallback(
@@ -1883,7 +2123,12 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     clearSnackbar,
     pdfPreviewHtml,
     pdfPreviewTitle,
+    pdfPreviewWarnings,
+    pdfPreviewDownloadUrl,
+    pdfPreviewFilename,
+    isGeneratingPdf,
     openPdfPreview,
+    generateAndStoreEstimatePdf,
     closePdfPreview,
     printDocument,
     printSavedProposal,
@@ -1932,6 +2177,7 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     exportPriceBookJson,
     importPriceBookJson,
     resetPriceBookToSeed,
+    relinkMasterDescriptions,
     addTimeframe,
     updateTimeframe,
     deleteTimeframe,

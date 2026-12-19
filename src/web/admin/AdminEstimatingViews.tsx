@@ -8,7 +8,6 @@ import {
   Inbox,
   Plus,
   Printer,
-  Ruler,
   Search,
   Send,
   Share2,
@@ -18,9 +17,23 @@ import {
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
 import { useEstimator } from '../../context/EstimatorContext';
 import { EstimatorEngine } from '../../domain/estimatorEngine';
+import {
+  isEstimateIssued,
+  resolveLineItemDescription,
+  resolveServiceRecordById,
+} from '../../domain/serviceDescriptionRegistry';
 import { EstimatorScreen } from '../../screens/EstimatorScreen';
-import { QuoteRequestLead, QuoteRequestStatus } from '../../types/cloudModels';
-import { DocumentType, ProposalStatus, SavedProposal } from '../../types/models';
+import {
+  QuoteRequestLead,
+  QuoteRequestStatus,
+  SharedProposalServiceDetail,
+} from '../../types/cloudModels';
+import {
+  DocumentType,
+  ProposalStatus,
+  SavedProposal,
+  getEffectiveUnit,
+} from '../../types/models';
 
 export const AdminEstimatingHubSection: React.FC = () => {
   const { setAdminSection, setMode, quoteRequests } = useCloudPlatform();
@@ -29,7 +42,6 @@ export const AdminEstimatingHubSection: React.FC = () => {
     draft,
     takeoff,
     settings,
-    startNewEstimate,
     startNewProposal,
     loadSavedProposal,
   } = useEstimator();
@@ -59,16 +71,10 @@ export const AdminEstimatingHubSection: React.FC = () => {
           </div>
           <button
             type="button"
-            onClick={() =>
-              setAdminSection(
-                draft.docType === DocumentType.PROPOSAL ? 'proposal_builder' : 'estimate_builder'
-              )
-            }
+            onClick={() => setAdminSection('proposal_builder')}
             className="w-full py-2.5 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
           >
-            {draft.docType === DocumentType.PROPOSAL
-              ? 'Continue in Proposal Builder'
-              : 'Continue in Estimate Builder'}
+            Continue in Builder
           </button>
         </div>
 
@@ -80,40 +86,28 @@ export const AdminEstimatingHubSection: React.FC = () => {
             <div className="mt-2 grid grid-cols-2 gap-3">
               <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
                 <div className="font-mono text-xl font-extrabold text-slate-900 tabular-nums">
-                  {estCount}
-                </div>
-                <div className="text-xs text-slate-500">Estimates</div>
-              </div>
-              <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
-                <div className="font-mono text-xl font-extrabold text-slate-900 tabular-nums">
                   {propCount}
                 </div>
                 <div className="text-xs text-slate-500">Proposals</div>
               </div>
+              <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
+                <div className="font-mono text-xl font-extrabold text-slate-900 tabular-nums">
+                  {estCount}
+                </div>
+                <div className="text-xs text-slate-500">Estimates</div>
+              </div>
             </div>
           </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                startNewEstimate(null);
-                setAdminSection('estimate_builder');
-              }}
-              className="flex-1 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
-            >
-              + Estimate
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                startNewProposal(null);
-                setAdminSection('proposal_builder');
-              }}
-              className="flex-1 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer"
-            >
-              + Proposal
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              startNewProposal(null);
+              setAdminSection('proposal_builder');
+            }}
+            className="w-full py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+          >
+            + New Proposal
+          </button>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between space-y-4">
@@ -156,7 +150,7 @@ export const AdminEstimatingHubSection: React.FC = () => {
           </h3>
           <button
             type="button"
-            onClick={() => setAdminSection('saved_estimates')}
+            onClick={() => setAdminSection('proposals')}
             className="text-xs font-bold text-[#4DA3FF] hover:underline cursor-pointer"
           >
             Open Full Table
@@ -164,7 +158,7 @@ export const AdminEstimatingHubSection: React.FC = () => {
         </div>
         {savedProposals.length === 0 ? (
           <div className="p-8 text-center text-xs text-slate-500">
-            No saved documents yet. Create a new estimate or save one from the Field App.
+            No saved documents yet. Create a new proposal or save one from the Field App.
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
@@ -189,11 +183,7 @@ export const AdminEstimatingHubSection: React.FC = () => {
                     type="button"
                     onClick={() => {
                       loadSavedProposal(doc, false);
-                      setAdminSection(
-                        doc.docType === DocumentType.PROPOSAL
-                          ? 'proposal_builder'
-                          : 'estimate_builder'
-                      );
+                      setAdminSection('proposal_builder');
                     }}
                     className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
                   >
@@ -216,21 +206,20 @@ export const AdminEstimateBuilderSection: React.FC<{ modeDocType?: DocumentType 
     useCloudPlatform();
   const {
     draft,
+    priceBook,
     setDraftField,
     takeoff,
     settings,
     saveCurrentDocument,
     attachShareToken,
     openPdfPreview,
-    printDocument,
     showSnackbar,
   } = useEstimator();
 
   const [publishing, setPublishing] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  const effectiveDocType = modeDocType ?? draft.docType;
-  const isProposal = effectiveDocType === DocumentType.PROPOSAL;
+  const effectiveDocType = draft.docType ?? modeDocType ?? DocumentType.PROPOSAL;
   const cur = settings.currencySymbol || '$';
   const depositPct = Math.max(0, Math.min(100, parseFloat(draft.depositPercentText) || 0));
   const depositDue = Math.round(takeoff.grandTotal * (depositPct / 100) * 100) / 100;
@@ -250,13 +239,42 @@ export const AdminEstimateBuilderSection: React.FC<{ modeDocType?: DocumentType 
     setPublishing(true);
     try {
       const saved = saveCurrentDocument();
+      const issued = isEstimateIssued(draft);
       const roomSummaries = draft.rooms.map((r) => {
         const dims = EstimatorEngine.computeDimensions(r);
-        const roomTotal = r.services.reduce((sum, svc) => {
+        let roomTotal = 0;
+        const serviceDetails: SharedProposalServiceDetail[] = r.services.map((svc) => {
           const sel = r.serviceSelections[svc];
-          if (!sel) return sum;
-          return sum + Math.max(0, (sel.quantity || 0) * (sel.rate || 0));
-        }, 0);
+          const items = EstimatorEngine.pbItemsForService(svc, priceBook);
+          const chosen =
+            resolveServiceRecordById(sel?.selectedServiceId, priceBook) ??
+            items.find((it) => it.item === sel?.selectedPbItemName) ??
+            items[0] ??
+            null;
+          const unit = sel ? getEffectiveUnit(sel, chosen?.unit ?? 'EA') : chosen?.unit ?? 'EA';
+          const qty = sel?.quantity ?? 0;
+          const rate = sel?.rate ?? 0;
+          const lineTotal = Math.round(Math.max(0, qty * rate) * 100) / 100;
+          roomTotal += lineTotal;
+
+          const resolved = resolveLineItemDescription(sel, priceBook, {
+            isIssued: issued,
+            fallbackPbItem: chosen,
+            serviceLabel: svc,
+          });
+
+          return {
+            serviceId: resolved.serviceId,
+            serviceName: svc,
+            itemName: resolved.itemName || chosen?.item || svc,
+            description: resolved.pdfDescriptionEnabled ? resolved.description : '',
+            pdfDescriptionEnabled: resolved.pdfDescriptionEnabled,
+            quantity: qty,
+            unit,
+            rate,
+            lineTotal,
+          };
+        });
         return {
           name: r.name,
           side: r.side,
@@ -267,6 +285,7 @@ export const AdminEstimateBuilderSection: React.FC<{ modeDocType?: DocumentType 
                 ? `${r.fenceLF} LF`
                 : 'Standard scope',
           services: r.services,
+          serviceDetails,
           roomTotal: Math.round(roomTotal * 100) / 100,
         };
       });
@@ -316,16 +335,14 @@ export const AdminEstimateBuilderSection: React.FC<{ modeDocType?: DocumentType 
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
-  const activeDraftOverride =
-    draft.docType === effectiveDocType ? undefined : { ...draft, docType: effectiveDocType };
-
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-      {/* Left: Full Room & Service Takeoff Builder (existing battle-tested engine) */}
+      {/* Left: Full Room & Service Takeoff Builder (single authoritative save controls live in right panel) */}
       <div className="xl:col-span-8 bg-slate-950 rounded-2xl border border-slate-800 overflow-hidden">
         <EstimatorScreen
           modeDocType={effectiveDocType}
-          onOpenSavedList={() => setAdminSection(isProposal ? 'proposals' : 'saved_estimates')}
+          hideSummaryActions
+          onOpenSavedList={() => setAdminSection('proposals')}
         />
       </div>
 
@@ -366,7 +383,7 @@ export const AdminEstimateBuilderSection: React.FC<{ modeDocType?: DocumentType 
                 {EstimatorEngine.formatMoney(takeoff.grandTotal, cur)}
               </span>
             </div>
-            {isProposal && depositPct > 0 && (
+            {depositPct > 0 && (
               <div className="flex justify-between text-xs text-slate-500">
                 <span>Deposit Schedule ({depositPct}%)</span>
                 <span className="font-mono font-bold text-slate-800 tabular-nums">
@@ -393,101 +410,92 @@ export const AdminEstimateBuilderSection: React.FC<{ modeDocType?: DocumentType 
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => saveCurrentDocument(activeDraftOverride)}
-              className="py-2.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+              onClick={() => saveCurrentDocument()}
+              className="py-2.5 px-3 rounded-lg bg-[#0078FF] hover:brightness-110 text-white text-xs font-bold cursor-pointer"
             >
               Save to Cloud
             </button>
             <button
               type="button"
-              onClick={() => openPdfPreview(activeDraftOverride)}
-              className="py-2.5 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer"
+              onClick={() => openPdfPreview()}
+              className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer"
             >
-              Preview PDF
+              <Printer className="h-3.5 w-3.5" />
+              Print / PDF
             </button>
           </div>
+        </div>
+
+        {/* Client Proposal Share Portal Card */}
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+          <div className="flex items-center gap-2">
+            <Share2 className="h-4 w-4 text-[#4DA3FF]" />
+            <h3 className="text-sm font-extrabold text-slate-900">Client Proposal Share Link</h3>
+          </div>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Publish a clean, read-only client webpage so your customer can review room totals and
+            approve online—with internal labor costs hidden.
+          </p>
 
           <button
             type="button"
-            onClick={() => printDocument(activeDraftOverride)}
-            className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+            disabled={publishing}
+            onClick={() => void handlePublishShareLink()}
+            className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#0078FF] hover:brightness-110 disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
           >
-            <Printer className="h-3.5 w-3.5" />
-            Print Branded Document
+            <Send className="h-3.5 w-3.5" />
+            {publishing
+              ? 'Publishing Snapshot...'
+              : draft.shareToken
+                ? 'Update Published Client Link'
+                : 'Publish Shareable Client Link'}
           </button>
-        </div>
 
-        {/* Client Proposal Share Portal Card (Proposals only) */}
-        {isProposal && (
-          <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-            <div className="flex items-center gap-2">
-              <Share2 className="h-4 w-4 text-[#4DA3FF]" />
-              <h3 className="text-sm font-extrabold text-slate-900">Client Proposal Share Link</h3>
-            </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Publish a clean, read-only client webpage for this proposal so your customer can
-              review room totals and approve online—with internal labor costs hidden.
-            </p>
-
-            <button
-              type="button"
-              disabled={publishing}
-              onClick={() => void handlePublishShareLink()}
-              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
-            >
-              <Send className="h-3.5 w-3.5" />
-              {publishing
-                ? 'Publishing Snapshot...'
-                : draft.shareToken
-                  ? 'Update Published Client Link'
-                  : 'Publish Shareable Client Link'}
-            </button>
-
-            {draft.shareToken && (
-              <div className="space-y-2 pt-2 border-t border-slate-100">
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    readOnly
-                    value={shareUrl}
-                    className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-[11px] text-slate-700"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleCopyShareUrl}
-                    className="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer"
-                    title="Copy Link"
-                  >
-                    {copiedLink ? (
-                      <Check className="h-3.5 w-3.5 text-[#4DA3FF]" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                  </button>
-                </div>
+          {draft.shareToken && (
+            <div className="space-y-2 pt-2 border-t border-slate-100">
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  readOnly
+                  value={shareUrl}
+                  className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-[11px] text-slate-700"
+                />
                 <button
                   type="button"
-                  onClick={() => openClientProposal(draft.shareToken!)}
-                  className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 cursor-pointer"
+                  onClick={handleCopyShareUrl}
+                  className="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer"
+                  title="Copy Link"
                 >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  Open Client Proposal View
+                  {copiedLink ? (
+                    <Check className="h-3.5 w-3.5 text-[#4DA3FF]" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
                 </button>
               </div>
-            )}
-          </div>
-        )}
+              <button
+                type="button"
+                onClick={() => openClientProposal(draft.shareToken!)}
+                className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 cursor-pointer"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Open Client Proposal View
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
 };
 
-export const AdminDocumentsTableSection: React.FC<{ docType: DocumentType }> = ({ docType }) => {
+export const AdminDocumentsTableSection: React.FC<{ docType?: DocumentType | 'ALL' }> = ({
+  docType = 'ALL',
+}) => {
   const { setAdminSection, openClientProposal } = useCloudPlatform();
   const {
     savedProposals,
     settings,
-    startNewEstimate,
     startNewProposal,
     loadSavedProposal,
     deleteSavedProposal,
@@ -497,16 +505,17 @@ export const AdminDocumentsTableSection: React.FC<{ docType: DocumentType }> = (
   } = useEstimator();
 
   const [searchText, setSearchText] = useState('');
+  const [typeFilter, setTypeFilter] = useState<'all' | DocumentType>(
+    docType === 'ALL' ? 'all' : docType
+  );
   const [statusFilter, setStatusFilter] = useState<'all' | ProposalStatus>('all');
   const cur = settings.currencySymbol || '$';
-
-  const isProposal = docType === DocumentType.PROPOSAL;
 
   const rows = useMemo(() => {
     const q = searchText.trim().toLowerCase();
     return savedProposals.filter((p) => {
-      if (p.docType !== docType) return false;
-      if (isProposal && statusFilter !== 'all' && p.status !== statusFilter) return false;
+      if (typeFilter !== 'all' && p.docType !== typeFilter) return false;
+      if (statusFilter !== 'all' && p.status !== statusFilter) return false;
       if (!q) return true;
       return (
         p.project.toLowerCase().includes(q) ||
@@ -514,13 +523,13 @@ export const AdminDocumentsTableSection: React.FC<{ docType: DocumentType }> = (
         String(p.id).includes(q)
       );
     });
-  }, [savedProposals, docType, isProposal, statusFilter, searchText]);
+  }, [savedProposals, typeFilter, statusFilter, searchText]);
 
   const totalValue = rows.reduce((s, r) => s + (r.total || 0), 0);
 
   return (
     <div className="space-y-4">
-      {/* Filter & Action Toolbar */}
+      {/* Proposal-Flow Filter & Action Toolbar */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
           <div className="relative flex-1 max-w-xs">
@@ -529,29 +538,50 @@ export const AdminDocumentsTableSection: React.FC<{ docType: DocumentType }> = (
               type="text"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              placeholder={`Search ${isProposal ? 'proposals' : 'estimates'}...`}
+              placeholder="Search proposals & estimates..."
               className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-slate-900"
             />
           </div>
 
-          {isProposal && (
-            <div className="flex items-center rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs font-semibold">
-              {(['all', ...Object.values(ProposalStatus)] as const).map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setStatusFilter(st)}
-                  className={`px-2.5 py-1.5 rounded-md capitalize cursor-pointer ${
-                    statusFilter === st
-                      ? 'bg-white text-slate-900 shadow-xs font-bold'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  {st}
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="flex items-center rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs font-semibold">
+            {(
+              [
+                { key: 'all', label: 'All' },
+                { key: DocumentType.PROPOSAL, label: 'Proposals' },
+                { key: DocumentType.ESTIMATE, label: 'Estimates' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setTypeFilter(opt.key)}
+                className={`px-2.5 py-1.5 rounded-md cursor-pointer ${
+                  typeFilter === opt.key
+                    ? 'bg-white text-slate-900 shadow-xs font-bold'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs font-semibold">
+            {(['all', ...Object.values(ProposalStatus)] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`px-2.5 py-1.5 rounded-md capitalize cursor-pointer ${
+                  statusFilter === st
+                    ? 'bg-white text-slate-900 shadow-xs font-bold'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="flex items-center gap-3">
@@ -564,38 +594,27 @@ export const AdminDocumentsTableSection: React.FC<{ docType: DocumentType }> = (
           <button
             type="button"
             onClick={() => {
-              if (isProposal) {
-                startNewProposal(null);
-                setAdminSection('proposal_builder');
-              } else {
-                startNewEstimate(null);
-                setAdminSection('estimate_builder');
-              }
+              startNewProposal(null);
+              setAdminSection('proposal_builder');
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0078FF] hover:brightness-110 text-white text-xs font-bold cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
-            New {isProposal ? 'Proposal' : 'Estimate'}
+            New Proposal
           </button>
         </div>
       </div>
 
-      {/* High-Density Data Table */}
+      {/* High-Density Proposal-Flow Data Table */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         {rows.length === 0 ? (
           <div className="p-10 text-center space-y-2">
-            {isProposal ? (
-              <FileCheck2 className="h-8 w-8 text-slate-300 mx-auto" />
-            ) : (
-              <Ruler className="h-8 w-8 text-slate-300 mx-auto" />
-            )}
+            <FileCheck2 className="h-8 w-8 text-slate-300 mx-auto" />
             <div className="text-sm font-bold text-slate-800">
-              No {isProposal ? 'proposals' : 'saved estimates'} match your filter
+              No proposals or estimates match your filter
             </div>
             <p className="text-xs text-slate-500">
-              {isProposal
-                ? 'Create a new proposal here to get started.'
-                : 'Create a new estimate here or save one from the Field App.'}
+              Create a new proposal here or save one from the Field App.
             </p>
           </div>
         ) : (
@@ -605,22 +624,35 @@ export const AdminDocumentsTableSection: React.FC<{ docType: DocumentType }> = (
                 <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 font-bold uppercase tracking-wider">
                   <th className="py-2.5 px-4">ID</th>
                   <th className="py-2.5 px-3">Project &amp; Client</th>
+                  <th className="py-2.5 px-3">Type</th>
                   <th className="py-2.5 px-3">Date</th>
-                  {isProposal && <th className="py-2.5 px-3">Status</th>}
+                  <th className="py-2.5 px-3">Status</th>
                   <th className="py-2.5 px-3 text-right">Total</th>
                   <th className="py-2.5 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {rows.map((doc: SavedProposal) => (
-                  <tr key={doc.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="py-3 px-4 font-mono font-bold text-slate-500">#{doc.id}</td>
-                    <td className="py-3 px-3">
-                      <div className="font-bold text-slate-900">{doc.project}</div>
-                      <div className="text-slate-500">{doc.customer}</div>
-                    </td>
-                    <td className="py-3 px-3 font-mono text-slate-600">{doc.date}</td>
-                    {isProposal && (
+                {rows.map((doc: SavedProposal) => {
+                  const docIsProposal = doc.docType === DocumentType.PROPOSAL;
+                  return (
+                    <tr key={doc.id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="py-3 px-4 font-mono font-bold text-slate-500">#{doc.id}</td>
+                      <td className="py-3 px-3">
+                        <div className="font-bold text-slate-900">{doc.project}</div>
+                        <div className="text-slate-500">{doc.customer}</div>
+                      </td>
+                      <td className="py-3 px-3">
+                        <span
+                          className={`inline-flex px-2 py-0.5 rounded font-bold uppercase text-[10px] border ${
+                            docIsProposal
+                              ? 'bg-[#0078FF]/15 text-[#4DA3FF] border-[#0078FF]/45'
+                              : 'bg-slate-100 text-slate-700 border-slate-200'
+                          }`}
+                        >
+                          {docIsProposal ? 'Proposal' : 'Estimate'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 font-mono text-slate-600">{doc.date}</td>
                       <td className="py-3 px-3">
                         <select
                           value={doc.status}
@@ -636,61 +668,61 @@ export const AdminDocumentsTableSection: React.FC<{ docType: DocumentType }> = (
                           ))}
                         </select>
                       </td>
-                    )}
-                    <td className="py-3 px-3 text-right font-mono font-bold text-slate-900 tabular-nums">
-                      {EstimatorEngine.formatMoney(doc.total, cur)}
-                    </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap space-x-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          loadSavedProposal(doc, false);
-                          setAdminSection(isProposal ? 'proposal_builder' : 'estimate_builder');
-                        }}
-                        className="px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer"
-                      >
-                        Edit
-                      </button>
-                      {!isProposal && (
+                      <td className="py-3 px-3 text-right font-mono font-bold text-slate-900 tabular-nums">
+                        {EstimatorEngine.formatMoney(doc.total, cur)}
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap space-x-2">
                         <button
                           type="button"
                           onClick={() => {
-                            convertEstimateToProposal(doc, false);
+                            loadSavedProposal(doc, false);
                             setAdminSection('proposal_builder');
                           }}
-                          className="px-2.5 py-1 rounded border border-[#0078FF]/55 bg-[#0078FF]/15 hover:bg-[#0078FF]/15 text-[#4DA3FF] font-bold cursor-pointer"
+                          className="px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer"
                         >
-                          Convert to Proposal
+                          Edit
                         </button>
-                      )}
-                      {isProposal && doc.shareToken && (
+                        {!docIsProposal && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              convertEstimateToProposal(doc, false);
+                              setAdminSection('proposal_builder');
+                            }}
+                            className="px-2.5 py-1 rounded border border-[#0078FF]/55 bg-[#0078FF]/15 hover:bg-[#0078FF]/20 text-[#4DA3FF] font-bold cursor-pointer"
+                          >
+                            Convert
+                          </button>
+                        )}
+                        {doc.shareToken && (
+                          <button
+                            type="button"
+                            onClick={() => openClientProposal(doc.shareToken!)}
+                            className="px-2 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer"
+                          >
+                            Client Link
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => openClientProposal(doc.shareToken!)}
-                          className="px-2 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer"
+                          onClick={() => printSavedProposal(doc)}
+                          className="p-1 text-slate-500 hover:text-slate-900 cursor-pointer align-middle"
+                          title="PDF Preview"
                         >
-                          Client Link
+                          <FileText className="h-4 w-4 inline" />
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => printSavedProposal(doc)}
-                        className="p-1 text-slate-500 hover:text-slate-900 cursor-pointer align-middle"
-                        title="PDF Preview"
-                      >
-                        <FileText className="h-4 w-4 inline" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => deleteSavedProposal(doc.id)}
-                        className="p-1 text-slate-400 hover:text-[#E6E6E6] cursor-pointer align-middle"
-                        title="Delete"
-                      >
-                        <Trash2 className="h-4 w-4 inline" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                        <button
+                          type="button"
+                          onClick={() => deleteSavedProposal(doc.id)}
+                          className="p-1 text-slate-400 hover:text-[#E6E6E6] cursor-pointer align-middle"
+                          title="Delete"
+                        >
+                          <Trash2 className="h-4 w-4 inline" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -739,7 +771,7 @@ export const AdminLeadsSection: React.FC<{ onConvertNavigate?: () => void }> = (
     if (onConvertNavigate) {
       onConvertNavigate();
     } else {
-      setAdminSection('estimate_builder');
+      setAdminSection('proposal_builder');
     }
   };
 

@@ -197,8 +197,17 @@ export interface UnitPricePreset {
 
 export interface PriceBookItem {
   id: number;
+  serviceId?: string;
+  categoryId?: string;
+  subcategoryId?: string;
   category: string;
   item: string;
+  description?: string;
+  pdfDescriptionEnabled?: boolean;
+  active?: boolean;
+  updatedAt?: string;
+  descriptionStatus?: string;
+  unmatchedFlag?: boolean;
   unit: string;
   measurementBasis: string;
   marketSection: string;
@@ -314,7 +323,13 @@ export interface RoomDimensions {
 
 export interface RoomServiceSelection {
   serviceName: string;
+  selectedServiceId?: string;
   selectedPbItemName: string;
+  serviceDescriptionSnapshot?: string;
+  pdfDescriptionEnabledSnapshot?: boolean;
+  descriptionSnapshotAt?: string;
+  descriptionSnapshotLocked?: boolean;
+  missingDescriptionFlag?: boolean;
   overrideUnit: string;
   overrideMeasurementBasis: string;
   quantity: number;
@@ -332,7 +347,13 @@ export function createRoomServiceSelection(
 ): RoomServiceSelection {
   return {
     serviceName,
+    selectedServiceId: '',
     selectedPbItemName: '',
+    serviceDescriptionSnapshot: '',
+    pdfDescriptionEnabledSnapshot: true,
+    descriptionSnapshotAt: '',
+    descriptionSnapshotLocked: false,
+    missingDescriptionFlag: false,
     overrideUnit: '',
     overrideMeasurementBasis: '',
     quantity: 0,
@@ -387,6 +408,10 @@ export interface EstimateDraft {
   taxText: string;
   revisionNotes?: string;
   shareToken?: string;
+  generatedPdfId?: string;
+  generatedPdfUrl?: string;
+  generatedPdfRef?: string;
+  generatedPdfAt?: string;
 }
 
 export interface SavedProposal {
@@ -404,6 +429,10 @@ export interface SavedProposal {
   estimatedHours?: number;
   revisionNotes?: string;
   shareToken?: string;
+  generatedPdfId?: string;
+  generatedPdfUrl?: string;
+  generatedPdfRef?: string;
+  generatedPdfAt?: string;
 }
 
 export interface Customer {

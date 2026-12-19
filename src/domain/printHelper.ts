@@ -19,7 +19,36 @@ import {
   getEffectiveUnit,
 } from '../types/models';
 import { EstimatorEngine } from './estimatorEngine';
-import { DEFAULT_BRAND_PDF_HEADER } from './brandDefaults';
+const DEFAULT_BRAND_PDF_HEADER = '/assets/branding/thdr_pdf_blueprint_header.jpg';
+import {
+  isEstimateIssued,
+  resolveLineItemDescription,
+  resolveServiceRecordById,
+} from './serviceDescriptionRegistry';
+
+export interface ResolvedPdfLineDetail {
+  roomName: string;
+  serviceName: string;
+  itemName: string;
+  serviceId: string;
+  description: string;
+  pdfDescriptionEnabled: boolean;
+  quantity: number;
+  unit: string;
+  rate: number;
+  lineTotal: number;
+  source: 'snapshot' | 'live_service_id' | 'missing';
+  snapshotLocked: boolean;
+  warning?: string;
+}
+
+export interface EstimateHtmlReport {
+  html: string;
+  lineItemCount: number;
+  descriptionsIncludedCount: number;
+  warnings: string[];
+  resolvedLines: ResolvedPdfLineDetail[];
+}
 
 export interface ResolvedPdfPalette {
   primaryHex: string;
@@ -134,16 +163,18 @@ function buildCornerPatternSvg(color: string, topRight: boolean): string {
   return `<svg width='116' height='94' viewBox='0 0 116 94' fill='none' xmlns='http://www.w3.org/2000/svg'>${shapes}</svg>`;
 }
 
-export function buildEstimateHtml(
+export function buildEstimateHtmlWithReport(
   draft: EstimateDraft,
   takeoff: TakeoffResult,
   priceBook: PriceBookItem[],
   settings: AppSettings = DEFAULT_APP_SETTINGS,
-  customer: Customer | null = null
-): string {
+  customer: Customer | null = null,
+  options: { showOwnerWarnings?: boolean } = {}
+): EstimateHtmlReport {
   const pdfPalette = resolvePdfPalette(settings);
   const currency = settings.currencySymbol || '$';
   const isProposal = draft.docType === DocumentType.PROPOSAL;
+  const issued = isEstimateIssued(draft);
   const docWord = isProposal
     ? settings.pdfProposalTitle.trim() || 'PROPOSAL'
     : settings.pdfEstimateTitle.trim() || 'ESTIMATE';
@@ -181,26 +212,77 @@ export function buildEstimateHtml(
 
   let serviceRowsHtml = '';
   let rowCount = 0;
+  let descriptionsIncludedCount = 0;
+  const warnings: string[] = [];
+  const resolvedLines: ResolvedPdfLineDetail[] = [];
+
   for (const room of draft.rooms) {
+    const roomLabel = room.name.trim() || `${estimateSideLabel(room.side)} Area`;
     for (const svc of room.services) {
       rowCount++;
       const sel = room.serviceSelections[svc];
       const items = EstimatorEngine.pbItemsForService(svc, priceBook);
+      const chosenById = resolveServiceRecordById(sel?.selectedServiceId, priceBook);
       const chosen =
-        items.find((it) => it.item === sel?.selectedPbItemName) ?? items[0] ?? null;
+        chosenById ??
+        items.find((it) => it.item === sel?.selectedPbItemName) ??
+        items[0] ??
+        null;
       const unit = sel ? getEffectiveUnit(sel, chosen?.unit ?? 'EA') : chosen?.unit ?? 'EA';
       const qty = sel?.quantity ?? 0;
       const rate = sel?.rate ?? 0;
       const total = qty * rate;
+
+      const resolved = resolveLineItemDescription(sel, priceBook, {
+        isIssued: issued,
+        fallbackPbItem: chosen,
+        serviceLabel: svc,
+      });
+
+      if (resolved.warning) {
+        warnings.push(`${roomLabel} — ${svc}: ${resolved.warning}`);
+      }
+
+      const showDescription =
+        resolved.pdfDescriptionEnabled && resolved.description.trim().length > 0;
+      if (showDescription) {
+        descriptionsIncludedCount++;
+      }
+
+      resolvedLines.push({
+        roomName: roomLabel,
+        serviceName: svc,
+        itemName: resolved.itemName || chosen?.item || svc,
+        serviceId: resolved.serviceId,
+        description: showDescription ? resolved.description : '',
+        pdfDescriptionEnabled: resolved.pdfDescriptionEnabled,
+        quantity: qty,
+        unit,
+        rate,
+        lineTotal: total,
+        source: resolved.source,
+        snapshotLocked: resolved.snapshotLocked,
+        warning: resolved.warning,
+      });
+
       const subcatLine = sel?.selectedSubcategories?.length
         ? sel.selectedSubcategories.join(', ')
         : '';
       const scopeNotes = sel?.scopeNotes ?? '';
-      const roomLabel = room.name.trim() || `${estimateSideLabel(room.side)} Area`;
-      let itemDetail = `<strong>${esc(roomLabel)} — ${esc(svc)}</strong>`;
-      if (chosen) itemDetail += ` <span class='item-pb'>(${esc(chosen.item)})</span>`;
+      const displayItemName = resolved.itemName || chosen?.item || '';
+      const serviceIdTag = resolved.serviceId
+        ? ` <span class='item-sid'>[${esc(resolved.serviceId)}]</span>`
+        : '';
+
+      let itemDetail = `<div class='item-heading'><strong>${esc(roomLabel)} — ${esc(svc)}</strong>${displayItemName && displayItemName !== svc ? ` <span class='item-pb'>(${esc(displayItemName)})</span>` : ''}${serviceIdTag}</div>`;
+      if (showDescription) {
+        itemDetail += `<div class='item-service-desc'>${esc(resolved.description)}</div>`;
+      } else if (options.showOwnerWarnings && resolved.warning) {
+        itemDetail += `<div class='item-warning'>Owner Review: ${esc(resolved.warning)}</div>`;
+      }
       if (subcatLine) itemDetail += `<div class='item-note'>Scope: ${esc(subcatLine)}</div>`;
       if (scopeNotes) itemDetail += `<div class='item-note'>${esc(scopeNotes)}</div>`;
+
       serviceRowsHtml += `
         <tr>
           <td>${itemDetail}</td>
@@ -349,7 +431,7 @@ export function buildEstimateHtml(
     ? `linear-gradient(to bottom, #F8FBFF 0%, #F8FBFF 62%, ${pdfPalette.softGrayHex} 62%, ${pdfPalette.softGrayHex} 100%)`
     : '#FFFFFF';
 
-  return `<!DOCTYPE html>
+  const html = `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="UTF-8" />
@@ -414,8 +496,12 @@ export function buildEstimateHtml(
     .proj-sub { color: #2A4E7D; font-size: 11.5px; }
     .proj-rooms { display: flex; flex-direction: column; gap: 3px; }
     .proj-room-line { font-size: 11.5px; color: #0B1F3B; line-height: 1.35; }
+    .item-heading { font-size: 12px; color: #0B1F3B; line-height: 1.3; }
     .item-pb { color: #0052B8; font-size: 11px; font-weight: 600; }
-    .item-note { color: #2A4E7D; font-size: 11px; margin-top: 2px; }
+    .item-sid { color: #2A4E7D; font-family: 'Exo 2', sans-serif; font-size: 9.5px; font-weight: 700; letter-spacing: 0.4px; }
+    .item-service-desc { color: #1A3354; font-size: 11px; line-height: 1.42; margin-top: 3px; padding-left: 7px; border-left: 2.5px solid #0078FF; }
+    .item-warning { color: #0B1F3B; background: #E6E6E6; border-left: 3px solid #0078FF; padding: 3px 7px; margin-top: 4px; font-size: 10px; font-weight: 700; }
+    .item-note { color: #2A4E7D; font-size: 11px; margin-top: 3px; }
     .muted-cell { color: #2A4E7D; padding: 12px; }
     .center { text-align: center; }
     .right { text-align: right; }
@@ -502,6 +588,24 @@ export function buildEstimateHtml(
   </div>
 </body>
 </html>`;
+
+  return {
+    html,
+    lineItemCount: rowCount,
+    descriptionsIncludedCount,
+    warnings,
+    resolvedLines,
+  };
+}
+
+export function buildEstimateHtml(
+  draft: EstimateDraft,
+  takeoff: TakeoffResult,
+  priceBook: PriceBookItem[],
+  settings: AppSettings = DEFAULT_APP_SETTINGS,
+  customer: Customer | null = null
+): string {
+  return buildEstimateHtmlWithReport(draft, takeoff, priceBook, settings, customer).html;
 }
 
 export interface CustomerPreliminaryPdfPayload {
@@ -515,6 +619,9 @@ export interface CustomerPreliminaryPdfPayload {
   sideLabel: string;
   categoryLabel: string;
   subcategoryLabel: string;
+  matchedServiceId?: string;
+  serviceDescription?: string;
+  pdfDescriptionEnabled?: boolean;
   isFullRenovation: boolean;
   projectCondition?: string;
   projectDescription?: string;
@@ -661,7 +768,14 @@ export function buildCustomerPreliminaryEstimateHtml(
         </tr>
         <tr>
           <td class="key">${payload.isFullRenovation ? 'Project Type' : 'Selected Scope'}</td>
-          <td>${esc(payload.subcategoryLabel)}</td>
+          <td>
+            <strong>${esc(payload.subcategoryLabel)}</strong>${payload.matchedServiceId ? ` <span style="color:#2A4E7D;font-size:10px;font-weight:700;">[${esc(payload.matchedServiceId)}]</span>` : ''}
+            ${
+              payload.serviceDescription?.trim() && payload.pdfDescriptionEnabled !== false
+                ? `<div style="margin-top:5px;padding-left:8px;border-left:2.5px solid #0078FF;color:#1A3354;font-size:11.5px;line-height:1.45;">${esc(payload.serviceDescription.trim())}</div>`
+                : ''
+            }
+          </td>
         </tr>
         ${
           payload.projectCondition

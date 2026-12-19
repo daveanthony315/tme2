@@ -711,16 +711,17 @@ export const HomeScreen: React.FC = () => {
           <div
             className={
               isMobileViewport
-                ? 'grid grid-cols-2 gap-2.5'
-                : 'grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5'
+                ? 'grid grid-cols-1 gap-2.5'
+                : 'flex flex-wrap items-center gap-2.5'
             }
           >
-            <ThdrPrimaryButton orangeAccent onClick={() => startNewEstimate(null)}>
-              <Plus className="h-4 w-4" />
-              <span>New Estimate</span>
-            </ThdrPrimaryButton>
-            {!isCrewLight && (
-              <ThdrPrimaryButton onClick={() => startNewProposal(null)}>
+            {isCrewLight ? (
+              <ThdrPrimaryButton orangeAccent onClick={() => startNewEstimate(null)}>
+                <Plus className="h-4 w-4" />
+                <span>New Estimate</span>
+              </ThdrPrimaryButton>
+            ) : (
+              <ThdrPrimaryButton orangeAccent onClick={() => startNewProposal(null)}>
                 <FileCheck2 className="h-4 w-4" />
                 <span>New Proposal</span>
               </ThdrPrimaryButton>
@@ -729,9 +730,7 @@ export const HomeScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void syncLocalDataToCloud()}
-                className={`${
-                  isMobileViewport ? 'col-span-2' : 'col-span-2 sm:col-span-1'
-                } inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[8px] border px-4 py-2 font-nav-thdr text-xs font-semibold whitespace-nowrap transition-colors hover:border-[#0078FF] cursor-pointer`}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[8px] border px-4 py-2 font-nav-thdr text-xs font-semibold whitespace-nowrap transition-colors hover:border-[#0078FF] cursor-pointer"
                 style={{
                   backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.72),
                   borderColor: palette.outline,
@@ -776,7 +775,10 @@ export const HomeScreen: React.FC = () => {
                     </span>
                   </div>
                 </div>
-                <ThdrPrimaryButton orangeAccent onClick={() => setRoute('estimator')}>
+                <ThdrPrimaryButton
+                  orangeAccent
+                  onClick={() => setRoute(isCrewLight ? 'estimator' : 'proposal_builder')}
+                >
                   <span>Resume {documentTypeTitle(draft.docType)}</span>
                   <ArrowRight className="h-4 w-4" />
                 </ThdrPrimaryButton>
@@ -809,7 +811,7 @@ export const HomeScreen: React.FC = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setRoute('saved_estimates')}
+                  onClick={() => setRoute(isCrewLight ? 'saved_estimates' : 'proposals')}
                   className="inline-flex items-center gap-1 font-nav-thdr text-xs font-semibold whitespace-nowrap hover:underline cursor-pointer text-[#4DA3FF]"
                 >
                   <span>View All</span>
@@ -823,11 +825,16 @@ export const HomeScreen: React.FC = () => {
                     className="h-8 w-8 mx-auto opacity-65"
                     style={{ color: palette.brandHighlight }}
                   />
-                  <div className="text-sm font-bold text-white">No estimates saved yet</div>
+                  <div className="text-sm font-bold text-white">No proposals or estimates saved yet</div>
                   <div className="pt-1">
-                    <ThdrPrimaryButton orangeAccent onClick={() => startNewEstimate(null)}>
+                    <ThdrPrimaryButton
+                      orangeAccent
+                      onClick={() =>
+                        isCrewLight ? startNewEstimate(null) : startNewProposal(null)
+                      }
+                    >
                       <FilePlus2 className="h-4 w-4" />
-                      <span>Create First Estimate</span>
+                      <span>{isCrewLight ? 'Create First Estimate' : 'Create First Proposal'}</span>
                     </ThdrPrimaryButton>
                   </div>
                 </div>

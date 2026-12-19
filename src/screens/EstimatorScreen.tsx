@@ -30,8 +30,10 @@ import { EstimatorEngine } from '../domain/estimatorEngine';
 
 export const EstimatorScreen: React.FC<{
   modeDocType?: DocumentType;
+  restrictToEstimate?: boolean;
+  hideSummaryActions?: boolean;
   onOpenSavedList?: () => void;
-}> = ({ modeDocType, onOpenSavedList }) => {
+}> = ({ modeDocType, restrictToEstimate = false, hideSummaryActions = false, onOpenSavedList }) => {
   const {
     draft,
     takeoff,
@@ -51,7 +53,9 @@ export const EstimatorScreen: React.FC<{
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedSubcategories, setSelectedSubcategories] = useState<Record<string, string[]>>({});
 
-  const effectiveDocType = modeDocType ?? draft.docType;
+  const effectiveDocType = restrictToEstimate
+    ? DocumentType.ESTIMATE
+    : (draft.docType ?? modeDocType ?? DocumentType.PROPOSAL);
   const isProposal = effectiveDocType === DocumentType.PROPOSAL;
 
   const sideCategories = useMemo(() => {
@@ -145,6 +149,7 @@ export const EstimatorScreen: React.FC<{
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 sm:px-5 pb-24 md:pb-8">
       <EstimatorDocumentHeaderSection
         modeDocType={effectiveDocType}
+        restrictToEstimate={restrictToEstimate}
         onOpenSavedList={onOpenSavedList}
       />
 
@@ -575,7 +580,7 @@ export const EstimatorScreen: React.FC<{
             >
               {EstimatorEngine.formatMoney(takeoff.grandTotal, settings.currencySymbol)}
             </div>
-            {isProposal && (
+            {!restrictToEstimate && depositPct > 0 && (
               <div className="mt-1 text-xs font-bold" style={{ color: palette.headerMuted }}>
                 Deposit Due ({EstimatorEngine.formatQty(depositPct)}%):{' '}
                 <span className="font-mono-num text-white">
@@ -585,39 +590,41 @@ export const EstimatorScreen: React.FC<{
             )}
           </div>
 
-          <div className="flex flex-wrap gap-2.5">
-            <ThdrPrimaryButton
-              orangeAccent={isProposal}
-              onClick={() =>
-                saveCurrentDocument(
-                  draft.docType === effectiveDocType
-                    ? undefined
-                    : { ...draft, docType: effectiveDocType }
-                )
-              }
-            >
-              <Save className="h-4 w-4" />
-              <span>Save {documentTypeTitle(effectiveDocType)}</span>
-            </ThdrPrimaryButton>
-            <button
-              type="button"
-              onClick={() =>
-                openPdfPreview(
-                  draft.docType === effectiveDocType
-                    ? undefined
-                    : { ...draft, docType: effectiveDocType }
-                )
-              }
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold text-white transition-all hover:border-[#4DA3FF] cursor-pointer"
-              style={{
-                backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.9),
-                borderColor: palette.outline,
-              }}
-            >
-              <Printer className="h-4 w-4" />
-              <span>Print / Save PDF</span>
-            </button>
-          </div>
+          {!hideSummaryActions && (
+            <div className="flex flex-wrap gap-2.5">
+              <ThdrPrimaryButton
+                orangeAccent={isProposal}
+                onClick={() =>
+                  saveCurrentDocument(
+                    draft.docType === effectiveDocType
+                      ? undefined
+                      : { ...draft, docType: effectiveDocType }
+                  )
+                }
+              >
+                <Save className="h-4 w-4" />
+                <span>Save {documentTypeTitle(effectiveDocType)}</span>
+              </ThdrPrimaryButton>
+              <button
+                type="button"
+                onClick={() =>
+                  openPdfPreview(
+                    draft.docType === effectiveDocType
+                      ? undefined
+                      : { ...draft, docType: effectiveDocType }
+                  )
+                }
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold text-white transition-all hover:border-[#4DA3FF] cursor-pointer"
+                style={{
+                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.9),
+                  borderColor: palette.outline,
+                }}
+              >
+                <Printer className="h-4 w-4" />
+                <span>Print / Save PDF</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Discount & Tax Controls */}

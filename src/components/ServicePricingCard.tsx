@@ -24,12 +24,18 @@ import {
   pricingUnitCategoryFromUnit,
 } from '../types/models';
 import { EstimatorEngine } from '../domain/estimatorEngine';
+import {
+  isEstimateIssued,
+  resolveLineItemDescription,
+  resolveServiceRecordById,
+} from '../domain/serviceDescriptionRegistry';
 
 export const ServicePricingCard: React.FC<{
   room: EstimateRoom;
   service: string;
 }> = ({ room, service }) => {
   const {
+    draft,
     priceBook,
     palette,
     settings,
@@ -42,7 +48,16 @@ export const ServicePricingCard: React.FC<{
 
   const pbItems = EstimatorEngine.pbItemsForService(service, priceBook);
   const sel = room.serviceSelections[service] ?? createRoomServiceSelection(service);
-  const chosen = pbItems.find((it) => it.item === sel.selectedPbItemName) ?? pbItems[0] ?? null;
+  const chosen =
+    resolveServiceRecordById(sel.selectedServiceId, priceBook) ??
+    pbItems.find((it) => it.item === sel.selectedPbItemName) ??
+    pbItems[0] ??
+    null;
+  const resolvedDesc = resolveLineItemDescription(sel, priceBook, {
+    isIssued: isEstimateIssued(draft),
+    fallbackPbItem: chosen,
+    serviceLabel: service,
+  });
   const effectiveUnit = getEffectiveUnit(sel, chosen?.unit ?? 'EA');
   const unitCategory = pricingUnitCategoryFromUnit(effectiveUnit);
   const validBases = measurementBasisOptionsForUnit(effectiveUnit);
@@ -53,12 +68,22 @@ export const ServicePricingCard: React.FC<{
   const lineTotal = sel.quantity * sel.rate;
   const serviceDef = EstimateCatalog.SERVICE_DEFINITIONS[service];
 
-  const handleSelectPbItem = (itemName: string) => {
-    const nextItem = pbItems.find((it) => it.item === itemName) ?? null;
+  const handleSelectPbItem = (selectedKey: string) => {
+    const nextItem =
+      pbItems.find((it) => (it.serviceId && it.serviceId === selectedKey) || it.item === selectedKey) ??
+      null;
     if (!nextItem) return;
+    const nextDesc = (nextItem.description ?? '').trim();
+    const nextSid = (nextItem.serviceId ?? '').trim();
     updateRoomServiceSelection(room.id, service, (current) => ({
       ...current,
       selectedPbItemName: nextItem.item,
+      selectedServiceId: nextSid,
+      serviceDescriptionSnapshot: nextDesc,
+      pdfDescriptionEnabledSnapshot: nextItem.pdfDescriptionEnabled !== false,
+      descriptionSnapshotAt: new Date().toISOString(),
+      descriptionSnapshotLocked: false,
+      missingDescriptionFlag: !nextDesc || !nextSid,
       overrideUnit: '',
       overrideMeasurementBasis: '',
       rate: EstimatorEngine.defaultRateForUnit(nextItem, nextItem.unit),
@@ -160,15 +185,6 @@ export const ServicePricingCard: React.FC<{
           >
             {EstimatorEngine.formatMoney(lineTotal, settings.currencySymbol)}
           </div>
-          <button
-            type="button"
-            onClick={() => toggleRoomService(room.id, service)}
-            title={`Remove ${service}`}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg cursor-pointer hover:brightness-95"
-            style={{ backgroundColor: palette.dangerBg, color: palette.danger }}
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
         </div>
       </div>
 
@@ -177,10 +193,10 @@ export const ServicePricingCard: React.FC<{
         <div className="mt-3">
           <ThdrDropdownField
             label="Price Book Rate Item"
-            value={chosen?.item ?? ''}
+            value={chosen?.serviceId || chosen?.item || ''}
             options={pbItems.map((it) => ({
-              value: it.item,
-              label: `${it.item} (${EstimatorEngine.formatMoney(it.benchmarkUnitPrice, settings.currencySymbol)} / ${it.unit})`,
+              value: it.serviceId || it.item,
+              label: `${it.serviceId ? `[${it.serviceId}] ` : ''}${it.item} (${EstimatorEngine.formatMoney(it.benchmarkUnitPrice, settings.currencySymbol)} / ${it.unit})`,
             }))}
             onChange={handleSelectPbItem}
           />
@@ -197,6 +213,81 @@ export const ServicePricingCard: React.FC<{
           manual rate below.
         </div>
       )}
+
+      {/* Linked Customer-Facing Service Description Preview (auto-updates by service_id) */}
+      <div
+        className="mt-3 rounded-[8px] border p-2.5"
+        style={{
+          backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.7),
+          borderColor: resolvedDesc.warning ? palette.primary : palette.outlineSubtle,
+          borderLeft: `3px solid ${palette.primary}`,
+        }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className="text-[10px] font-extrabold uppercase tracking-wider"
+              style={{ color: palette.brandHighlight }}
+            >
+              PDF Service Description
+            </span>
+            {resolvedDesc.serviceId && (
+              <span
+                className="rounded px-1.5 py-0.5 text-[10px] font-mono-num font-bold"
+                style={{
+                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.primary, 0.2),
+                  color: '#FFFFFF',
+                }}
+              >
+                ID {resolvedDesc.serviceId}
+              </span>
+            )}
+            {resolvedDesc.snapshotLocked && (
+              <span
+                className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase"
+                style={{
+                  backgroundColor: ColorHexCodec.hexWithAlpha('#E6E6E6', 0.16),
+                  color: '#E6E6E6',
+                }}
+              >
+                Snapshot Locked
+              </span>
+            )}
+          </div>
+          <span
+            className="text-[10px] font-bold uppercase"
+            style={{
+              color: resolvedDesc.pdfDescriptionEnabled ? palette.brandHighlight : palette.textMuted,
+            }}
+          >
+            {resolvedDesc.pdfDescriptionEnabled ? 'PDF: Enabled' : 'PDF: Hidden'}
+          </span>
+        </div>
+
+        {resolvedDesc.description ? (
+          <p className="text-xs leading-relaxed" style={{ color: palette.textPrimary }}>
+            {resolvedDesc.description}
+          </p>
+        ) : (
+          <p className="text-xs font-semibold leading-relaxed" style={{ color: '#E6E6E6' }}>
+            {resolvedDesc.warning ||
+              'Missing customer-facing description for this service. Review in Price Book before issuing PDF.'}
+          </p>
+        )}
+
+        {resolvedDesc.warning && resolvedDesc.description && (
+          <div
+            className="mt-1.5 rounded px-2 py-1 text-[11px] font-semibold border"
+            style={{
+              backgroundColor: ColorHexCodec.hexWithAlpha('#0078FF', 0.14),
+              borderColor: ColorHexCodec.hexWithAlpha('#0078FF', 0.45),
+              color: '#FFFFFF',
+            }}
+          >
+            Owner Review: {resolvedDesc.warning}
+          </div>
+        )}
+      </div>
 
       {/* Pricing Unit Category Pills */}
       <div className="mt-3">
@@ -384,22 +475,46 @@ export const ServicePricingCard: React.FC<{
                 );
               })}
 
-            <ThdrTextField
-              label="Service Scope Notes (printed on PDF)"
-              value={sel.scopeNotes}
-              onChange={(v) =>
-                updateRoomServiceSelection(room.id, service, (current) => ({
-                  ...current,
-                  scopeNotes: v,
-                }))
-              }
-              placeholder="Special prep, exclusions, finish notes..."
-              multiline
-              rows={2}
-            />
           </div>
           );
         })()}
+      </div>
+
+      {/* Service Scope Notes & Secondary Delete at Bottom of Card */}
+      <div
+        className="mt-3 pt-3 border-t flex flex-col gap-2.5"
+        style={{ borderColor: palette.outlineSubtle }}
+      >
+        <ThdrTextField
+          label="Service Scope Notes (printed on PDF)"
+          value={sel.scopeNotes}
+          onChange={(v) =>
+            updateRoomServiceSelection(room.id, service, (current) => ({
+              ...current,
+              scopeNotes: v,
+            }))
+          }
+          placeholder="Special prep, exclusions, finish notes..."
+          multiline
+          rows={2}
+        />
+
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => toggleRoomService(room.id, service)}
+            title={`Remove ${service}`}
+            className="inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold cursor-pointer transition-all hover:brightness-110 active:scale-[0.99]"
+            style={{
+              backgroundColor: palette.dangerBg,
+              borderColor: ColorHexCodec.hexWithAlpha(palette.danger, 0.4),
+              color: palette.danger,
+            }}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            <span>Remove {service}</span>
+          </button>
+        </div>
       </div>
     </ThdrSubCard>
   );

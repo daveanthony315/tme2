@@ -586,6 +586,9 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
       sideLabel: input.side === 'exterior' ? 'Exterior' : 'Interior',
       categoryLabel: estimate.categoryLabel,
       subcategoryLabel: estimate.subcategoryLabel,
+      matchedServiceId: estimate.matchedServiceId || undefined,
+      serviceDescription: estimate.serviceDescription || undefined,
+      pdfDescriptionEnabled: estimate.pdfDescriptionEnabled,
       isFullRenovation: estimate.isFullRenovation,
       projectCondition: estimate.isFullRenovation ? input.projectCondition : undefined,
       projectDescription: input.projectDescription.trim() || undefined,
@@ -2579,6 +2582,21 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
 
               {/* Summary Table */}
               <div className="rounded-[10px] border border-[#2A4E7D] bg-[#10284B]/72 p-4 space-y-2.5 text-xs">
+                {estimate.serviceDescription && estimate.pdfDescriptionEnabled && (
+                  <div className="pb-2.5 border-b border-[#2A4E7D]">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="font-bold uppercase tracking-wider text-[10px] text-[#4DA3FF]">
+                        Scope Description
+                      </span>
+                      {estimate.matchedServiceId && (
+                        <span className="font-mono text-[10px] text-[#E6E6E6]/75">
+                          ID {estimate.matchedServiceId}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[#E6E6E6] leading-relaxed">{estimate.serviceDescription}</p>
+                  </div>
+                )}
                 <div className="flex justify-between gap-2">
                   <span className="font-bold text-[#E6E6E6]">Measurements</span>
                   <span className="text-right font-semibold text-white">
@@ -2777,6 +2795,11 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                   {estimate.subcategoryLabel}
                 </span>
               </div>
+              {estimate.serviceDescription && estimate.pdfDescriptionEnabled && (
+                <div className="mt-2 rounded-[8px] border border-[#2A4E7D] border-l-[3px] border-l-[#0078FF] bg-[#08172E]/85 p-2.5 text-[11px] text-[#E6E6E6]/90 leading-relaxed">
+                  {estimate.serviceDescription}
+                </div>
+              )}
             </div>
 
             {/* Calculated Areas / Quantities by Distinct Unit */}

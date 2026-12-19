@@ -53,7 +53,7 @@ export const AdminCustomersSection: React.FC = () => {
     settings,
     saveCustomer,
     deleteCustomer,
-    startNewEstimate,
+    startNewProposal,
   } = useEstimator();
 
   const [search, setSearch] = useState('');
@@ -224,12 +224,12 @@ export const AdminCustomersSection: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => {
-                            startNewEstimate(cust);
-                            setAdminSection('estimate_builder');
+                            startNewProposal(cust);
+                            setAdminSection('proposal_builder');
                           }}
                           className="px-2.5 py-1.5 rounded bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer"
                         >
-                          New Estimate
+                          New Proposal
                         </button>
                         <button
                           type="button"

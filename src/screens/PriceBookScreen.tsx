@@ -13,6 +13,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useEstimator } from '../context/EstimatorContext';
+import { useCloudPlatform } from '../context/CloudPlatformContext';
 import {
   ConfirmActionDialog,
   SelectablePill,
@@ -35,8 +36,11 @@ import {
 } from '../types/models';
 import { downloadTextFile, readFileAsText } from '../domain/codec';
 import { EstimatorEngine } from '../domain/estimatorEngine';
+import { auditCurrentPriceBookDescriptions } from '../domain/serviceDescriptionRegistry';
 
 export const PriceBookScreen: React.FC = () => {
+  const { isVerifiedContractor, canEditPriceBook } = useCloudPlatform();
+  const isReadOnly = isVerifiedContractor && !canEditPriceBook;
   const {
     priceBook,
     categories,
@@ -60,11 +64,15 @@ export const PriceBookScreen: React.FC = () => {
     exportPriceBookJson,
     importPriceBookJson,
     resetPriceBookToSeed,
+    relinkMasterDescriptions,
     addTimeframe,
     updateTimeframe,
     deleteTimeframe,
     showSnackbar,
   } = useEstimator();
+
+  const [auditOpen, setAuditOpen] = useState(false);
+  const descAudit = useMemo(() => auditCurrentPriceBookDescriptions(priceBook), [priceBook]);
 
   const [openCategory, setOpenCategory] = useState<string | null>(null);
   const [bulkOpenFor, setBulkOpenFor] = useState<string | null>(null);
@@ -118,7 +126,9 @@ export const PriceBookScreen: React.FC = () => {
         it.item.toLowerCase().includes(q) ||
         it.category.toLowerCase().includes(q) ||
         it.unit.toLowerCase().includes(q) ||
-        it.scopeNotes.toLowerCase().includes(q)
+        it.scopeNotes.toLowerCase().includes(q) ||
+        (it.serviceId ?? '').toLowerCase().includes(q) ||
+        (it.description ?? '').toLowerCase().includes(q)
       );
     });
   }, [priceBook, pbSearch, pbCategoryFilter]);
@@ -286,14 +296,18 @@ export const PriceBookScreen: React.FC = () => {
             <Download className="h-4 w-4" />
             <span>Export JSON Backup</span>
           </ThdrSecondaryButton>
-          <ThdrSecondaryButton onClick={() => fileInputRef.current?.click()}>
-            <Upload className="h-4 w-4" />
-            <span>Import JSON Backup</span>
-          </ThdrSecondaryButton>
-          <ThdrSecondaryButton onClick={() => setConfirmResetSeed(true)}>
-            <RotateCcw className="h-4 w-4" />
-            <span>Reset Default Seed</span>
-          </ThdrSecondaryButton>
+          {!isReadOnly && (
+            <>
+              <ThdrSecondaryButton onClick={() => fileInputRef.current?.click()}>
+                <Upload className="h-4 w-4" />
+                <span>Import JSON Backup</span>
+              </ThdrSecondaryButton>
+              <ThdrSecondaryButton onClick={() => setConfirmResetSeed(true)}>
+                <RotateCcw className="h-4 w-4" />
+                <span>Reset Default Seed</span>
+              </ThdrSecondaryButton>
+            </>
+          )}
           <input
             ref={fileInputRef}
             type="file"
@@ -302,6 +316,139 @@ export const PriceBookScreen: React.FC = () => {
             onChange={handleImportFile}
           />
         </div>
+      </ThdrCard>
+
+      {/* Master JSON Service Descriptions & Integrity Audit Panel */}
+      <ThdrCard>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setAuditOpen((p) => !p)}
+            className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
+          >
+            <div className="min-w-0">
+              <div className="text-sm sm:text-base font-extrabold">
+                Service Description &amp; Master JSON Integrity
+              </div>
+              <div className="text-xs mt-0.5" style={{ color: palette.textMuted }}>
+                {descAudit.matchedServicesCount}/{descAudit.totalPriceBookServices} matched by{' '}
+                <span className="font-mono-num">service_id</span> ·{' '}
+                {descAudit.descriptionsConnectedCount} descriptions connected · Approved pricing preserved
+              </div>
+            </div>
+            {auditOpen ? (
+              <ChevronUp className="h-4 w-4 shrink-0" style={{ color: palette.brandHighlight }} />
+            ) : (
+              <ChevronDown className="h-4 w-4 shrink-0" style={{ color: palette.brandHighlight }} />
+            )}
+          </button>
+          {!isReadOnly && (
+            <ThdrSecondaryButton
+              className="!min-h-[36px] !px-3 !text-xs"
+              onClick={() => relinkMasterDescriptions(true)}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Re-Link Master JSON</span>
+            </ThdrSecondaryButton>
+          )}
+        </div>
+
+        {auditOpen && (
+          <div
+            className="mt-3 pt-3 border-t space-y-3 text-xs"
+            style={{ borderColor: palette.outlineSubtle }}
+          >
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div
+                className="rounded-[8px] border p-2.5"
+                style={{ borderColor: palette.outlineSubtle, backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.55) }}
+              >
+                <div className="text-[10px] font-bold uppercase" style={{ color: palette.textMuted }}>
+                  Matched Services
+                </div>
+                <div className="text-lg font-extrabold font-mono-num" style={{ color: palette.brandHighlight }}>
+                  {descAudit.matchedServicesCount} / {descAudit.totalPriceBookServices}
+                </div>
+              </div>
+              <div
+                className="rounded-[8px] border p-2.5"
+                style={{ borderColor: palette.outlineSubtle, backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.55) }}
+              >
+                <div className="text-[10px] font-bold uppercase" style={{ color: palette.textMuted }}>
+                  Connected Descriptions
+                </div>
+                <div className="text-lg font-extrabold font-mono-num" style={{ color: palette.brandHighlight }}>
+                  {descAudit.descriptionsConnectedCount}
+                </div>
+              </div>
+              <div
+                className="rounded-[8px] border p-2.5"
+                style={{ borderColor: palette.outlineSubtle, backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.55) }}
+              >
+                <div className="text-[10px] font-bold uppercase" style={{ color: palette.textMuted }}>
+                  Missing / Unmatched
+                </div>
+                <div className="text-lg font-extrabold font-mono-num" style={{ color: '#FFFFFF' }}>
+                  {descAudit.missingDescriptionServiceIds.length} / {descAudit.unmatchedServicesCount}
+                </div>
+              </div>
+              <div
+                className="rounded-[8px] border p-2.5"
+                style={{ borderColor: palette.outlineSubtle, backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.55) }}
+              >
+                <div className="text-[10px] font-bold uppercase" style={{ color: palette.textMuted }}>
+                  Shared Text Groups
+                </div>
+                <div className="text-lg font-extrabold font-mono-num" style={{ color: '#FFFFFF' }}>
+                  {descAudit.duplicateDescriptionGroupsCount}
+                </div>
+              </div>
+            </div>
+
+            {descAudit.unmatchedServiceKeys.length > 0 && (
+              <div
+                className="rounded-[8px] border p-2.5"
+                style={{
+                  borderColor: palette.primary,
+                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.primary, 0.14),
+                }}
+              >
+                <div className="font-extrabold uppercase tracking-wider text-[11px] mb-1">
+                  Unmatched Services Flagged for Owner Review ({descAudit.unmatchedServiceKeys.length})
+                </div>
+                <div style={{ color: '#E6E6E6' }}>
+                  {descAudit.unmatchedServiceKeys.join(', ')}
+                </div>
+              </div>
+            )}
+
+            {descAudit.duplicateDescriptionGroups.length > 0 && (
+              <div
+                className="rounded-[8px] border p-2.5 space-y-1.5"
+                style={{
+                  borderColor: palette.outlineSubtle,
+                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.55),
+                }}
+              >
+                <div className="font-extrabold uppercase tracking-wider text-[11px]" style={{ color: palette.brandHighlight }}>
+                  Shared Description Wording in Master Draft ({descAudit.duplicateDescriptionGroupsCount} groups · {descAudit.duplicateDescriptionItemsCount} services)
+                </div>
+                <div className="text-[11px]" style={{ color: palette.textMuted }}>
+                  Each service has a unique service_id; these groups share identical template wording in the uploaded review draft and can be customized individually per item below.
+                </div>
+                <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
+                  {descAudit.duplicateDescriptionGroups.map((g, idx) => (
+                    <div key={idx} className="text-[11px] border-t pt-1" style={{ borderColor: palette.outlineSubtle }}>
+                      <strong className="font-mono-num">{g.count} services</strong> ({g.serviceIds.slice(0, 4).join(', ')}
+                      {g.serviceIds.length > 4 ? ` +${g.serviceIds.length - 4} more` : ''}):{' '}
+                      <span style={{ color: palette.textMuted }}>{g.description}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </ThdrCard>
 
       {/* Collapsible Category Accordions */}
@@ -482,6 +629,7 @@ export const PriceBookScreen: React.FC = () => {
                         key={item.id}
                         item={item}
                         viewMode={pbViewMode}
+                        readOnly={isReadOnly}
                         onUpdate={updatePriceBookItem}
                         onDelete={deletePriceBookItem}
                       />

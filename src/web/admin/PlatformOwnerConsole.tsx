@@ -15,7 +15,6 @@ import {
   Database,
   ExternalLink,
   FileCheck2,
-  FileSpreadsheet,
   FileText,
   Globe,
   HardHat,
@@ -33,7 +32,6 @@ import {
   PanelLeftOpen,
   Plus,
   RefreshCw,
-  Ruler,
   Search,
   Server,
   Settings,
@@ -132,9 +130,7 @@ const OWNER_NAV_GROUPS: {
     label: 'Operations & Estimating',
     items: [
       { id: 'ops_dashboard', label: 'Business Dashboard', icon: LayoutDashboard },
-      { id: 'ops_estimate_builder', label: 'Estimate Builder', icon: Ruler },
-      { id: 'ops_saved_estimates', label: 'Saved Estimates', icon: FileSpreadsheet },
-      { id: 'ops_proposals', label: 'Proposals', icon: FileCheck2 },
+      { id: 'ops_proposals', label: 'Estimates & Proposals', icon: FileCheck2 },
       { id: 'ops_leads', label: 'Website Leads', icon: Inbox },
       { id: 'ops_price_book', label: 'Price Book', icon: BookOpen },
       { id: 'ops_customers', label: 'Customers CRM', icon: Users },
@@ -166,11 +162,11 @@ const SECTION_LABELS: Record<PlatformOwnerSection, string> = {
   field_full: 'Field App (Full Edition)',
   field_light: 'Field App (Employee Light)',
   ops_dashboard: 'Business Dashboard',
-  ops_estimating: 'Estimating Hub',
-  ops_estimate_builder: 'Estimate Builder',
-  ops_saved_estimates: 'Saved Estimates',
-  ops_proposals: 'Proposals',
-  ops_proposal_builder: 'Proposal Builder',
+  ops_estimating: 'Estimates & Proposals',
+  ops_estimate_builder: 'Proposal & Estimate Builder',
+  ops_saved_estimates: 'Estimates & Proposals',
+  ops_proposals: 'Estimates & Proposals',
+  ops_proposal_builder: 'Proposal & Estimate Builder',
   ops_leads: 'Website Leads',
   ops_price_book: 'Price Book',
   ops_customers: 'Customers CRM',
@@ -238,7 +234,7 @@ export const PlatformOwnerConsole: React.FC = () => {
     subscriptionApplications,
     publicProfile,
   } = useCloudPlatform();
-  const { showSnackbar, ensureDraftDocType, liveSettings, palette } = useEstimator();
+  const { showSnackbar, liveSettings, palette } = useEstimator();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
@@ -448,11 +444,6 @@ export const PlatformOwnerConsole: React.FC = () => {
   };
 
   const selectOwnerSection = (section: PlatformOwnerSection) => {
-    if (section === 'ops_estimate_builder') {
-      ensureDraftDocType(DocumentType.ESTIMATE);
-    } else if (section === 'ops_proposal_builder') {
-      ensureDraftDocType(DocumentType.PROPOSAL);
-    }
     if (section.startsWith('ops_')) {
       setOpenGroups((prev) => ({ ...prev, operations: true }));
     }
@@ -654,7 +645,14 @@ export const PlatformOwnerConsole: React.FC = () => {
           </label>
           <select
             id="owner-platform-selector"
-            value={ownerSection === 'ops_proposal_builder' ? 'ops_proposals' : ownerSection}
+            value={
+              ownerSection === 'ops_proposal_builder' ||
+              ownerSection === 'ops_estimate_builder' ||
+              ownerSection === 'ops_saved_estimates' ||
+              ownerSection === 'ops_estimating'
+                ? 'ops_proposals'
+                : ownerSection
+            }
             onChange={(e) => selectOwnerSection(e.target.value as PlatformOwnerSection)}
             className="w-full rounded-xl border border-[#0078FF]/45 bg-[#08172E] px-2.5 py-2 text-xs font-extrabold text-white cursor-pointer focus:outline-none focus:border-[#0078FF]/55"
           >
@@ -711,7 +709,11 @@ export const PlatformOwnerConsole: React.FC = () => {
           const hasActiveItem = group.items.some(
             (i) =>
               ownerSection === i.id ||
-              (i.id === 'ops_proposals' && ownerSection === 'ops_proposal_builder')
+              (i.id === 'ops_proposals' &&
+                (ownerSection === 'ops_proposal_builder' ||
+                  ownerSection === 'ops_estimate_builder' ||
+                  ownerSection === 'ops_saved_estimates' ||
+                  ownerSection === 'ops_estimating'))
           );
 
           return (
@@ -745,7 +747,11 @@ export const PlatformOwnerConsole: React.FC = () => {
                     const Icon = item.icon;
                     const active =
                       ownerSection === item.id ||
-                      (item.id === 'ops_proposals' && ownerSection === 'ops_proposal_builder');
+                      (item.id === 'ops_proposals' &&
+                        (ownerSection === 'ops_proposal_builder' ||
+                          ownerSection === 'ops_estimate_builder' ||
+                          ownerSection === 'ops_saved_estimates' ||
+                          ownerSection === 'ops_estimating'));
                     const pendingAppsCount = subscriptionApplications.filter(
                       (a) => a.status === 'pending'
                     ).length;
@@ -1695,14 +1701,12 @@ export const PlatformOwnerConsole: React.FC = () => {
       case 'ops_dashboard':
         return <AdminDashboardSection />;
       case 'ops_estimating':
-      case 'ops_estimate_builder':
-        return <AdminEstimateBuilderSection modeDocType={DocumentType.ESTIMATE} />;
       case 'ops_saved_estimates':
-        return <AdminDocumentsTableSection docType={DocumentType.ESTIMATE} />;
       case 'ops_proposals':
-        return <AdminDocumentsTableSection docType={DocumentType.PROPOSAL} />;
+        return <AdminDocumentsTableSection docType="ALL" />;
+      case 'ops_estimate_builder':
       case 'ops_proposal_builder':
-        return <AdminEstimateBuilderSection modeDocType={DocumentType.PROPOSAL} />;
+        return <AdminEstimateBuilderSection />;
       case 'ops_leads':
         return <AdminLeadsSection />;
       case 'ops_price_book':

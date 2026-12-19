@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   FileCheck2,
-  FilePlus2,
   Mail,
   MapPin,
   Pencil,
@@ -51,7 +50,6 @@ export const CustomersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
     settings,
     saveCustomer,
     deleteCustomer,
-    startNewEstimate,
     startNewProposal,
   } = useEstimator();
 
@@ -206,10 +204,6 @@ export const CustomersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
 
                 <ThdrSubCard className="mt-3">
                   <div className="flex flex-wrap gap-2">
-                    <ThdrPrimaryButton onClick={() => startNewEstimate(cust)}>
-                      <FilePlus2 className="h-4 w-4" />
-                      <span>New Estimate</span>
-                    </ThdrPrimaryButton>
                     <ThdrPrimaryButton orangeAccent onClick={() => startNewProposal(cust)}>
                       <FileCheck2 className="h-4 w-4" />
                       <span>New Proposal</span>

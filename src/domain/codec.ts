@@ -26,6 +26,10 @@ import {
   proposalStatusFromKey,
 } from '../types/models';
 import { EstimatorEngine } from './estimatorEngine';
+import {
+  extractCategoryId,
+  linkMasterDescriptionsToPriceBook,
+} from './serviceDescriptionRegistry';
 
 const CATEGORY_ORDER_PREFIX = /^(\d+)\s*/;
 
@@ -78,10 +82,35 @@ function parsePriceBookRow(raw: Record<string, unknown>, id: number): PriceBookI
       ? marketSectionRaw
       : EstimatorEngine.inferMarketSection(item, category);
 
+  const serviceId = asStr(raw.service_id ?? raw.serviceId, '').trim();
+  const categoryId =
+    asStr(raw.category_id ?? raw.categoryId, '').trim() || extractCategoryId(category);
+  const subcategoryId =
+    asStr(raw.subcategory_id ?? raw.subcategoryId, '').trim() || serviceId;
+  const description = asStr(raw.description, '').trim();
+  const pdfDescriptionEnabled =
+    raw.pdf_description_enabled !== undefined
+      ? asBool(raw.pdf_description_enabled, true)
+      : raw.pdfDescriptionEnabled !== undefined
+        ? asBool(raw.pdfDescriptionEnabled, true)
+        : true;
+  const active = raw.active !== undefined ? asBool(raw.active, true) : true;
+  const updatedAt = asStr(raw.updated_at ?? raw.updatedAt, '').trim();
+  const descriptionStatus = asStr(raw.description_status ?? raw.descriptionStatus, '').trim();
+
   return {
     id,
+    serviceId,
+    categoryId,
+    subcategoryId,
     category,
     item,
+    description,
+    pdfDescriptionEnabled,
+    active,
+    updatedAt,
+    descriptionStatus,
+    unmatchedFlag: asBool(raw.unmatchedFlag, false),
     unit,
     measurementBasis: asStr(raw.measurement_basis ?? raw.measurementBasis, 'auto') || 'auto',
     marketSection,
@@ -126,7 +155,8 @@ export function loadSeedPriceBook(): {
   const arr = Array.isArray(pricebookSeedRaw)
     ? (pricebookSeedRaw as Record<string, unknown>[])
     : [];
-  const items = arr.map((row, idx) => parsePriceBookRow(row, idx + 1));
+  const rawItems = arr.map((row, idx) => parsePriceBookRow(row, idx + 1));
+  const { items } = linkMasterDescriptionsToPriceBook(rawItems);
   const catNames = sortCategoryNames(Array.from(new Set(items.map((it) => it.category))));
   const categories: CategoryMeta[] = catNames.map((name) => ({ name, description: '' }));
   return { items, categories };
@@ -158,8 +188,16 @@ export function encodePriceBookBackupJson(
     savedAt: new Date().toISOString(),
     categories: categories.map((c) => ({ name: c.name, description: c.description })),
     items: items.map((it) => ({
+      service_id: it.serviceId ?? '',
+      category_id: it.categoryId ?? extractCategoryId(it.category),
+      subcategory_id: it.subcategoryId ?? it.serviceId ?? '',
       category: it.category,
       item: it.item,
+      description: it.description ?? '',
+      pdf_description_enabled: it.pdfDescriptionEnabled !== false,
+      active: it.active !== false,
+      updated_at: it.updatedAt ?? new Date().toISOString(),
+      description_status: it.descriptionStatus ?? '',
       unit: it.unit,
       measurement_basis: it.measurementBasis,
       market_section: it.marketSection,
@@ -217,7 +255,10 @@ export function decodePriceBookBackupJson(jsonStr: string): {
     throw new Error('Backup file contains no Price Book items.');
   }
 
-  const items = rawItems.map((row, idx) => parsePriceBookRow(row, idx + 1));
+  const parsedItems = rawItems.map((row, idx) => parsePriceBookRow(row, idx + 1));
+  const { items } = linkMasterDescriptionsToPriceBook(parsedItems, undefined, {
+    preserveOwnerEdits: true,
+  });
 
   const catMap = new Map<string, string>();
   if (Array.isArray(parsed?.categories)) {
@@ -307,6 +348,12 @@ export function decodeEstimateDraftJson(jsonStr: string): EstimateDraft {
         : {},
     discountText: asStr(raw.discountText, '0'),
     taxText: asStr(raw.taxText, '0'),
+    revisionNotes: asStr(raw.revisionNotes, ''),
+    shareToken: asStr(raw.shareToken, ''),
+    generatedPdfId: asStr(raw.generatedPdfId, ''),
+    generatedPdfUrl: asStr(raw.generatedPdfUrl, ''),
+    generatedPdfRef: asStr(raw.generatedPdfRef, ''),
+    generatedPdfAt: asStr(raw.generatedPdfAt, ''),
   };
 }
 

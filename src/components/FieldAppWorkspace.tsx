@@ -53,7 +53,6 @@ const ADMIN_DESKTOP_NAV: {
   icon: React.FC<{ className?: string }>;
 }[] = [
   { route: 'home', label: 'Dashboard', icon: LayoutDashboard },
-  { route: 'estimator', label: 'Estimate', icon: Ruler },
   { route: 'proposals', label: 'Proposals', icon: FileCheck2 },
   { route: 'google_workspace', label: 'Forms & Docs', icon: FileText },
   { route: 'price_book', label: 'Price Book', icon: BookOpen },
@@ -64,9 +63,9 @@ const ADMIN_DESKTOP_NAV: {
 
 const ADMIN_MOBILE_NAV_ROUTES: AppRoute[] = [
   'home',
-  'estimator',
   'proposals',
   'crew_hub',
+  'materials',
   'field_time_log',
 ];
 
@@ -80,7 +79,6 @@ const ADMIN_MOBILE_EXTRA_LINKS: {
   icon: React.FC<{ className?: string }>;
 }[] = [
   { route: 'price_book', label: 'Price Book', icon: BookOpen },
-  { route: 'materials', label: 'Materials', icon: Calculator },
   { route: 'customers', label: 'Customers', icon: Users },
   { route: 'google_workspace', label: 'Forms & Docs', icon: FileText },
   { route: 'settings', label: 'Settings', icon: Settings },
@@ -410,20 +408,24 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
       case 'home':
         return <HomeScreen />;
       case 'estimator':
-        return <EstimatorScreen modeDocType={DocumentType.ESTIMATE} />;
+        return <EstimatorScreen restrictToEstimate={isCrewLightView} />;
       case 'saved_estimates':
-        return <SavedDocumentsScreen docType={DocumentType.ESTIMATE} />;
+        return (
+          <SavedDocumentsScreen
+            docType={isCrewLightView ? DocumentType.ESTIMATE : 'ALL'}
+          />
+        );
       case 'proposals':
         return isCrewLightView ? (
           <HomeScreen />
         ) : (
-          <SavedDocumentsScreen docType={DocumentType.PROPOSAL} />
+          <SavedDocumentsScreen docType="ALL" />
         );
       case 'proposal_builder':
         return isCrewLightView ? (
           <HomeScreen />
         ) : (
-          <EstimatorScreen modeDocType={DocumentType.PROPOSAL} />
+          <EstimatorScreen />
         );
       case 'google_workspace':
         return isCrewLightView ? <HomeScreen /> : <GoogleWorkspaceHub variant="field" />;
@@ -716,8 +718,11 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
               const Icon = item.icon;
               const active =
                 route === item.route ||
-                (item.route === 'estimator' && route === 'saved_estimates') ||
-                (item.route === 'proposals' && route === 'proposal_builder');
+                (item.route === 'proposals' &&
+                  (route === 'proposal_builder' ||
+                    route === 'estimator' ||
+                    route === 'saved_estimates')) ||
+                (item.route === 'estimator' && route === 'saved_estimates');
               return (
                 <button
                   key={item.route}
@@ -770,8 +775,11 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
             const Icon = item.icon;
             const active =
               route === item.route ||
-              (item.route === 'estimator' && route === 'saved_estimates') ||
-              (item.route === 'proposals' && route === 'proposal_builder');
+              (item.route === 'proposals' &&
+                (route === 'proposal_builder' ||
+                  route === 'estimator' ||
+                  route === 'saved_estimates')) ||
+              (item.route === 'estimator' && route === 'saved_estimates');
             return (
               <button
                 key={item.route}

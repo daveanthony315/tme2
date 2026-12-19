@@ -538,11 +538,24 @@ export const CREW_CHECKLIST_TEMPLATES: {
   },
 ];
 
+export interface SharedProposalServiceDetail {
+  serviceId: string;
+  serviceName: string;
+  itemName: string;
+  description: string;
+  pdfDescriptionEnabled: boolean;
+  quantity: number;
+  unit: string;
+  rate: number;
+  lineTotal: number;
+}
+
 export interface SharedProposalRoomSummary {
   name: string;
   side: 'interior' | 'exterior';
   dimensions: string;
   services: string[];
+  serviceDetails?: SharedProposalServiceDetail[];
   roomTotal: number;
 }
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronDown, ChevronUp, FileCheck2, FilePlus2, FolderOpen } from 'lucide-react';
+import { ChevronDown, ChevronUp, FileCheck2, FolderOpen } from 'lucide-react';
 import { useEstimator } from '../context/EstimatorContext';
 import {
   ThdrCard,
@@ -18,13 +18,15 @@ import {
 
 export const EstimatorDocumentHeaderSection: React.FC<{
   modeDocType?: DocumentType;
+  restrictToEstimate?: boolean;
   onOpenSavedList?: () => void;
-}> = ({ modeDocType, onOpenSavedList }) => {
+}> = ({ modeDocType, restrictToEstimate = false, onOpenSavedList }) => {
   const {
     draft,
     customers,
     savedProposals,
     palette,
+    setDraftDocType,
     setDraftField,
     assignCustomerToDraft,
     startNewEstimate,
@@ -32,104 +34,78 @@ export const EstimatorDocumentHeaderSection: React.FC<{
     setRoute,
   } = useEstimator();
 
-  const effectiveDocType = modeDocType ?? draft.docType;
+  const effectiveDocType = restrictToEstimate
+    ? DocumentType.ESTIMATE
+    : (draft.docType ?? modeDocType ?? DocumentType.PROPOSAL);
   const isProposal = effectiveDocType === DocumentType.PROPOSAL;
-  const savedEstimatesCount = savedProposals.filter(
-    (p) => p.docType === DocumentType.ESTIMATE
-  ).length;
-  const savedProposalsCount = savedProposals.filter(
-    (p) => p.docType === DocumentType.PROPOSAL
-  ).length;
+  const savedCount = restrictToEstimate
+    ? savedProposals.filter((p) => p.docType === DocumentType.ESTIMATE).length
+    : savedProposals.length;
 
   const handleOpenSaved = () => {
     if (onOpenSavedList) {
       onOpenSavedList();
     } else {
-      setRoute(isProposal ? 'proposals' : 'saved_estimates');
+      setRoute(restrictToEstimate ? 'saved_estimates' : 'proposals');
+    }
+  };
+
+  const handleNewDocument = () => {
+    if (restrictToEstimate) {
+      startNewEstimate(null);
+    } else {
+      startNewProposal(null);
     }
   };
 
   return (
     <ThdrCard>
-      {/* Workspace Header */}
+      {/* Unified Proposal-Flow Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div
             className="text-[11px] font-extrabold uppercase tracking-wider"
             style={{ color: palette.accent }}
           >
-            {isProposal ? 'Proposal Workspace' : 'Estimate Workspace'}
+            {restrictToEstimate ? 'Field Estimate Workspace' : 'Proposals & Estimates'}
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold">
-            {isProposal ? 'Proposal Builder' : 'Room-by-Room Estimator'}
+            {isProposal ? 'Proposal Builder' : 'Estimate Builder'}
           </h1>
+        </div>
+
+        {/* Single Streamlined Navigation & Create Row (no duplicate New buttons) */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleOpenSaved}
+            className="flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer hover:brightness-95"
+            style={{
+              backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.72),
+              borderColor: palette.outlineSubtle,
+              color: palette.textPrimary,
+            }}
+          >
+            <FolderOpen className="h-3.5 w-3.5" />
+            <span>Saved ({savedCount})</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleNewDocument}
+            className="flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer hover:brightness-95"
+            style={{
+              backgroundColor: ColorHexCodec.hexWithAlpha(palette.accent, 0.16),
+              borderColor: palette.accent,
+              color: palette.textPrimary,
+            }}
+          >
+            <FileCheck2 className="h-3.5 w-3.5" />
+            <span>{restrictToEstimate ? 'New Estimate' : 'New Proposal'}</span>
+          </button>
         </div>
       </div>
 
-      {/* Quick Create / Saved Shortcuts (strictly scoped to current tab) */}
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        {isProposal ? (
-          <>
-            <button
-              type="button"
-              onClick={() => startNewProposal(null)}
-              className="flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer hover:brightness-95"
-              style={{
-                backgroundColor: ColorHexCodec.hexWithAlpha(palette.accent, 0.16),
-                borderColor: palette.accent,
-                color: palette.textPrimary,
-              }}
-            >
-              <FileCheck2 className="h-3.5 w-3.5" />
-              <span>New Proposal</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleOpenSaved}
-              className="flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer hover:brightness-95"
-              style={{
-                backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.7),
-                borderColor: palette.outlineSubtle,
-                color: palette.textPrimary,
-              }}
-            >
-              <FolderOpen className="h-3.5 w-3.5" />
-              <span>Saved Proposals ({savedProposalsCount})</span>
-            </button>
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              onClick={() => startNewEstimate(null)}
-              className="flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer hover:brightness-95"
-              style={{
-                backgroundColor: ColorHexCodec.hexWithAlpha(palette.primary, 0.14),
-                borderColor: palette.outline,
-                color: palette.brandHighlight,
-              }}
-            >
-              <FilePlus2 className="h-3.5 w-3.5" />
-              <span>New Estimate</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleOpenSaved}
-              className="flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer hover:brightness-95"
-              style={{
-                backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.7),
-                borderColor: palette.outlineSubtle,
-                color: palette.textPrimary,
-              }}
-            >
-              <FolderOpen className="h-3.5 w-3.5" />
-              <span>Saved Estimates ({savedEstimatesCount})</span>
-            </button>
-          </>
-        )}
-      </div>
-
-      {/* Collapsible Customer & Project Details */}
+      {/* Collapsible Customer & Proposal/Estimate Details */}
       <ThdrSubCard className="mt-4">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
@@ -161,6 +137,42 @@ export const EstimatorDocumentHeaderSection: React.FC<{
 
         {draft.detailsVisible && (
           <div className="mt-3.5 flex flex-col gap-3">
+            {!restrictToEstimate && (
+              <div>
+                <div className="mb-1.5 text-xs font-bold" style={{ color: palette.textMuted }}>
+                  Document Type
+                </div>
+                <div
+                  className="inline-grid grid-cols-2 rounded-xl border p-1 gap-1"
+                  style={{
+                    backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.72),
+                    borderColor: palette.outlineSubtle,
+                  }}
+                >
+                  {[
+                    { type: DocumentType.PROPOSAL, label: 'Proposal' },
+                    { type: DocumentType.ESTIMATE, label: 'Estimate' },
+                  ].map((opt) => {
+                    const active = effectiveDocType === opt.type;
+                    return (
+                      <button
+                        key={opt.type}
+                        type="button"
+                        onClick={() => setDraftDocType(opt.type)}
+                        className="rounded-lg px-4 py-1.5 text-xs font-extrabold transition-all cursor-pointer"
+                        style={{
+                          backgroundColor: active ? palette.primary : 'transparent',
+                          color: active ? '#FFFFFF' : palette.textMuted,
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {customers.length > 0 && (
               <ThdrDropdownField
                 label="Pick Saved Customer (optional)"
@@ -204,11 +216,11 @@ export const EstimatorDocumentHeaderSection: React.FC<{
               />
             </div>
 
-            {isProposal && (
+            {!restrictToEstimate && (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <ThdrDropdownField
-                    label="Proposal Status"
+                    label="Status"
                     value={draft.proposalStatus}
                     options={Object.values(ProposalStatus).map((st) => ({
                       value: st,
@@ -233,7 +245,7 @@ export const EstimatorDocumentHeaderSection: React.FC<{
                   />
                 </div>
                 <ThdrTextField
-                  label="Proposal Terms & Conditions"
+                  label="Terms & Conditions"
                   value={draft.termsText}
                   onChange={(v) => setDraftField({ termsText: v })}
                   multiline
@@ -248,3 +260,4 @@ export const EstimatorDocumentHeaderSection: React.FC<{
     </ThdrCard>
   );
 };
+

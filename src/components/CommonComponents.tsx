@@ -867,7 +867,17 @@ export const LockedPdfDocumentFrame: React.FC<{
 };
 
 export const PdfPreviewModal: React.FC = () => {
-  const { pdfPreviewHtml, pdfPreviewTitle, closePdfPreview, palette } = useEstimator();
+  const {
+    pdfPreviewHtml,
+    pdfPreviewTitle,
+    pdfPreviewWarnings,
+    pdfPreviewDownloadUrl,
+    pdfPreviewFilename,
+    isGeneratingPdf,
+    generateAndStoreEstimatePdf,
+    closePdfPreview,
+    palette,
+  } = useEstimator();
   const isOpen = Boolean(pdfPreviewHtml);
   useLockBodyScroll(isOpen);
 
@@ -883,6 +893,18 @@ export const PdfPreviewModal: React.FC = () => {
   }, [isOpen, closePdfPreview]);
 
   if (!pdfPreviewHtml) return null;
+
+  const handleGenerateBackendPdf = async () => {
+    const res = await generateAndStoreEstimatePdf();
+    if (res?.pdfUrl) {
+      const a = document.createElement('a');
+      a.href = res.pdfUrl;
+      a.download = res.filename || 'THDR-Estimate.pdf';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+  };
 
   const modal = (
     <div
@@ -904,7 +926,7 @@ export const PdfPreviewModal: React.FC = () => {
         }}
       >
         <div
-          className="flex items-center justify-between gap-3 px-4 py-3 border-b shrink-0"
+          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b shrink-0"
           style={{
             background: palette.headerGradientCss,
             borderColor: palette.outline,
@@ -918,7 +940,23 @@ export const PdfPreviewModal: React.FC = () => {
               {pdfPreviewTitle}
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <ThdrSecondaryButton
+              disabled={isGeneratingPdf}
+              onClick={() => void handleGenerateBackendPdf()}
+              className="!min-h-[40px] !px-3 !text-xs"
+            >
+              <span>{isGeneratingPdf ? 'Generating PDF...' : 'Store & Download PDF'}</span>
+            </ThdrSecondaryButton>
+            {pdfPreviewDownloadUrl && (
+              <a
+                href={pdfPreviewDownloadUrl}
+                download={pdfPreviewFilename || 'THDR-Estimate.pdf'}
+                className="inline-flex min-h-[40px] items-center justify-center rounded-[8px] border border-[#0078FF] bg-[#0B1F3B] px-3 text-xs font-bold text-white hover:bg-[#0078FF]/25"
+              >
+                Open Stored PDF
+              </a>
+            )}
             <ThdrPrimaryButton
               orangeAccent
               onClick={() => printHtmlViaHiddenIframe(pdfPreviewHtml)}
@@ -936,6 +974,26 @@ export const PdfPreviewModal: React.FC = () => {
             </button>
           </div>
         </div>
+        {pdfPreviewWarnings.length > 0 && (
+          <div
+            className="px-4 py-2.5 border-b text-xs shrink-0"
+            style={{
+              backgroundColor: '#0B1F3B',
+              borderColor: '#0078FF',
+              color: '#FFFFFF',
+            }}
+          >
+            <div className="font-extrabold uppercase tracking-wider text-[#4DA3FF] mb-1">
+              Owner Review Required ({pdfPreviewWarnings.length} Description Warning
+              {pdfPreviewWarnings.length === 1 ? '' : 's'})
+            </div>
+            <ul className="space-y-0.5 text-[#E6E6E6]">
+              {pdfPreviewWarnings.map((w, idx) => (
+                <li key={idx}>• {w}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         <LockedPdfDocumentFrame html={pdfPreviewHtml} title="Document Print Preview" />
       </div>
     </div>

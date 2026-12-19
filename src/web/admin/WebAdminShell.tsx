@@ -7,7 +7,6 @@ import {
   Clock,
   Cloud,
   FileCheck2,
-  FileSpreadsheet,
   FileText,
   Globe,
   Inbox,
@@ -17,12 +16,10 @@ import {
   LogOut,
   Menu,
   MessageSquare,
-  Ruler,
   Settings,
   Shield,
   Smartphone,
   Users,
-  Wrench,
   X,
 } from 'lucide-react';
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
@@ -46,7 +43,6 @@ import { FieldAppLoadingScreen } from '../../components/FieldAppLoadingScreen';
 import { WebAdminSection } from '../../types/cloudModels';
 import {
   ColorHexCodec,
-  DocumentType,
   HeaderEmblemChoice,
   HeroBackdropChoice,
 } from '../../types/models';
@@ -54,7 +50,6 @@ import { AdminDashboardSection } from './AdminDashboardSection';
 import {
   AdminDocumentsTableSection,
   AdminEstimateBuilderSection,
-  AdminEstimatingHubSection,
   AdminLeadsSection,
 } from './AdminEstimatingViews';
 import {
@@ -85,10 +80,7 @@ const ADMIN_NAV_GROUPS: NavGroup[] = [
   {
     groupLabel: 'Estimating & Sales',
     items: [
-      { id: 'estimating', label: 'Estimating', icon: Wrench },
-      { id: 'estimate_builder', label: 'Estimate Builder', icon: Ruler },
-      { id: 'saved_estimates', label: 'Saved Estimates', icon: FileSpreadsheet },
-      { id: 'proposals', label: 'Proposals', icon: FileCheck2 },
+      { id: 'proposals', label: 'Estimates & Proposals', icon: FileCheck2 },
       { id: 'leads', label: 'Website Leads', icon: Inbox },
       { id: 'google_workspace', label: 'Google Forms & Docs', icon: FileText },
     ],
@@ -114,11 +106,11 @@ const ADMIN_NAV_GROUPS: NavGroup[] = [
 
 const SECTION_TITLES: Record<WebAdminSection, string> = {
   dashboard: 'Dashboard',
-  estimating: 'Estimating Hub',
-  estimate_builder: 'Estimate Builder',
-  saved_estimates: 'Saved Estimates',
-  proposals: 'Proposals',
-  proposal_builder: 'Proposal Builder',
+  estimating: 'Estimates & Proposals',
+  estimate_builder: 'Proposal & Estimate Builder',
+  saved_estimates: 'Estimates & Proposals',
+  proposals: 'Estimates & Proposals',
+  proposal_builder: 'Proposal & Estimate Builder',
   google_workspace: 'Google Forms & Docs',
   leads: 'Website Leads',
   price_book: 'Price Book',
@@ -157,7 +149,7 @@ export const WebAdminShell: React.FC = () => {
     launchStandaloneFieldApp,
     launchFieldAppVariant,
   } = useCloudPlatform();
-  const { cloudSyncState, liveSettings, palette, ensureDraftDocType } = useEstimator();
+  const { cloudSyncState, liveSettings, palette } = useEstimator();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const adminMainRef = useRef<HTMLElement | null>(null);
@@ -402,15 +394,12 @@ export const WebAdminShell: React.FC = () => {
       case 'dashboard':
         return <AdminDashboardSection />;
       case 'estimating':
-        return <AdminEstimatingHubSection />;
-      case 'estimate_builder':
-        return <AdminEstimateBuilderSection modeDocType={DocumentType.ESTIMATE} />;
       case 'saved_estimates':
-        return <AdminDocumentsTableSection docType={DocumentType.ESTIMATE} />;
       case 'proposals':
-        return <AdminDocumentsTableSection docType={DocumentType.PROPOSAL} />;
+        return <AdminDocumentsTableSection docType="ALL" />;
+      case 'estimate_builder':
       case 'proposal_builder':
-        return <AdminEstimateBuilderSection modeDocType={DocumentType.PROPOSAL} />;
+        return <AdminEstimateBuilderSection />;
       case 'google_workspace':
         return <GoogleWorkspaceHub variant="admin" />;
       case 'leads':
@@ -481,15 +470,16 @@ export const WebAdminShell: React.FC = () => {
                 const Icon = item.icon;
                 const active =
                   adminSection === item.id ||
-                  (item.id === 'proposals' && adminSection === 'proposal_builder');
+                  (item.id === 'proposals' &&
+                    (adminSection === 'proposal_builder' ||
+                      adminSection === 'estimate_builder' ||
+                      adminSection === 'saved_estimates' ||
+                      adminSection === 'estimating'));
                 return (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => {
-                      if (item.id === 'estimate_builder') {
-                        ensureDraftDocType(DocumentType.ESTIMATE);
-                      }
                       setAdminSection(item.id);
                       setMobileMenuOpen(false);
                     }}

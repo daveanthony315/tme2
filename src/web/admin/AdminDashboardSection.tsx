@@ -33,7 +33,7 @@ export const AdminDashboardSection: React.FC = () => {
     savedProposals,
     customers,
     settings,
-    startNewEstimate,
+    startNewProposal,
     loadSavedProposal,
     openPdfPreview,
     printSavedProposal,
@@ -191,13 +191,13 @@ export const AdminDashboardSection: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              startNewEstimate(null);
-              setAdminSection('estimate_builder');
+              startNewProposal(null);
+              setAdminSection('proposal_builder');
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0078FF] hover:brightness-110 text-white text-xs font-bold cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
-            New Estimate
+            New Proposal
           </button>
           <button
             type="button"
@@ -251,7 +251,7 @@ export const AdminDashboardSection: React.FC = () => {
             </div>
             <button
               type="button"
-              onClick={() => setAdminSection('saved_estimates')}
+              onClick={() => setAdminSection('proposals')}
               className="inline-flex items-center gap-1 text-xs font-bold text-[#4DA3FF] hover:text-[#4DA3FF] cursor-pointer"
             >
               View All
@@ -262,20 +262,20 @@ export const AdminDashboardSection: React.FC = () => {
           {recentDocs.length === 0 ? (
             <div className="p-8 text-center space-y-3">
               <Ruler className="h-8 w-8 text-slate-300 mx-auto" />
-              <div className="text-sm font-bold text-slate-800">No estimates saved yet</div>
+              <div className="text-sm font-bold text-slate-800">No proposals or estimates saved yet</div>
               <p className="text-xs text-slate-500 max-w-sm mx-auto">
                 Start a quick walk-through takeoff in the Field App or build a full itemized
-                estimate right here in the Web Admin Suite.
+                proposal right here in the Web Admin Suite.
               </p>
               <button
                 type="button"
                 onClick={() => {
-                  startNewEstimate(null);
-                  setAdminSection('estimate_builder');
+                  startNewProposal(null);
+                  setAdminSection('proposal_builder');
                 }}
                 className="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-bold cursor-pointer"
               >
-                Create First Estimate
+                Create First Proposal
               </button>
             </div>
           ) : (
@@ -323,7 +323,7 @@ export const AdminDashboardSection: React.FC = () => {
                           type="button"
                           onClick={() => {
                             loadSavedProposal(doc, false);
-                            setAdminSection('estimate_builder');
+                            setAdminSection('proposal_builder');
                           }}
                           className="text-[#4DA3FF] hover:text-[#4DA3FF] font-bold cursor-pointer"
                         >

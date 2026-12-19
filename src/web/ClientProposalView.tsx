@@ -289,31 +289,75 @@ export const ClientProposalView: React.FC = () => {
             ) : (
               <div className="divide-y divide-[#E6E6E6] border border-[#E6E6E6] rounded-[8px] overflow-hidden">
                 {proposal.roomSummaries.map((room, i) => (
-                  <div
-                    key={`${room.name}_${i}`}
-                    className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-[#0B1F3B]">
-                          {room.name.trim() || (room.side === 'exterior' ? 'Exterior Area' : 'Interior Area')}
-                        </span>
-                        <span className="text-xs font-semibold text-[#0B1F3B]/65 capitalize">
-                          ({room.side})
-                        </span>
+                  <div key={`${room.name}_${i}`} className="p-4 sm:p-5 space-y-3 bg-white">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-[#0B1F3B]">
+                            {room.name.trim() ||
+                              (room.side === 'exterior' ? 'Exterior Area' : 'Interior Area')}
+                          </span>
+                          <span className="text-xs font-semibold text-[#0B1F3B]/65 capitalize">
+                            ({room.side})
+                          </span>
+                        </div>
+                        {room.dimensions && (
+                          <div className="font-mono text-xs text-[#0B1F3B]/70">
+                            {room.dimensions}
+                          </div>
+                        )}
                       </div>
-                      {room.dimensions && (
-                        <div className="font-mono text-xs text-[#0B1F3B]/70">{room.dimensions}</div>
-                      )}
-                      {room.services.length > 0 && (
+                      <div className="font-mono text-base font-bold text-[#0B1F3B] tabular-nums shrink-0">
+                        {EstimatorEngine.formatMoney(room.roomTotal, cur)}
+                      </div>
+                    </div>
+
+                    {room.serviceDetails && room.serviceDetails.length > 0 ? (
+                      <div className="space-y-2.5 pt-1">
+                        {room.serviceDetails.map((detail, sIdx) => (
+                          <div
+                            key={`${detail.serviceId || detail.serviceName}_${sIdx}`}
+                            className="rounded-[6px] border border-[#E6E6E6] border-l-[3px] border-l-[#0078FF] bg-[#F8FAFC] p-3 space-y-1.5"
+                          >
+                            <div className="flex flex-wrap items-baseline justify-between gap-2">
+                              <div className="text-xs font-bold text-[#0B1F3B]">
+                                {detail.serviceName}
+                                {detail.itemName && detail.itemName !== detail.serviceName
+                                  ? ` — ${detail.itemName}`
+                                  : ''}
+                                {detail.serviceId && (
+                                  <span className="ml-1.5 font-mono text-[10px] font-bold text-[#2A4E7D]">
+                                    [{detail.serviceId}]
+                                  </span>
+                                )}
+                              </div>
+                              <div className="font-mono text-xs font-bold text-[#0B1F3B] tabular-nums">
+                                {EstimatorEngine.formatMoney(detail.lineTotal, cur)}
+                              </div>
+                            </div>
+                            {detail.pdfDescriptionEnabled && detail.description.trim().length > 0 && (
+                              <p className="text-xs text-[#0B1F3B]/85 leading-relaxed">
+                                {detail.description}
+                              </p>
+                            )}
+                            <div className="flex flex-wrap gap-x-4 gap-y-0.5 font-mono text-[11px] text-[#0B1F3B]/70 tabular-nums">
+                              <span>
+                                Quantity: {EstimatorEngine.formatQty(detail.quantity)} {detail.unit}
+                              </span>
+                              <span>
+                                Unit Price: {EstimatorEngine.formatMoney(detail.rate, cur)}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      room.services.length > 0 && (
                         <div className="text-xs text-[#0B1F3B]/85 pt-1">
                           {room.services.join(' · ')}
                         </div>
-                      )}
-                    </div>
-                    <div className="font-mono text-base font-bold text-[#0B1F3B] tabular-nums shrink-0">
-                      {EstimatorEngine.formatMoney(room.roomTotal, cur)}
-                    </div>
+                      )
+                    )}
                   </div>
                 ))}
               </div>
