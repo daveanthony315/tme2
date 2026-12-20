@@ -865,8 +865,9 @@ export const PlatformOwnerConsole: React.FC = () => {
               <div className="font-extrabold text-white">1. Map Custom Domain in Host</div>
               <p className="text-sky-100/80 leading-relaxed">
                 In your live deployment host (Google Cloud Run Domain Mappings or Firebase Hosting),
-                add <span className="font-mono text-white">{selectedDomain}</span> and{' '}
-                <span className="font-mono text-white">www.{selectedDomain}</span> to receive your
+                add <span className="font-mono text-white">{selectedDomain}</span>,{' '}
+                <span className="font-mono text-white">www.{selectedDomain}</span>, and{' '}
+                <span className="font-mono text-white">tme.{selectedDomain}</span> to receive your
                 exact A/AAAA and CNAME records.
               </p>
             </div>
@@ -875,8 +876,9 @@ export const PlatformOwnerConsole: React.FC = () => {
               <p className="text-sky-100/80 leading-relaxed">
                 In IONOS Domains &amp; SSL → DNS, add the TXT verification record, set apex{' '}
                 <span className="font-mono text-white">@</span> A/AAAA records, and point{' '}
-                <span className="font-mono text-white">www</span> CNAME to your host target. SSL
-                provisions automatically once DNS propagates.
+                <span className="font-mono text-white">www</span> and{' '}
+                <span className="font-mono text-white">tme</span> CNAME records to your host target.
+                SSL provisions automatically once DNS propagates.
               </p>
             </div>
             <div className="rounded-xl border border-sky-200/20 bg-[#0B1C32]/45 p-4 space-y-1.5">
@@ -884,8 +886,9 @@ export const PlatformOwnerConsole: React.FC = () => {
               <p className="text-sky-100/80 leading-relaxed">
                 In Firebase Console → Authentication → Settings → Authorized Domains, add{' '}
                 <span className="font-mono text-white">{selectedDomain}</span> and{' '}
-                <span className="font-mono text-white">www.{selectedDomain}</span> so Google Sign-In
-                works seamlessly on your custom domain.
+                <span className="font-mono text-white">www.{selectedDomain}</span>, and{' '}
+                <span className="font-mono text-white">tme.{selectedDomain}</span> so Google
+                Sign-In works seamlessly on both the customer site and contractor app.
               </p>
             </div>
           </div>

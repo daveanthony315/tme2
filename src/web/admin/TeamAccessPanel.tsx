@@ -13,7 +13,11 @@ import {
 } from 'lucide-react';
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
 import { useEstimator } from '../../context/EstimatorContext';
-import { TenantMemberRole } from '../../types/cloudModels';
+import {
+  FOUNDING_APP_DOMAIN,
+  FOUNDING_TENANT_ID,
+  TenantMemberRole,
+} from '../../types/cloudModels';
 
 interface TeamAccessPanelProps {
   /** Optional tenant override (used inside Platform Owner Console when inspecting another tenant) */
@@ -43,6 +47,7 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
     cancelTenantInvite,
     launchStandaloneFieldApp,
     buildStandaloneFieldUrl,
+    buildContractorAdminUrl,
   } = useCloudPlatform();
   const { showSnackbar } = useEstimator();
 
@@ -91,11 +96,10 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
 
   const handleCopyInviteLink = async (inviteRole: TenantMemberRole) => {
     try {
-      const origin = window.location.origin;
       const url =
         inviteRole === 'contractor_field'
           ? buildStandaloneFieldUrl(targetSlug)
-          : `${origin}/?tenant=${encodeURIComponent(targetSlug)}&mode=admin`;
+          : buildContractorAdminUrl(targetSlug);
       await navigator.clipboard.writeText(url);
       showSnackbar(
         inviteRole === 'contractor_field'
@@ -166,7 +170,9 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
             Text the Crew Install Link to Android or iPhone devices — installing to the home screen
             or visiting{' '}
             <span className="font-mono text-white">
-              app.{activeTenant.primaryDomain || 'thehousedrcny.com'}
+              {activeTenant.id === FOUNDING_TENANT_ID
+                ? FOUNDING_APP_DOMAIN
+                : `app.${activeTenant.primaryDomain || 'thehousedrcny.com'}`}
             </span>{' '}
             opens directly into the Field App without showing the customer website.
           </p>

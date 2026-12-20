@@ -34,6 +34,7 @@ import {
   EmployeeRecord,
   ExpenseCategory,
   ExpenseRecord,
+  FOUNDING_APP_DOMAIN,
   FOUNDING_TENANT_DOMAIN,
   FOUNDING_TENANT_ID,
   GalleryPhotoRecord,
@@ -89,7 +90,28 @@ function writeLocal(key: string, value: unknown) {
 
 function isDedicatedFieldHost(host: string): boolean {
   const h = host.toLowerCase();
-  return h.startsWith('field.') || h.startsWith('app.') || h.startsWith('crew.');
+  return (
+    h.startsWith('tme.') ||
+    h.startsWith('field.') ||
+    h.startsWith('app.') ||
+    h.startsWith('crew.')
+  );
+}
+
+function isFoundingCustomerHost(host: string): boolean {
+  const normalized = host.toLowerCase();
+  return normalized === FOUNDING_TENANT_DOMAIN || normalized === `www.${FOUNDING_TENANT_DOMAIN}`;
+}
+
+function contractorAppOrigin(tenantSlug: string): string {
+  const origin = window.location.origin;
+  if (
+    tenantSlug === FOUNDING_TENANT_ID &&
+    isFoundingCustomerHost(window.location.hostname)
+  ) {
+    return `https://${FOUNDING_APP_DOMAIN}`;
+  }
+  return origin;
 }
 
 function isCapacitorNativePlatform(): boolean {
@@ -130,10 +152,12 @@ function parseInitialRouteFromUrl(): {
 
     const host = window.location.hostname || '';
     const pathname = (window.location.pathname || '/').toLowerCase().replace(/\/+$/, '') || '/';
+    const foundingCustomerHost = isFoundingCustomerHost(host);
     const dedicatedHost = isDedicatedFieldHost(host);
     const nativeApp = isCapacitorNativePlatform();
     const installedStandalone = isStandaloneDisplayMode();
-    const lockedToFieldHost = dedicatedHost || installedStandalone || nativeApp;
+    const lockedToFieldHost =
+      dedicatedHost || nativeApp || (installedStandalone && !foundingCustomerHost);
     const explicitStandalone =
       params.get('standalone') === '1' ||
       params.get('launch') === 'field' ||
@@ -162,7 +186,7 @@ function parseInitialRouteFromUrl(): {
     }
 
     const modeParam = params.get('mode');
-    if (!nativeApp && modeParam === 'owner') {
+    if (!nativeApp && !foundingCustomerHost && modeParam === 'owner') {
       return {
         mode: 'platform_owner',
         shareId: null,
@@ -171,7 +195,7 @@ function parseInitialRouteFromUrl(): {
         lockedToFieldHost,
       };
     }
-    if (!nativeApp && modeParam === 'admin') {
+    if (!nativeApp && !foundingCustomerHost && modeParam === 'admin') {
       return {
         mode: 'web_admin',
         shareId: null,
@@ -182,7 +206,7 @@ function parseInitialRouteFromUrl(): {
     }
 
     // Standalone Field App auto-launch via native Android shell, dedicated subdomain, installed PWA, /field path, or ?standalone=1
-    if (lockedToFieldHost || explicitStandalone) {
+    if (!foundingCustomerHost && (lockedToFieldHost || explicitStandalone)) {
       return {
         mode: 'field_app',
         shareId: null,
@@ -192,7 +216,7 @@ function parseInitialRouteFromUrl(): {
       };
     }
 
-    if (modeParam === 'field') {
+    if (!foundingCustomerHost && modeParam === 'field') {
       return {
         mode: 'field_app',
         shareId: null,
@@ -361,6 +385,7 @@ export interface CloudPlatformContextValue {
   launchStandaloneFieldApp: (tenantSlugOverride?: string) => void;
   exitStandaloneFieldMode: (targetMode?: WorkspaceMode) => void;
   buildStandaloneFieldUrl: (tenantSlugOverride?: string) => string;
+  buildContractorAdminUrl: (tenantSlugOverride?: string) => string;
   adminSection: WebAdminSection;
   setAdminSection: (section: WebAdminSection) => void;
   ownerSection: PlatformOwnerSection;
@@ -681,11 +706,12 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         if (normalized.startsWith('www.')) {
           candidates.push(normalized.slice(4));
         } else if (
+          normalized.startsWith('tme.') ||
           normalized.startsWith('app.') ||
           normalized.startsWith('field.') ||
           normalized.startsWith('crew.')
         ) {
-          const rootDomain = normalized.replace(/^(app|field|crew)\./, '');
+          const rootDomain = normalized.replace(/^(tme|app|field|crew)\./, '');
           if (rootDomain && rootDomain.includes('.')) {
             candidates.push(rootDomain);
           }
@@ -847,7 +873,11 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
             slug: FOUNDING_TENANT_ID,
             companyName: DEFAULT_FOUNDING_TENANT.companyName,
             primaryDomain: FOUNDING_TENANT_DOMAIN,
-            customDomains: [FOUNDING_TENANT_DOMAIN, `www.${FOUNDING_TENANT_DOMAIN}`],
+            customDomains: [
+              FOUNDING_TENANT_DOMAIN,
+              `www.${FOUNDING_TENANT_DOMAIN}`,
+              FOUNDING_APP_DOMAIN,
+            ],
             planTier: 'founder',
             licenseStatus: 'active',
             seatLimit: 25,
@@ -862,8 +892,12 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
           });
         }
 
-        // Seed domain bindings for thehousedrcny.com & www.thehousedrcny.com
-        for (const host of [FOUNDING_TENANT_DOMAIN, `www.${FOUNDING_TENANT_DOMAIN}`]) {
+        // Seed customer and contractor app domains for the founding tenant.
+        for (const host of [
+          FOUNDING_TENANT_DOMAIN,
+          `www.${FOUNDING_TENANT_DOMAIN}`,
+          FOUNDING_APP_DOMAIN,
+        ]) {
           const dRef = doc(db, 'domainBindings', hostnameToDocId(host));
           const dSnap = await getDoc(dRef);
           if (!dSnap.exists()) {
@@ -1466,8 +1500,34 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const setMode = useCallback(
     (next: WorkspaceMode) => {
+      if (
+        next === 'public_site' &&
+        activeTenantId === FOUNDING_TENANT_ID &&
+        window.location.hostname.toLowerCase() === FOUNDING_APP_DOMAIN
+      ) {
+        window.location.assign(`https://${FOUNDING_TENANT_DOMAIN}/`);
+        return;
+      }
+
+      if (
+        ['web_admin', 'platform_owner', 'field_app'].includes(next) &&
+        activeTenantId === FOUNDING_TENANT_ID &&
+        isFoundingCustomerHost(window.location.hostname)
+      ) {
+        const url = new URL(contractorAppOrigin(FOUNDING_TENANT_ID));
+        if (next === 'platform_owner') url.searchParams.set('mode', 'owner');
+        else if (next === 'web_admin') url.searchParams.set('mode', 'admin');
+        else {
+          url.searchParams.set('mode', 'field');
+          url.searchParams.set('standalone', '1');
+        }
+        window.location.assign(url.toString());
+        return;
+      }
+
       setModeState(next);
-      const keepStandalone = next === 'field_app' && (isStandaloneFieldLaunch || isLockedStandaloneFieldHost);
+      const keepStandalone =
+        next === 'field_app' && (isStandaloneFieldLaunch || isLockedStandaloneFieldHost);
       if (next !== 'field_app') {
         setIsStandaloneFieldLaunch(false);
       }
@@ -1499,7 +1559,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         // ignore sandboxed iframe errors
       }
     },
-    [isStandaloneFieldLaunch, isLockedStandaloneFieldHost]
+    [isStandaloneFieldLaunch, isLockedStandaloneFieldHost, activeTenantId]
   );
 
   const launchStandaloneFieldApp = useCallback(
@@ -1507,6 +1567,16 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       const targetSlug = tenantSlugOverride ? slugifyTenantId(tenantSlugOverride) : activeTenantId;
       if (tenantSlugOverride && targetSlug !== activeTenantId) {
         setActiveTenantId(targetSlug);
+      }
+      if (
+        targetSlug === FOUNDING_TENANT_ID &&
+        isFoundingCustomerHost(window.location.hostname)
+      ) {
+        const url = new URL(contractorAppOrigin(targetSlug));
+        url.searchParams.set('mode', 'field');
+        url.searchParams.set('standalone', '1');
+        window.location.assign(url.toString());
+        return;
       }
       setIsStandaloneFieldLaunch(true);
       setModeState('field_app');
@@ -1529,6 +1599,15 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const exitStandaloneFieldMode = useCallback(
     (targetMode: WorkspaceMode = 'web_admin') => {
+      if (
+        targetMode === 'public_site' &&
+        activeTenantId === FOUNDING_TENANT_ID &&
+        window.location.hostname.toLowerCase() === FOUNDING_APP_DOMAIN
+      ) {
+        window.location.assign(`https://${FOUNDING_TENANT_DOMAIN}/`);
+        return;
+      }
+
       setIsStandaloneFieldLaunch(false);
       setModeState(targetMode);
       try {
@@ -1544,16 +1623,27 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         // ignore
       }
     },
-    []
+    [activeTenantId]
   );
 
   const buildStandaloneFieldUrl = useCallback(
     (tenantSlugOverride?: string) => {
       const slug = tenantSlugOverride ? slugifyTenantId(tenantSlugOverride) : activeTenant.slug;
-      const origin = typeof window !== 'undefined' ? window.location.origin : '';
+      const origin = typeof window !== 'undefined' ? contractorAppOrigin(slug) : '';
       return slug === FOUNDING_TENANT_ID
         ? `${origin}/?mode=field&standalone=1`
         : `${origin}/?tenant=${encodeURIComponent(slug)}&mode=field&standalone=1`;
+    },
+    [activeTenant.slug]
+  );
+
+  const buildContractorAdminUrl = useCallback(
+    (tenantSlugOverride?: string) => {
+      const slug = tenantSlugOverride ? slugifyTenantId(tenantSlugOverride) : activeTenant.slug;
+      const origin = typeof window !== 'undefined' ? contractorAppOrigin(slug) : '';
+      return slug === FOUNDING_TENANT_ID
+        ? `${origin}/?mode=admin`
+        : `${origin}/?tenant=${encodeURIComponent(slug)}&mode=admin`;
     },
     [activeTenant.slug]
   );
@@ -3213,6 +3303,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     launchStandaloneFieldApp,
     exitStandaloneFieldMode,
     buildStandaloneFieldUrl,
+    buildContractorAdminUrl,
     adminSection,
     setAdminSection,
     ownerSection,
