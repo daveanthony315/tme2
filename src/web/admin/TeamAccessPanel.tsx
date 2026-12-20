@@ -43,6 +43,7 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
     cancelTenantInvite,
     launchStandaloneFieldApp,
     buildStandaloneFieldUrl,
+    buildContractorAdminUrl,
   } = useCloudPlatform();
   const { showSnackbar } = useEstimator();
 
@@ -107,11 +108,10 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
 
   const handleCopyInviteLink = async (inviteRole: TenantMemberRole) => {
     try {
-      const origin = window.location.origin;
       const url =
         inviteRole === 'contractor_field'
           ? buildStandaloneFieldUrl(targetSlug)
-          : `${origin}/?tenant=${encodeURIComponent(targetSlug)}&mode=admin`;
+          : buildContractorAdminUrl(targetSlug);
       await navigator.clipboard.writeText(url);
       showSnackbar(
         inviteRole === 'contractor_field'

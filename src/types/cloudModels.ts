@@ -315,6 +315,7 @@ export type WebAdminSection =
 export const PLATFORM_OWNER_EMAIL = 'daveanthony315@gmail.com';
 export const FOUNDING_TENANT_ID = 'the-house-dr-cny';
 export const FOUNDING_TENANT_DOMAIN = 'thehousedrcny.com';
+export const FOUNDING_APP_DOMAIN = `tme.${FOUNDING_TENANT_DOMAIN}`;
 
 export interface TenantRecord {
   id: string;
@@ -436,7 +437,7 @@ export const DEFAULT_FOUNDING_TENANT: TenantRecord = {
   customDomains: [
     FOUNDING_TENANT_DOMAIN,
     `www.${FOUNDING_TENANT_DOMAIN}`,
-    `tme.${FOUNDING_TENANT_DOMAIN}`,
+    FOUNDING_APP_DOMAIN,
   ],
   planTier: 'founder',
   licenseStatus: 'active',

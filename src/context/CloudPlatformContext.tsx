@@ -36,6 +36,7 @@ import {
   EmployeeRecord,
   ExpenseCategory,
   ExpenseRecord,
+  FOUNDING_APP_DOMAIN,
   FieldAppLaunchVariant,
   FieldViewportMode,
   FOUNDING_TENANT_DOMAIN,
@@ -1461,7 +1462,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
             customDomains: [
               FOUNDING_TENANT_DOMAIN,
               `www.${FOUNDING_TENANT_DOMAIN}`,
-              `tme.${FOUNDING_TENANT_DOMAIN}`,
+              FOUNDING_APP_DOMAIN,
               `field.${FOUNDING_TENANT_DOMAIN}`,
             ],
             planTier: 'founder',
@@ -1478,11 +1479,11 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
           });
         }
 
-        // Seed domain bindings for apex, www storefront, and tme.* PWA subdomain
+        // Seed customer and contractor app domains for the founding tenant.
         for (const host of [
           FOUNDING_TENANT_DOMAIN,
           `www.${FOUNDING_TENANT_DOMAIN}`,
-          `tme.${FOUNDING_TENANT_DOMAIN}`,
+          FOUNDING_APP_DOMAIN,
         ]) {
           const dRef = doc(db, 'domainBindings', hostnameToDocId(host));
           const dSnap = await getDoc(dRef);
@@ -2753,6 +2754,15 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         return;
       }
 
+      if (
+        next === 'public_site' &&
+        activeTenantId === FOUNDING_TENANT_ID &&
+        window.location.hostname.toLowerCase() === FOUNDING_APP_DOMAIN
+      ) {
+        window.location.assign(`https://${FOUNDING_TENANT_DOMAIN}/`);
+        return;
+      }
+
       // Keep the Platform Owner unified inside ONE Owner Platform without bouncing between platforms
       if (
         isPlatformOwner &&
@@ -2801,6 +2811,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       workflowLock,
       isPlatformOwner,
       mode,
+      activeTenantId,
       isStandaloneFieldLaunch,
       isLockedStandaloneFieldHost,
       setModeState,
@@ -2951,13 +2962,21 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
           : isContractorAdmin
             ? 'web_admin'
             : 'public_site';
+      if (
+        resolvedTarget === 'public_site' &&
+        activeTenantId === FOUNDING_TENANT_ID &&
+        window.location.hostname.toLowerCase() === FOUNDING_APP_DOMAIN
+      ) {
+        window.location.assign(`https://${FOUNDING_TENANT_DOMAIN}/`);
+        return;
+      }
       setIsStandaloneFieldLaunch(false);
       setFieldAppVariant('full');
       setFieldViewportMode('mobile');
       setModeState(resolvedTarget);
       syncModeToUrl(resolvedTarget, false);
     },
-    [workflowLock, allowedModes, isPlatformOwner, isContractorAdmin, setModeState, syncModeToUrl]
+    [workflowLock, allowedModes, isPlatformOwner, isContractorAdmin, activeTenantId, setModeState, syncModeToUrl]
   );
 
   const buildStandaloneFieldUrl = useCallback(
