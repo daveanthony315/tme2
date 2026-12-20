@@ -28,6 +28,7 @@ import { useCloudPlatform } from '../context/CloudPlatformContext';
 import { useEstimator } from '../context/EstimatorContext';
 import { useBackHandler } from '../hooks/useBackNavigation';
 import {
+  resolveMascotSrc,
   ThdrCard,
   ThdrPrimaryButton,
 } from '../components/CommonComponents';
@@ -35,6 +36,7 @@ import {
   AppThemePreset,
   ColorHexCodec,
   DocumentType,
+  HeroMascotPosition,
   ProposalStatus,
   documentTypeTitle,
 } from '../types/models';
@@ -134,6 +136,7 @@ export const HomeScreen: React.FC = () => {
 
   const isCrewLight = isFieldUser || fieldAppVariant === 'employee_light';
   const isMobileViewport = fieldViewportMode === 'mobile';
+  const mascotSrc = resolveMascotSrc(settings);
 
   const [activeView, setActiveView] = useState<FieldDashboardView>('tiles');
   const [businessSubView, setBusinessSubView] = useState<'leads' | 'reports'>('leads');
@@ -485,30 +488,43 @@ export const HomeScreen: React.FC = () => {
                 }}
               />
               <div
-                className={`absolute inset-0 flex flex-col justify-center ${
-                  isMobileViewport ? 'p-3.5' : 'p-5 sm:p-6'
-                }`}
+                className={`absolute inset-0 flex items-center gap-3 ${
+                  settings.homeMascotPosition === HeroMascotPosition.LEFT
+                    ? 'flex-row-reverse justify-end'
+                    : 'justify-between'
+                } ${isMobileViewport ? 'p-3.5' : 'p-5 sm:p-6'}`}
               >
-                <div
-                  className="font-nav-thdr text-[10px] font-semibold uppercase tracking-[0.2em] text-[#4DA3FF]"
-                  data-on-dark="true"
-                >
-                  {isCrewLight ? 'Field Crew Edition' : 'THDR Command Workspace'}
+                <div className="min-w-0 flex-1 flex flex-col justify-center">
+                  <div
+                    className="font-nav-thdr text-[10px] font-semibold uppercase tracking-[0.2em] text-[#4DA3FF]"
+                    data-on-dark="true"
+                  >
+                    {isCrewLight ? 'Field Crew Edition' : 'THDR Command Workspace'}
+                  </div>
+                  <h2
+                    className={`font-display-thdr font-bold uppercase tracking-tight text-white leading-tight mt-0.5 max-w-[92%] ${
+                      isMobileViewport ? 'text-base' : 'text-xl sm:text-2xl'
+                    }`}
+                    data-on-dark="true"
+                  >
+                    {settings.companyName.trim() || 'The House DR Home Improvement'}
+                  </h2>
+                  <p
+                    className="text-[11px] sm:text-xs text-[#E6E6E6]/90 mt-1 max-w-md line-clamp-2"
+                    data-on-dark="true"
+                  >
+                    {settings.companyTagline.trim() || 'The Right Prescription for Your Home.'}
+                  </p>
                 </div>
-                <h2
-                  className={`font-display-thdr font-bold uppercase tracking-tight text-white leading-tight mt-0.5 max-w-[78%] ${
-                    isMobileViewport ? 'text-base' : 'text-xl sm:text-2xl'
-                  }`}
-                  data-on-dark="true"
-                >
-                  {settings.companyName.trim() || 'The House DR Home Improvement'}
-                </h2>
-                <p
-                  className="text-[11px] sm:text-xs text-[#E6E6E6]/90 mt-1 max-w-md line-clamp-2"
-                  data-on-dark="true"
-                >
-                  {settings.companyTagline.trim() || 'The Right Prescription for Your Home.'}
-                </p>
+                {mascotSrc && settings.homeMascotPosition !== HeroMascotPosition.HIDDEN && (
+                  <img
+                    src={mascotSrc}
+                    alt="The House Doctor Mascot"
+                    className={`${
+                      isMobileViewport ? 'h-24' : 'h-32 sm:h-40'
+                    } w-auto object-contain shrink-0 drop-shadow-[0_6px_14px_rgba(0,0,0,0.55)]`}
+                  />
+                )}
               </div>
             </div>
           </div>

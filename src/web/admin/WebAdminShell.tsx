@@ -259,7 +259,7 @@ export const WebAdminShell: React.FC = () => {
               <img
                 src={sidebarEmblemSrc}
                 alt={sidebarCompanyName}
-                className="h-11 w-11 object-contain shrink-0"
+                className="h-11 w-11 rounded-[8px] object-contain shrink-0"
               />
             )}
             <div>
@@ -472,7 +472,7 @@ export const WebAdminShell: React.FC = () => {
             <img
               src={sidebarEmblemSrc}
               alt={sidebarCompanyName}
-              className="h-8 w-8 object-contain bg-transparent shrink-0"
+              className="h-8 w-8 rounded-[8px] object-contain bg-transparent shrink-0"
             />
           )}
           <div className="min-w-0">

@@ -292,7 +292,7 @@ export const SubscriberMarketingView: React.FC = () => {
             <img
               src={DEFAULT_BRAND_EMBLEM}
               alt="THDR Monogram"
-              className="h-9 w-9 object-contain shrink-0 drop-shadow-[0_0_8px_rgba(0,120,255,0.45)]"
+              className="h-9 w-9 rounded-[8px] object-contain shrink-0 drop-shadow-[0_0_8px_rgba(0,120,255,0.45)]"
             />
             <div className="min-w-0">
               <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#7CC0FF] truncate">

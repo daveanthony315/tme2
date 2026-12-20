@@ -432,11 +432,8 @@ export function mergeLoadedSettings(raw: Partial<AppSettings>): AppSettings {
     ? (raw.mascotChoice as MascotSlotChoice)
     : DEFAULT_APP_SETTINGS.mascotChoice;
   const migratedMascot = isLegacyThemeSession
-    ? MascotSlotChoice.HIDDEN
-    : migratedPreset === AppThemePreset.HOUSE_DR_STUDIO &&
-        resolvedMascotRaw === MascotSlotChoice.STANDING_MASCOT
-      ? MascotSlotChoice.HIDDEN
-      : resolvedMascotRaw;
+    ? DEFAULT_APP_SETTINGS.mascotChoice
+    : resolvedMascotRaw;
 
   const merged: AppSettings = {
     ...DEFAULT_APP_SETTINGS,
@@ -466,7 +463,7 @@ export function mergeLoadedSettings(raw: Partial<AppSettings>): AppSettings {
         : DEFAULT_APP_SETTINGS.heroBackdropChoice,
     mascotChoice: migratedMascot,
     homeMascotPosition: isLegacyThemeSession
-      ? HeroMascotPosition.HIDDEN
+      ? DEFAULT_APP_SETTINGS.homeMascotPosition
       : Object.values(HeroMascotPosition).includes(raw.homeMascotPosition as HeroMascotPosition)
         ? (raw.homeMascotPosition as HeroMascotPosition)
         : DEFAULT_APP_SETTINGS.homeMascotPosition,

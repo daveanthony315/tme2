@@ -698,14 +698,14 @@ export const BrandArtworkStudio: React.FC = () => {
                   <img
                     src={previewWide}
                     alt="Website Wide Logo Preview"
-                    className="h-5 w-auto max-w-[110px] object-contain bg-transparent"
+                    className="h-5 w-auto max-w-[110px] object-contain bg-transparent drop-shadow-[0_0_6px_rgba(77,163,255,0.45)]"
                   />
                 ) : draft.headerLogoMode === 'emblem_and_text' ? (
                   <>
                     <img
                       src={previewEmblem}
                       alt="Website Emblem Preview"
-                      className="h-5 w-5 object-contain bg-transparent shrink-0"
+                      className="h-5 w-5 rounded-md object-contain bg-transparent shrink-0"
                     />
                     <span className="text-[10px] font-extrabold tracking-tight text-white truncate">
                       {publicProfile.companyName}

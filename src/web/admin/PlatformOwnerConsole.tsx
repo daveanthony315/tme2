@@ -540,7 +540,7 @@ export const PlatformOwnerConsole: React.FC = () => {
             <img
               src={DEFAULT_BRAND_EMBLEM}
               alt="The Mindless Estimator"
-              className="h-11 w-11 object-contain shrink-0"
+              className="h-11 w-11 rounded-[8px] object-contain shrink-0"
             />
             <div>
               <div className="text-[11px] font-nav-thdr font-bold uppercase tracking-widest text-[#4DA3FF]">
@@ -631,7 +631,7 @@ export const PlatformOwnerConsole: React.FC = () => {
           <img
             src={DEFAULT_BRAND_EMBLEM}
             alt="The Mindless Estimator"
-            className="h-8 w-8 object-contain shrink-0"
+            className="h-8 w-8 rounded-[8px] object-contain shrink-0"
           />
           <div className="min-w-0">
             <div className="font-display-thdr text-sm font-bold uppercase tracking-wide text-white truncate">

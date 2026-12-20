@@ -62,7 +62,7 @@ export function resolveBrandLogoSrc(settings: AppSettings): string | null {
     case BrandLogoChoice.MASCOT_BADGE:
       return DEFAULT_BRAND_MASCOT;
     case BrandLogoChoice.CUSTOM:
-      return settings.customBrandLogoPath || DEFAULT_BRAND_LOGO;
+      return resolveSafeBrandAssetUrl(settings.customBrandLogoPath, DEFAULT_BRAND_LOGO);
     case BrandLogoChoice.DEFAULT_LOCKUP:
     default:
       return DEFAULT_BRAND_LOGO;
@@ -258,7 +258,7 @@ export const ThdrHeaderBar: React.FC = () => {
               alt="Company Emblem"
               className={`${
                 isMobileViewport ? 'h-9 w-9' : 'h-10 w-10'
-              } shrink-0 object-contain bg-transparent`}
+              } rounded-[8px] shrink-0 object-contain bg-transparent`}
             />
           )}
           <div className="min-w-0 flex-1">

@@ -24,6 +24,7 @@ import {
   DEFAULT_BRAND_EMBLEM,
   DEFAULT_BRAND_HERO_HEADER,
   DEFAULT_BRAND_LOGO,
+  DEFAULT_BRAND_MASCOT,
   resolveSafeBrandAssetUrl,
 } from '../domain/brandDefaults';
 import { useCloudPlatform } from '../context/CloudPlatformContext';
@@ -500,23 +501,30 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
               </div>
             )}
 
-            <div className="thdr-surface-card p-6 space-y-3">
-              <div className="flex items-center gap-2 font-ui-thdr text-xs font-semibold uppercase tracking-wider text-white">
-                <Hammer className="h-4 w-4 text-[#4DA3FF]" />
-                <span>What Happens After You Submit</span>
+            <div className="thdr-surface-card p-6 flex items-center justify-between gap-4">
+              <div className="space-y-3 min-w-0">
+                <div className="flex items-center gap-2 font-ui-thdr text-xs font-semibold uppercase tracking-wider text-white">
+                  <Hammer className="h-4 w-4 text-[#4DA3FF] shrink-0" />
+                  <span>What Happens After You Submit</span>
+                </div>
+                <ol className="space-y-2 text-xs sm:text-sm text-[#E6E6E6]/90 leading-relaxed list-decimal list-inside">
+                  <li>
+                    Our contractor reviews your preliminary estimate, dimensions, and project notes.
+                  </li>
+                  <li>
+                    We schedule a brief on-site walkthrough to verify exact measurements and site
+                    conditions.
+                  </li>
+                  <li>
+                    You receive a clear, formal itemized proposal before any work begins.
+                  </li>
+                </ol>
               </div>
-              <ol className="space-y-2 text-xs sm:text-sm text-[#E6E6E6]/90 leading-relaxed list-decimal list-inside">
-                <li>
-                  Our contractor reviews your preliminary estimate, dimensions, and project notes.
-                </li>
-                <li>
-                  We schedule a brief on-site walkthrough to verify exact measurements and site
-                  conditions.
-                </li>
-                <li>
-                  You receive a clear, formal itemized proposal before any work begins.
-                </li>
-              </ol>
+              <img
+                src={DEFAULT_BRAND_MASCOT}
+                alt="The House Doctor Mascot"
+                className="hidden sm:block h-28 w-auto object-contain shrink-0 drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)]"
+              />
             </div>
           </div>
 
@@ -771,14 +779,14 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                 <img
                   src={resolvedWideLogoUrl}
                   alt={publicProfile.companyName}
-                  className="h-9 sm:h-11 md:h-12 w-auto max-w-[140px] sm:max-w-[200px] object-contain bg-transparent"
+                  className="h-9 sm:h-11 md:h-12 w-auto max-w-[140px] sm:max-w-[200px] object-contain bg-transparent drop-shadow-[0_0_10px_rgba(77,163,255,0.42)]"
                 />
               ) : headerLogoMode === 'emblem_and_text' ? (
                 <>
                   <img
                     src={resolvedEmblemUrl}
                     alt={publicProfile.companyName}
-                    className="h-9 w-9 md:h-10 md:w-10 object-contain bg-transparent shrink-0"
+                    className="h-9 w-9 md:h-10 md:w-10 rounded-[8px] object-contain bg-transparent shrink-0"
                   />
                   <span className="truncate">{publicProfile.companyName.toUpperCase()}</span>
                 </>
@@ -877,7 +885,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
               <img
                 src={resolvedWideLogoUrl}
                 alt={publicProfile.companyName}
-                className="h-9 w-auto max-w-[180px] object-contain bg-transparent"
+                className="h-9 w-auto max-w-[180px] object-contain bg-transparent drop-shadow-[0_0_10px_rgba(77,163,255,0.42)]"
               />
               <button
                 type="button"
@@ -1589,14 +1597,14 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                     <img
                       src={resolvedWideLogoUrl}
                       alt={publicProfile.companyName}
-                      className="h-16 w-auto max-w-[260px] object-contain bg-transparent"
+                      className="h-16 w-auto max-w-[260px] object-contain bg-transparent drop-shadow-[0_0_12px_rgba(77,163,255,0.42)]"
                     />
                   ) : footerLogoMode === 'emblem_and_text' ? (
                     <>
                       <img
                         src={resolvedEmblemUrl}
                         alt={publicProfile.companyName}
-                        className="h-10 w-10 object-contain bg-transparent shrink-0"
+                        className="h-10 w-10 rounded-[8px] object-contain bg-transparent shrink-0"
                       />
                       <span>{publicProfile.companyName.toUpperCase()}</span>
                     </>
