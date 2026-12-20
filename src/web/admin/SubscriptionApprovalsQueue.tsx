@@ -295,10 +295,10 @@ export const SubscriptionApprovalsQueue: React.FC<SubscriptionApprovalsQueueProp
                 key={key}
                 type="button"
                 onClick={() => setFilterStatus(key)}
-                className={`px-2.5 py-1 rounded-[6px] cursor-pointer transition-colors ${
+                className={`px-2.5 py-1 rounded-[6px] border cursor-pointer transition-all ${
                   filterStatus === key
-                    ? 'bg-[#0078FF] text-white'
-                    : 'text-[#E6E6E6]/80 hover:text-white'
+                    ? 'thdr-tab-electric'
+                    : 'border-transparent text-[#E6E6E6]/80 hover:text-white'
                 }`}
               >
                 {label}

@@ -1,29 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlignJustify,
   ArrowRight,
   Calculator,
   CalendarCheck,
   Check,
   CheckCircle2,
   ClipboardCheck,
-  Columns3,
   FolderOpen,
-  Grid2x2,
   Hammer,
   Home,
-  Images,
-  Layers,
-  LayoutGrid,
   Mail,
   MapPin,
   Menu,
-  Paintbrush,
   Phone,
   Ruler,
   ShieldCheck,
   Trees,
-  Wrench,
+  UserCheck,
   X,
 } from 'lucide-react';
 import {
@@ -56,6 +49,7 @@ import {
   getPhotosForFolder,
 } from './WebsiteServiceGalleryViews';
 import {
+  ThemedBackgroundLayers,
   resolveBackdropSrc,
   resolveBrandLogoSrc,
   resolveHeaderEmblemSrc,
@@ -88,21 +82,6 @@ const HERO_CAPABILITIES = [
   'ATTICS & BASEMENTS',
   'DECKS & FENCING',
   'TILE, DRYWALL & MORE',
-];
-
-const QUICK_TRADE_TILES: {
-  label: string;
-  folderId: string;
-  icon: React.FC<{ className?: string }>;
-}[] = [
-  { label: 'Demolition', folderId: 'demolition', icon: Hammer },
-  { label: 'Drywall', folderId: 'drywall', icon: Layers },
-  { label: 'Painting', folderId: 'painting', icon: Paintbrush },
-  { label: 'Flooring', folderId: 'flooring', icon: Grid2x2 },
-  { label: 'Tile', folderId: 'tile', icon: LayoutGrid },
-  { label: 'Fencing', folderId: 'fencing', icon: Columns3 },
-  { label: 'Roofing', folderId: 'roofing', icon: Home },
-  { label: 'Siding', folderId: 'siding', icon: AlignJustify },
 ];
 
 const TIMELINE_OPTIONS = [
@@ -148,7 +127,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
   const [attachedEstimate, setAttachedEstimate] =
     useState<CustomerEstimateSummaryPayload | null>(null);
 
-  // Unified Estimator Step 1 Trigger (AI Guide | Manual | Quick Ballpark — no separate duplicate modal)
+  // Unified Estimator Step 1 Trigger (AI Guide | Quick Calculator — no separate duplicate modal)
   const [estimatorStep1Trigger, setEstimatorStep1Trigger] =
     useState<EstimatorStep1Trigger | null>(null);
 
@@ -418,6 +397,19 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
       : resolveSafeBrandAssetUrl(publicProfile.heroPhotoUrl, DEFAULT_BRAND_BACKGROUND);
   const resolvedHeroBannerUrl = DEFAULT_BRAND_HERO_HEADER;
 
+  const effectivePhone =
+    !publicProfile.phoneDisplay ||
+    publicProfile.phoneDisplay === '(315) 555-0194' ||
+    publicProfile.phoneDisplay === '(315) 555-0192'
+      ? '315-794-1702'
+      : publicProfile.phoneDisplay;
+  const effectivePhoneClean = effectivePhone.replace(/[^\d+]/g, '');
+  const effectiveServiceArea =
+    !publicProfile.serviceArea ||
+    publicProfile.serviceArea === 'Syracuse & Central New York'
+      ? 'Utica, New York and surrounding areas'
+      : publicProfile.serviceArea;
+
   const activeFolder =
     view.page === 'folder'
       ? serviceFolders.find((f) => f.folderId === view.folderId) || serviceFolders[0]
@@ -444,23 +436,41 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
     <section
       id="quote-request-section"
       className={`scroll-mt-4 ${
-        standalone ? 'py-8 md:py-12' : 'py-16 md:py-24 bg-[#08172E]/55 border-b border-[#2A4E7D]'
+        standalone ? 'py-8 md:py-12' : 'py-16 md:py-24 border-b'
       }`}
+      style={
+        !standalone
+          ? {
+              backgroundColor: ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.55),
+              borderColor: palette.outline,
+            }
+          : undefined
+      }
     >
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
           <div className="lg:col-span-5 space-y-6">
             <div className="space-y-3">
-              <p className="font-ui-thdr text-xs font-semibold uppercase tracking-[0.2em] text-[#4DA3FF]">
+              <p
+                className="font-ui-thdr text-xs font-semibold uppercase tracking-[0.2em]"
+                style={{ color: palette.brandHighlight }}
+              >
                 Contact &amp; Walkthrough
               </p>
               <h2
-                className="font-display-thdr font-bold text-white uppercase leading-[1.02] tracking-tight [text-wrap:balance]"
-                style={{ fontSize: 'clamp(1.75rem, 3.3vw, 2.75rem)' }}
+                className="font-display-thdr font-bold uppercase leading-[1.02] tracking-tight [text-wrap:balance]"
+                style={{
+                  fontSize: 'clamp(1.75rem, 3.3vw, 2.75rem)',
+                  color: palette.textPrimary,
+                }}
               >
-                Request an On-Site <span className="text-[#4DA3FF]">Estimate.</span>
+                Request an On-Site{' '}
+                <span style={{ color: palette.brandHighlight }}>Estimate.</span>
               </h2>
-              <p className="text-sm sm:text-base text-[#E6E6E6]/90 leading-relaxed">
+              <p
+                className="text-sm sm:text-base leading-relaxed"
+                style={{ color: palette.textMuted }}
+              >
                 Send your project details directly into our estimating queue so we can schedule a
                 walkthrough and deliver an itemized digital proposal.
               </p>
@@ -469,13 +479,20 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
             {!standalone && (
               <div className="thdr-surface-card p-5 space-y-3 text-sm">
                 <div className="flex items-center gap-3 text-white font-medium">
-                  <MapPin className="h-4 w-4 text-[#0078FF] shrink-0" />
-                  <span>Serving {publicProfile.serviceArea}</span>
+                  <UserCheck className="h-4 w-4 text-[#0078FF] shrink-0" />
+                  <span>David Anthony, Owner/Operator</span>
                 </div>
                 <div className="flex items-center gap-3 text-white font-medium">
-                  <Phone className="h-4 w-4 text-[#0078FF] shrink-0" />
-                  <span className="font-mono-num font-semibold">{publicProfile.phoneDisplay}</span>
+                  <MapPin className="h-4 w-4 text-[#0078FF] shrink-0" />
+                  <span>Serving {effectiveServiceArea}</span>
                 </div>
+                <a
+                  href={`tel:${effectivePhoneClean}`}
+                  className="flex items-center gap-3 text-white font-medium hover:text-[#4DA3FF] transition-colors"
+                >
+                  <Phone className="h-4 w-4 text-[#0078FF] shrink-0" />
+                  <span className="font-mono-num font-semibold">{effectivePhone}</span>
+                </a>
                 <div className="flex items-center gap-3 text-white font-medium">
                   <Mail className="h-4 w-4 text-[#0078FF] shrink-0" />
                   <span>{publicProfile.emailDisplay}</span>
@@ -588,7 +605,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                       required
                       value={leadPhone}
                       onChange={(e) => setLeadPhone(e.target.value)}
-                      placeholder="(315) 555-0142"
+                      placeholder="315-794-1702"
                       className="w-full min-h-[44px] rounded-[8px] border border-[#2A4E7D] bg-[#08172E]/88 px-3.5 py-2.5 text-sm text-white placeholder:text-[#B3C2D6]/60 focus:outline-none focus:border-[#0078FF] focus:ring-2 focus:ring-[#0078FF]/30"
                     />
                   </div>
@@ -616,7 +633,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                       type="text"
                       value={leadAddress}
                       onChange={(e) => setLeadAddress(e.target.value)}
-                      placeholder="Syracuse, NY 13204"
+                      placeholder="Utica, NY 13501"
                       className="w-full min-h-[44px] rounded-[8px] border border-[#2A4E7D] bg-[#08172E]/88 px-3.5 py-2.5 text-sm text-white placeholder:text-[#B3C2D6]/60 focus:outline-none focus:border-[#0078FF] focus:ring-2 focus:ring-[#0078FF]/30"
                     />
                   </div>
@@ -723,35 +740,17 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
         border: embedded ? `1px solid ${ColorHexCodec.hexWithAlpha(palette.outline, 0.55)}` : undefined,
       }}
     >
-      {/* Illuminated Architectural Wallpaper Backdrop (Responds Live to Active Theme) */}
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none ${embedded ? 'absolute' : 'fixed'} inset-0 z-0 overflow-hidden`}
-      >
-        {!useThemeGradientOnly ? (
-          <>
-            <img
-              src={resolvedHeroPhotoUrl}
-              alt=""
-              referrerPolicy="no-referrer"
-              className={`w-full h-full object-cover ${heroFocusClass}`}
-            />
-            <div
-              className="absolute inset-0 thdr-blueprint-grid"
-              style={{
-                background: palette.backdropGradientCss,
-              }}
-            />
-          </>
-        ) : (
-          <div
-            className="absolute inset-0 thdr-blueprint-grid"
-            style={{
-              background: palette.backdropGradientCss,
-            }}
-          />
+      {/* Illuminated Scheme-Matched Wallpaper / Graph / Blueprint / Solid Backdrop */}
+      <ThemedBackgroundLayers
+        palette={palette}
+        backdropSrc={useThemeGradientOnly ? null : resolvedHeroPhotoUrl}
+        backdropOpacity={Math.max(
+          0.28,
+          Math.min(0.85, (liveSettings.backdropOpacityPct / 100) * 0.95)
         )}
-      </div>
+        imageClassName={`w-full h-full object-cover ${heroFocusClass}`}
+        contained={embedded}
+      />
 
       {/* Locked Deep Blueprint Navigation Header (permanently pinned above scrolling page) */}
       <header
@@ -858,10 +857,10 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                   key={item.id}
                   type="button"
                   onClick={item.action}
-                  className={`flex-1 min-h-[2.4rem] px-2 py-1.5 rounded-[6px] text-[10px] font-ui-thdr font-semibold uppercase tracking-wide whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`flex-1 min-h-[2.4rem] px-2 py-1.5 rounded-[6px] border text-[10px] font-ui-thdr font-semibold uppercase tracking-wide whitespace-nowrap transition-all cursor-pointer ${
                     isActive
-                      ? 'bg-[#0078FF] text-white shadow-[0_0_12px_rgba(0,120,255,0.45)]'
-                      : 'text-[#E6E6E6] hover:text-white'
+                      ? 'thdr-tab-electric'
+                      : 'border-transparent text-[#E6E6E6] hover:text-white'
                   }`}
                 >
                   {item.label}
@@ -907,7 +906,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                   className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-[8px] thdr-btn-steel font-ui-thdr font-bold text-sm uppercase tracking-wider cursor-pointer"
                 >
                   <Calculator className="h-4 w-4 text-[#4DA3FF]" />
-                  <span>Quick Calculator (EZ Lite)</span>
+                  <span>Quick Calculator</span>
                 </button>
                 <button
                   type="button"
@@ -1061,85 +1060,63 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                     </div>
                   </div>
 
-                  {/* 8-Tile Brushed-Steel Service Category Strip (Matching Theme Package Rendition) */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
-                    {QUICK_TRADE_TILES.map((tile) => {
-                      const Icon = tile.icon;
-                      return (
-                        <button
-                          key={tile.label}
-                          type="button"
-                          onClick={() => {
-                            const matched = serviceFolders.find(
-                              (f) => f.folderId === tile.folderId
-                            );
-                            if (matched) {
-                              openFolderPage(matched.folderId);
-                            } else {
-                              openQuickCalculator(tile.folderId);
-                            }
-                          }}
-                          className="group thdr-surface-card thdr-surface-card-hover px-3 py-3.5 flex flex-col items-center justify-center gap-2 text-center cursor-pointer"
-                        >
-                          <div className="inline-flex h-10 w-10 items-center justify-center rounded-[8px] border border-[#E6E6E6]/25 bg-[#08172E]/85 text-[#E6E6E6] group-hover:border-[#0078FF] group-hover:text-white group-hover:shadow-[0_0_14px_rgba(0,120,255,0.45)] transition-all">
-                            <Icon className="h-5 w-5" />
-                          </div>
-                          <span className="font-ui-thdr text-[11px] font-semibold uppercase tracking-[0.12em] text-white whitespace-nowrap">
-                            {tile.label}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Clean Utility Sub-Links Bar */}
-                  <div className="thdr-surface-card px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div className="flex flex-wrap items-center gap-5">
-                      <button
-                        type="button"
-                        onClick={openGalleryDirectory}
-                        className="inline-flex items-center gap-1.5 font-ui-thdr font-semibold text-[#E6E6E6] hover:text-white cursor-pointer transition-colors"
+                  {/* Owner Operator, Service Area, Phone & Facebook Card */}
+                  <div className="thdr-surface-card px-5 py-3.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 text-xs">
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                      <div className="inline-flex items-center gap-1.5 font-ui-thdr font-semibold text-white">
+                        <UserCheck className="h-4 w-4 text-[#0078FF] shrink-0" />
+                        <span>David Anthony, Owner/Operator</span>
+                      </div>
+                      <div className="inline-flex items-center gap-1.5 font-ui-thdr font-semibold text-[#E6E6E6]">
+                        <MapPin className="h-4 w-4 text-[#4DA3FF] shrink-0" />
+                        <span>Serving {effectiveServiceArea}</span>
+                      </div>
+                      <a
+                        href={`tel:${effectivePhoneClean}`}
+                        className="inline-flex items-center gap-1.5 font-ui-thdr font-semibold text-[#E6E6E6] hover:text-white transition-colors"
                       >
-                        <Images className="h-4 w-4 text-[#0078FF]" />
-                        <span>
-                          Photo Gallery ({interiorPhotoCount + exteriorPhotoCount} photos ·{' '}
-                          {serviceFolders.length} folders)
+                        <Phone className="h-4 w-4 text-[#4DA3FF] shrink-0" />
+                        <span className="font-mono-num font-bold text-white">
+                          {effectivePhone}
                         </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openContactPage()}
-                        className="inline-flex items-center gap-1.5 font-ui-thdr font-semibold text-[#E6E6E6] hover:text-white cursor-pointer transition-colors"
-                      >
-                        <Phone className="h-4 w-4 text-[#4DA3FF]" />
-                        <span className="font-mono-num">
-                          Contact Us · {publicProfile.phoneDisplay}
-                        </span>
-                      </button>
+                      </a>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => navigateHomeAndScroll('services', 'services')}
-                      className="inline-flex items-center gap-1.5 font-ui-thdr font-semibold uppercase tracking-wider text-[#4DA3FF] hover:text-white cursor-pointer transition-colors"
+                    <a
+                      href="https://www.facebook.com/search/top?q=The%20House%20Doctor%20Home%20Improvement"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 font-ui-thdr font-semibold text-[#4DA3FF] hover:text-white transition-colors"
                     >
-                      <Wrench className="h-3.5 w-3.5" />
-                      <span>Explore All Divisions</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                        aria-hidden="true"
+                        className="h-4 w-4 text-[#0078FF] shrink-0"
+                      >
+                        <path d="M22 12.06C22 6.504 17.523 2 12 2S2 6.504 2 12.06c0 5.022 3.657 9.184 8.438 9.94v-7.03H7.898v-2.91h2.54V9.845c0-2.522 1.492-3.915 3.777-3.915 1.094 0 2.238.197 2.238.197v2.476h-1.26c-1.243 0-1.63.775-1.63 1.57v1.887h2.773l-.443 2.91h-2.33V22c4.78-.756 8.437-4.918 8.437-9.94z" />
+                      </svg>
+                      <span>Facebook · The House Doctor Home Improvement</span>
+                    </a>
                   </div>
 
                   {/* Step 1: Selectable Interior Renovations & Exterior Improvements Gateway Cards */}
                   <div id="services" className="scroll-mt-4 pt-8 md:pt-12">
                     <div className="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                       <div>
-                        <p className="font-ui-thdr text-xs font-semibold uppercase tracking-[0.2em] text-[#4DA3FF]">
+                        <p
+                          className="font-ui-thdr text-xs font-semibold uppercase tracking-[0.2em]"
+                          style={{ color: palette.brandHighlight }}
+                        >
                           Explore Our Services
                         </p>
-                        <h2 className="mt-1 font-display-thdr text-2xl sm:text-3xl font-bold uppercase tracking-tight text-white">
+                        <h2
+                          className="mt-1 font-display-thdr text-2xl sm:text-3xl font-bold uppercase tracking-tight"
+                          style={{ color: palette.textPrimary }}
+                        >
                           Interior Renovations &amp; Exterior Improvements
                         </h2>
                       </div>
-                      <p className="text-xs sm:text-sm text-[#E6E6E6]/85 font-medium">
+                      <p className="text-xs sm:text-sm font-medium" style={{ color: palette.textMuted }}>
                         Select a division to browse service guides and photo gallery folders.
                       </p>
                     </div>
@@ -1161,7 +1138,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                             aria-hidden="true"
                             className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B1F3B] via-[#0B1F3B]/35 to-transparent"
                           />
-                          <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between gap-3">
+                          <div data-on-dark="true" className="absolute bottom-4 left-5 right-5 flex items-end justify-between gap-3">
                             <div>
                               <div className="text-[11px] font-ui-thdr font-semibold uppercase tracking-[0.18em] text-[#4DA3FF]">
                                 {interiorFolders.length} Service Folders · {interiorPhotoCount}{' '}
@@ -1215,7 +1192,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                             aria-hidden="true"
                             className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B1F3B] via-[#0B1F3B]/35 to-transparent"
                           />
-                          <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between gap-3">
+                          <div data-on-dark="true" className="absolute bottom-4 left-5 right-5 flex items-end justify-between gap-3">
                             <div>
                               <div className="text-[11px] font-ui-thdr font-semibold uppercase tracking-[0.18em] text-[#4DA3FF]">
                                 {exteriorFolders.length} Service Folders · {exteriorPhotoCount}{' '}
@@ -1278,20 +1255,34 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
               {/* Unified Full Customer Self-Service & AI Estimator */}
               <section
                 id="self-estimator"
-                className="scroll-mt-4 py-14 md:py-20 bg-[#0B1F3B]/62 thdr-blueprint-grid border-b border-[#2A4E7D]"
+                className="scroll-mt-4 py-14 md:py-20 thdr-blueprint-grid border-b"
+                style={{
+                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.62),
+                  borderColor: palette.outline,
+                }}
               >
                 <div className="max-w-[1160px] mx-auto px-4 sm:px-6 md:px-8 space-y-8">
                   <div className="space-y-2.5">
-                    <p className="font-ui-thdr text-xs font-semibold text-[#4DA3FF] uppercase tracking-[0.2em]">
+                    <p
+                      className="font-ui-thdr text-xs font-semibold uppercase tracking-[0.2em]"
+                      style={{ color: palette.brandHighlight }}
+                    >
                       AI &amp; Self-Service Estimator
                     </p>
                     <h2
-                      className="font-display-thdr font-bold text-white uppercase leading-[1.02] tracking-tight [text-wrap:balance]"
-                      style={{ fontSize: 'clamp(1.8rem, 3.6vw, 3rem)' }}
+                      className="font-display-thdr font-bold uppercase leading-[1.02] tracking-tight [text-wrap:balance]"
+                      style={{
+                        fontSize: 'clamp(1.8rem, 3.6vw, 3rem)',
+                        color: palette.textPrimary,
+                      }}
                     >
-                      What Will Your <span className="text-[#4DA3FF]">Project Cost?</span>
+                      What Will Your{' '}
+                      <span style={{ color: palette.brandHighlight }}>Project Cost?</span>
                     </h2>
-                    <p className="text-sm sm:text-base text-[#E6E6E6]/90 font-medium max-w-2xl">
+                    <p
+                      className="text-sm sm:text-base font-medium max-w-2xl"
+                      style={{ color: palette.textMuted }}
+                    >
                       Describe your project to our AI Project Guide for a pre-filled editable
                       estimate, enter measurements manually, or run a quick ballpark across our
                       entire Price Book.
@@ -1317,19 +1308,32 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
               {/* Featured Photo Gallery Folders Preview */}
               <section
                 id="projects"
-                className="scroll-mt-20 py-16 md:py-24 bg-[#08172E]/55 border-b border-[#2A4E7D]"
+                className="scroll-mt-20 py-16 md:py-24 border-b"
+                style={{
+                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.55),
+                  borderColor: palette.outline,
+                }}
               >
                 <div className="max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8 space-y-8">
                   <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                     <div className="space-y-2">
-                      <p className="font-ui-thdr text-xs font-semibold uppercase tracking-[0.2em] text-[#4DA3FF]">
+                      <p
+                        className="font-ui-thdr text-xs font-semibold uppercase tracking-[0.2em]"
+                        style={{ color: palette.brandHighlight }}
+                      >
                         Project Photo Folders
                       </p>
                       <h2
-                        className="font-display-thdr font-bold text-white uppercase leading-tight tracking-tight"
-                        style={{ fontSize: 'clamp(1.75rem, 3.3vw, 2.75rem)' }}
+                        className="font-display-thdr font-bold uppercase leading-tight tracking-tight"
+                        style={{
+                          fontSize: 'clamp(1.75rem, 3.3vw, 2.75rem)',
+                          color: palette.textPrimary,
+                        }}
                       >
-                        Built With <span className="text-[#4DA3FF]">Blueprint Precision.</span>
+                        Built With{' '}
+                        <span style={{ color: palette.brandHighlight }}>
+                          Blueprint Precision.
+                        </span>
                       </h2>
                     </div>
                     <button
@@ -1370,7 +1374,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                                 aria-hidden="true"
                                 className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#0B1F3B]/92 to-transparent"
                               />
-                              <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[11px] font-semibold">
+                              <div data-on-dark="true" className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[11px] font-semibold">
                                 <span className="font-ui-thdr uppercase tracking-wider text-[#4DA3FF]">
                                   {folder.side === 'interior' ? 'Interior' : 'Exterior'}
                                 </span>
@@ -1403,22 +1407,37 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
               {/* About The House DR Section */}
               <section
                 id="about"
-                className="scroll-mt-20 py-16 md:py-24 bg-[#0B1F3B]/62 thdr-blueprint-grid border-b border-[#2A4E7D]"
+                className="scroll-mt-20 py-16 md:py-24 thdr-blueprint-grid border-b"
+                style={{
+                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.62),
+                  borderColor: palette.outline,
+                }}
               >
                 <div className="max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8">
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                     <div className="lg:col-span-6 space-y-5">
-                      <p className="font-ui-thdr text-xs font-semibold uppercase tracking-[0.2em] text-[#4DA3FF]">
+                      <p
+                        className="font-ui-thdr text-xs font-semibold uppercase tracking-[0.2em]"
+                        style={{ color: palette.brandHighlight }}
+                      >
                         About {publicProfile.companyName}
                       </p>
                       <h2
-                        className="font-display-thdr font-bold text-white uppercase leading-tight tracking-tight"
-                        style={{ fontSize: 'clamp(1.75rem, 3.3vw, 2.75rem)' }}
+                        className="font-display-thdr font-bold uppercase leading-tight tracking-tight"
+                        style={{
+                          fontSize: 'clamp(1.75rem, 3.3vw, 2.75rem)',
+                          color: palette.textPrimary,
+                        }}
                       >
                         The Right Prescription{' '}
-                        <span className="text-[#4DA3FF]">From Takeoff to Finish.</span>
+                        <span style={{ color: palette.brandHighlight }}>
+                          From Takeoff to Finish.
+                        </span>
                       </h2>
-                      <p className="text-sm sm:text-base text-[#E6E6E6]/90 leading-relaxed">
+                      <p
+                        className="text-sm sm:text-base leading-relaxed"
+                        style={{ color: palette.textMuted }}
+                      >
                         Home improvement should never feel like guesswork. We combine modern
                         digital estimating, verified local rate benchmarks, and skilled hands-on
                         remodeling across {publicProfile.serviceArea} so you know the scope,
@@ -1492,19 +1511,35 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
               {/* Inline Quote Request Section on Home */}
               {renderQuoteFormSection(false)}
 
-              {/* Full-Width Electric Navy CTA Banner */}
-              <section className="relative bg-[#08172E]/92 thdr-blueprint-grid py-16 md:py-24 text-center overflow-hidden border-b border-[#2A4E7D]">
+              {/* Full-Width Scheme-Matched CTA Banner */}
+              <section
+                className="relative thdr-blueprint-grid py-16 md:py-24 text-center overflow-hidden border-b"
+                style={{
+                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.92),
+                  borderColor: palette.outline,
+                }}
+              >
                 <div className="max-w-[1040px] mx-auto px-5 md:px-8 space-y-5">
-                  <p className="font-ui-thdr text-xs font-semibold uppercase tracking-[0.22em] text-[#4DA3FF]">
-                    The House DR Home Improvement
+                  <p
+                    className="font-ui-thdr text-xs font-semibold uppercase tracking-[0.22em]"
+                    style={{ color: palette.brandHighlight }}
+                  >
+                    {publicProfile.companyName}
                   </p>
                   <h2
-                    className="font-display-thdr font-black text-white uppercase leading-[0.98] tracking-tight [text-wrap:balance]"
-                    style={{ fontSize: 'clamp(2rem, 4.6vw, 3.85rem)' }}
+                    className="font-display-thdr font-black uppercase leading-[0.98] tracking-tight [text-wrap:balance]"
+                    style={{
+                      fontSize: 'clamp(2rem, 4.6vw, 3.85rem)',
+                      color: palette.textPrimary,
+                    }}
                   >
-                    Ready to Upgrade <span className="text-[#4DA3FF]">Your Home?</span>
+                    Ready to Upgrade{' '}
+                    <span style={{ color: palette.brandHighlight }}>Your Home?</span>
                   </h2>
-                  <p className="text-base md:text-lg text-[#E6E6E6]/88 max-w-xl mx-auto leading-relaxed">
+                  <p
+                    className="text-base md:text-lg max-w-xl mx-auto leading-relaxed"
+                    style={{ color: palette.textMuted }}
+                  >
                     The Right Prescription for Your Home. Calculate a preliminary range in minutes
                     or book a walkthrough with our team.
                   </p>
@@ -1574,7 +1609,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                 </p>
                 <p className="text-xs text-[#E6E6E6]/70 max-w-xs">
                   Interior renovations, kitchens &amp; bathrooms, and exterior craftsmanship
-                  across {publicProfile.serviceArea}.
+                  across {effectiveServiceArea}.
                 </p>
               </div>
 
@@ -1654,7 +1689,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                       onClick={() => openQuickCalculator()}
                       className="hover:text-white transition-colors cursor-pointer"
                     >
-                      Quick Calculator (EZ Lite)
+                      Quick Calculator
                     </button>
                   </li>
                   <li>

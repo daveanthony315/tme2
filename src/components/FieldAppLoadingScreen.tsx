@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
-import { OPENING_LOADING_GIF_URL } from '../domain/brandDefaults';
+import {
+  DEFAULT_BRAND_AUTH_LOADING_BG,
+  OPENING_LOADING_GIF_URL,
+} from '../domain/brandDefaults';
 
 export const FIELD_APP_LOADING_GIF_URL = OPENING_LOADING_GIF_URL;
 
@@ -54,19 +57,24 @@ export const FieldAppLoadingScreen: React.FC<FieldAppLoadingScreenProps> = ({
       }`}
     >
       {/* Ambient blurred backdrop visible on wide landscape desktop monitors behind the portrait frame */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+        style={{ backgroundColor: 'var(--tme-bg, #0B1F3B)' }}
+      >
         <img
-          src={OPENING_LOADING_GIF_URL}
+          src={DEFAULT_BRAND_AUTH_LOADING_BG}
           alt=""
           className="h-full w-full scale-110 object-cover object-center opacity-35 blur-2xl"
         />
         <div
-          className="absolute inset-0 thdr-blueprint-grid"
+          className="absolute inset-0"
           style={{
             background:
               'radial-gradient(circle at 50% 42%, rgba(0, 120, 255, 0.22) 0%, rgba(11, 31, 59, 0.72) 55%, rgba(8, 23, 46, 0.96) 100%)',
           }}
         />
+        <div className="absolute inset-0 thdr-blueprint-grid" />
       </div>
 
       {/* Edge-to-edge 100vw x 100dvh on phones/portrait (Samsung Galaxy S25 Ultra 19.5:9); framed portrait showcase only on desktop landscape */}
@@ -112,7 +120,7 @@ export const FieldAppLoadingScreen: React.FC<FieldAppLoadingScreenProps> = ({
                   style={{
                     width: imgLoaded ? '100%' : '26%',
                     transition: imgLoaded
-                      ? `width ${isOpening ? '3.4s' : '2.4s'} linear`
+                      ? `width ${isOpening ? '4.0s' : '3.0s'} linear`
                       : 'width 0.4s ease-out',
                   }}
                 />

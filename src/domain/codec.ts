@@ -4,6 +4,7 @@ import {
   AppAccentColor,
   AppSettings,
   AppThemePreset,
+  BackgroundStyle,
   BrandLogoChoice,
   CategoryMeta,
   ColorHexCodec,
@@ -472,6 +473,11 @@ export function mergeLoadedSettings(raw: Partial<AppSettings>): AppSettings {
     backdropOpacityPct: isLegacyThemeSession
       ? DEFAULT_APP_SETTINGS.backdropOpacityPct
       : Math.max(0, Math.min(100, Math.round(asNum(raw.backdropOpacityPct, DEFAULT_APP_SETTINGS.backdropOpacityPct)))),
+    backgroundStyle: Object.values(BackgroundStyle).includes(raw.backgroundStyle as BackgroundStyle)
+      ? (raw.backgroundStyle as BackgroundStyle)
+      : raw.showBlueprintBackdrop === false
+        ? BackgroundStyle.SOLID
+        : DEFAULT_APP_SETTINGS.backgroundStyle,
     pdfColorTheme: isLegacyThemeSession
       ? DEFAULT_APP_SETTINGS.pdfColorTheme
       : Object.values(PdfColorTheme).includes(raw.pdfColorTheme as PdfColorTheme)

@@ -41,7 +41,9 @@ const SubscriberMarketingView = lazyWithRetry(
 const OPENING_SESSION_KEY = 'thdr_opening_seen';
 
 const RouteLoadingFallback: React.FC = () => (
-  <FieldAppLoadingScreen variant="loading" statusLabel="Loading workspace..." />
+  <div className="min-h-[100dvh] w-full bg-[#0B1F3B] flex items-center justify-center">
+    <div className="h-8 w-8 rounded-full border-2 border-[#0078FF]/30 border-t-[#0078FF] animate-spin" />
+  </div>
 );
 
 const StandalonePrivacyPolicyView: React.FC = () => {
@@ -135,7 +137,7 @@ const UnifiedPlatformRouter: React.FC = () => {
 
   useEffect(() => {
     if (isCustomerPublicView || !showOpeningPage || !authReady) return;
-    const durationMs = openingGifReady ? 3500 : 4800;
+    const durationMs = openingGifReady ? 4100 : 4700;
     const fadeTimer = window.setTimeout(() => {
       try {
         window.sessionStorage.setItem(OPENING_SESSION_KEY, '1');

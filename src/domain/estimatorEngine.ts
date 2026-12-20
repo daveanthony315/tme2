@@ -1393,7 +1393,7 @@ export function computeCustomerEstimate(
     }
 
     case 'unit_count': {
-      const qty = Math.max(0, input.unitCount ?? 1);
+      const qty = Math.max(0, input.unitCount ?? 0);
       totalOpeningsCount = qty;
       if (qty > 0) {
         summaryParts.push(`Quantity: ${qtyFormatter.format(qty)} EA`);

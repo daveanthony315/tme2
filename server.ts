@@ -51,12 +51,38 @@ interface CatalogCategorySummary {
   }>;
 }
 
+interface PriceBookAiSummaryItem {
+  serviceId: string;
+  category: string;
+  item: string;
+  unit: string;
+  lowUnitPrice: number;
+  benchmarkUnitPrice: number;
+  highUnitPrice: number;
+  description?: string;
+}
+
+interface ServiceDefinitionAiSummary {
+  category: string;
+  subcategories: string[];
+  questions: Array<{
+    label: string;
+    options: string[];
+  }>;
+}
+
 interface ExtendedScopeRequest {
   mode?: 'analyze' | 'finalize';
   description?: string;
   answers?: AiQuestionAnswer[];
   companyName?: string;
   catalogSummary?: CatalogCategorySummary[];
+  priceBookSummary?: PriceBookAiSummaryItem[];
+  renovationRates?: {
+    lowPerSqFt: number;
+    highPerSqFt: number;
+  };
+  serviceDefinitions?: ServiceDefinitionAiSummary[];
 }
 
 function getGeminiClient(): GoogleGenAI | null {
@@ -153,9 +179,30 @@ const RESPONSE_SCHEMA = {
       items: { type: Type.STRING },
       description: '3 to 5 concise practical trade items typically required for this job that homeowners often overlook (demo, waterproofing, prep, trim, site verification).',
     },
+    suggestedSubcategories: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+      description: 'Top 2 to 6 relevant trade subcategory labels from the contractor catalog/service definitions that match this project.',
+    },
+    matchedPriceBookItems: {
+      type: Type.ARRAY,
+      description: 'Up to 6 directly matching Internal Price Book line items with their exact serviceId, category, item, unit, lowUnitPrice, and highUnitPrice.',
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          serviceId: { type: Type.STRING },
+          category: { type: Type.STRING },
+          item: { type: Type.STRING },
+          unit: { type: Type.STRING },
+          lowUnitPrice: { type: Type.NUMBER },
+          highUnitPrice: { type: Type.NUMBER },
+        },
+        required: ['serviceId', 'category', 'item', 'unit', 'lowUnitPrice', 'highUnitPrice'],
+      },
+    },
     questions: {
       type: Type.ARRAY,
-      description: 'In analyze mode, 2 to 4 simple plain-English multiple-choice questions for homeowners who may not know construction terminology. In finalize mode, return an empty array.',
+      description: 'In analyze mode, 2 to 5 simple plain-English multiple-choice questions incorporating the contractor trade service questions. In finalize mode, return an empty array.',
       items: {
         type: Type.OBJECT,
         properties: {
@@ -173,7 +220,7 @@ const RESPONSE_SCHEMA = {
     },
     estimatePatch: {
       type: Type.OBJECT,
-      description: 'Complete editable estimator fields ready to pre-fill the manual self-service estimator form.',
+      description: 'Complete editable estimator fields ready to pre-fill the editable estimate form. Keep numeric measurements at 0 unless explicitly given by the homeowner.',
       properties: {
         side: { type: Type.STRING, description: '"interior" or "exterior"' },
         categoryId: { type: Type.STRING },
@@ -272,21 +319,61 @@ const RESPONSE_SCHEMA = {
   ],
 };
 
-function buildCatalogPrompt(catalogSummary?: CatalogCategorySummary[]): string {
+function buildCatalogPrompt(
+  catalogSummary?: CatalogCategorySummary[],
+  priceBookSummary?: PriceBookAiSummaryItem[],
+  renovationRates?: { lowPerSqFt: number; highPerSqFt: number },
+  serviceDefinitions?: ServiceDefinitionAiSummary[]
+): string {
+  const sections: string[] = [];
+
   if (!Array.isArray(catalogSummary) || catalogSummary.length === 0) {
-    return DEFAULT_CATALOG_GUIDE;
+    sections.push(DEFAULT_CATALOG_GUIDE);
+  } else {
+    const lines = catalogSummary.map((cat) => {
+      if (cat.isFullRenovation) {
+        return `- ${cat.side} / ${cat.id} (${cat.label} — Full Renovation planner: uses areas[], renovationProjectType, projectCondition; set subcategoryId to "")`;
+      }
+      const subs = cat.subcategories
+        .slice(0, 14)
+        .map((s) => `${s.id} ["${s.label}", mode=${s.measurementMode}, unit=${s.primaryUnit}]`)
+        .join('; ');
+      return `- ${cat.side} / ${cat.id} (${cat.label}): ${subs}`;
+    });
+    sections.push(
+      `ESTIMATOR CATEGORIES & SUBCATEGORIES:\n${lines.join('\n')}\n\nFULL RENOVATION VALID VALUES:\n- renovationProjectType: "Kitchen Renovation", "Bathroom Remodel", "Basement Finishing / Remodel", "Primary Suite Remodel", "Complete Interior Renovation", "Whole-Home Remodel", "Other Renovation Project"\n- projectCondition: "Existing space in good shape — updating finishes & layout", "Dated interior — standard demolition & full refresh", "Older / worn condition — repair & restoration expected", "Unfinished / open framing — build-out from bare structure", "Unsure — needs contractor on-site walkthrough"`
+    );
   }
-  const lines = catalogSummary.map((cat) => {
-    if (cat.isFullRenovation) {
-      return `- ${cat.side} / ${cat.id} (${cat.label} — Full Renovation planner: uses areas[], renovationProjectType, projectCondition; set subcategoryId to "")`;
-    }
-    const subs = cat.subcategories
-      .slice(0, 12)
-      .map((s) => `${s.id} ["${s.label}", mode=${s.measurementMode}, unit=${s.primaryUnit}]`)
-      .join('; ');
-    return `- ${cat.side} / ${cat.id} (${cat.label}): ${subs}`;
-  });
-  return `AVAILABLE CONTRACTOR PRICE BOOK & ESTIMATOR CATALOG:\n${lines.join('\n')}\n\nFULL RENOVATION VALID VALUES:\n- renovationProjectType: "Kitchen Renovation", "Bathroom Remodel", "Basement Finishing / Remodel", "Primary Suite Remodel", "Complete Interior Renovation", "Whole-Home Remodel", "Other Renovation Project"\n- projectCondition: "Existing space in good shape — updating finishes & layout", "Dated interior — standard demolition & full refresh", "Older / worn condition — repair & restoration expected", "Unfinished / open framing — build-out from bare structure", "Unsure — needs contractor on-site walkthrough"`;
+
+  if (renovationRates && (renovationRates.lowPerSqFt > 0 || renovationRates.highPerSqFt > 0)) {
+    sections.push(
+      `CONTRACTOR FULL RENOVATION RATE BASIS: $${renovationRates.lowPerSqFt} – $${renovationRates.highPerSqFt} per SF`
+    );
+  }
+
+  if (Array.isArray(priceBookSummary) && priceBookSummary.length > 0) {
+    const pbLines = priceBookSummary.slice(0, 180).map((it) => {
+      const low = Number(it.lowUnitPrice || 0).toFixed(2);
+      const bench = Number(it.benchmarkUnitPrice || 0).toFixed(2);
+      const high = Number(it.highUnitPrice || 0).toFixed(2);
+      const sid = it.serviceId ? `[${it.serviceId}] ` : '';
+      return `- ${sid}${it.category} | ${it.item} (${it.unit}): $${low}–$${high} (bench $${bench})`;
+    });
+    sections.push(`INTERNAL CONTRACTOR PRICE BOOK (USE THESE LIVE RATES & SERVICE IDS):\n${pbLines.join('\n')}`);
+  }
+
+  if (Array.isArray(serviceDefinitions) && serviceDefinitions.length > 0) {
+    const defLines = serviceDefinitions.slice(0, 24).map((d) => {
+      const qs = (d.questions || [])
+        .slice(0, 6)
+        .map((q) => `${q.label}: [${(q.options || []).slice(0, 6).join(', ')}]`)
+        .join(' | ');
+      return `- ${d.category}: subcategories=[${(d.subcategories || []).join(', ')}]${qs ? ` · questions: ${qs}` : ''}`;
+    });
+    sections.push(`TRADE SUBCATEGORIES & CONTRACTOR INTAKE QUESTIONS:\n${defLines.join('\n')}`);
+  }
+
+  return sections.join('\n\n');
 }
 
 function extractRequestHost(req: express.Request): string {
@@ -316,7 +403,12 @@ function isPreviewOrLocalHostServer(host: string): boolean {
 }
 
 function isDedicatedFieldHostServer(host: string): boolean {
-  return host.startsWith('field.') || host.startsWith('app.') || host.startsWith('crew.');
+  return (
+    host.startsWith('tme.') ||
+    host.startsWith('field.') ||
+    host.startsWith('app.') ||
+    host.startsWith('crew.')
+  );
 }
 
 function isBareApexHostServer(host: string): boolean {
@@ -569,7 +661,7 @@ async function createApp() {
       if (!ai) {
         res.status(503).json({
           error:
-            'AI Project Guide requires a GEMINI_API_KEY configured in Settings > Secrets. You can still use the Manual Self-Service tab right next to it.',
+            'AI Project Guide requires a GEMINI_API_KEY configured in Settings > Secrets. You can still use the Quick Calculator tab right next to it.',
         });
         return;
       }
@@ -585,27 +677,35 @@ async function createApp() {
       const companyName =
         typeof body.companyName === 'string' && body.companyName.trim()
           ? body.companyName.trim().slice(0, 120)
-          : 'The House DR Home Improvement';
+          : 'The House DR CNY';
 
-      const catalogPrompt = buildCatalogPrompt(body.catalogSummary);
+      const catalogPrompt = buildCatalogPrompt(
+        body.catalogSummary,
+        body.priceBookSummary,
+        body.renovationRates,
+        body.serviceDefinitions
+      );
 
       const systemInstruction = `You are a veteran residential remodeling estimator for ${companyName}.
 Homeowners often don't know trade terminology, building codes, or exact square footage — they describe problems or wishes in plain everyday language (e.g., "my shower is gross and leaking", "rotting deck boards out back", "want to redo my kitchen and open a wall", "big hole in bedroom drywall").
 
 Your job:
-1. Interpret what the homeowner ACTUALLY needs in accurate residential construction scope using ONLY valid categoryId and subcategoryId values from the catalog below.
-2. Fill EVERY relevant measurement field in estimatePatch with accurate numbers (using the homeowner's stated dimensions, or sensible residential averages when they didn't mention sizes — e.g. standard hall bath 8×6 ft, kitchen 12×14 ft, bedroom 12×12×8 ft, standard deck 12×16 ft, standard 3-wall shower 5×8 + 3×8 + 3×8 ft, standard ranch roof section 36×18 at 6/12 pitch). Always populate positive non-zero values for the measurementMode of the chosen subcategory!
+1. Interpret what the homeowner ACTUALLY needs in accurate residential construction scope using ONLY valid categoryId and subcategoryId values from the catalog below, AND match real Internal Price Book items (populate matchedPriceBookItems with their exact serviceId, category, item, unit, lowUnitPrice, and highUnitPrice from the Price Book below) and relevant suggestedSubcategories.
+2. STRICT ZERO-START MEASUREMENT RULE:
+   - ONLY populate non-zero measurements in estimatePatch (lengthFt, widthFt, heightFt, trimLinearFt, transitionLinearFt, doorCount, unitCount, areas[], walls[], gables[], openings[], linearRunsFt[], roofSections[]) if the homeowner EXPLICITLY stated those dimensions or quantities in their description or answers!
+   - If the homeowner did NOT give dimensions, keep ALL numeric dimensions strictly at 0 (lengthFt: 0, widthFt: 0, heightFt: 0, trimLinearFt: 0, transitionLinearFt: 0, doorCount: 0, openingDeductionSqFt: 0, unitCount: 0, and leave arrays empty or 0-sized) so the estimate starts cleanly at $0 until measurements are entered.
 3. Notice multi-room / full-remodel vs single-trade:
-   - If the homeowner describes a multi-trade remodel of a kitchen, bathroom, basement, primary suite, or whole floor/home, map to side="interior", categoryId="full_renovation", subcategoryId="", and populate areas[] + renovationProjectType + projectCondition.
-   - If they describe a focused trade (painting, drywall, flooring, shower tile, backsplash, deck, fence, siding, roof, windows/doors, or a specific Price Book trade), map directly to that exact categoryId and subcategoryId and populate the exact fields for its measurementMode!
-4. Include 3–5 concise items in whatIsNeededChecklist covering real contractor prerequisites homeowners forget (demolition/haul-away, waterproofing, subfloor/framing inspection, primer/prep, trim/transitions, on-site verification).
+   - If the homeowner describes a multi-trade remodel of a kitchen, bathroom, basement, primary suite, or whole floor/home, map to side="interior", categoryId="full_renovation", subcategoryId="", and set renovationProjectType + projectCondition.
+   - If they describe a focused trade (painting, drywall, flooring, shower tile, backsplash, deck, fence, siding, roof, windows/doors, trim carpentry/molding, or a specific Price Book trade), map directly to that exact categoryId and subcategoryId.
+4. Include 3–5 concise items in whatIsNeededChecklist covering real contractor prerequisites homeowners forget (demolition/haul-away, waterproofing, subfloor/framing inspection, primer/prep, trim/transitions, on-site verification), grounded in the contractor's Price Book descriptions and pricing basis.
 5. In mode="analyze":
-   - Ask 2 to 4 fast, friendly, plain-English clarifying questions (with 3–4 tap-friendly options each!) that eliminate ambiguity on size, condition, and scope (like whether ceiling/trim is included, rough room size, or whether framing/plumbing is moving). Set status="needs_questions" (unless every detail + exact dimensions are already crystal clear, in which case still provide 2 quick confirmation questions or set status="ready").
-   - Still populate a complete, immediately usable best-guess estimatePatch so the homeowner can skip questions anytime!
+   - Walk the customer through the matched trade's subcategories and contractor intake questions (see TRADE SUBCATEGORIES & CONTRACTOR INTAKE QUESTIONS below) translated into 3 to 5 fast, friendly, plain-English multiple-choice questions with tap-friendly options (plus allowCustomText=true where helpful).
+   - Reference the Price Book scope/rate basis in friendlySummary or confidenceNote without inventing unrequested square footage.
 6. In mode="finalize":
-   - Combine the original description AND all questionnaire answers into the final, highest-accuracy estimatePatch.
+   - Combine the original description AND all questionnaire answers into the finalized estimatePatch ready to load into the editable estimator for saving, editing, or printing.
    - Set status="ready" and questions=[].
-   - Write a crisp contractor-ready projectDescription (1–2 sentences) and put key homeowner answers + "What's Typically Needed" trade checklist items cleanly into additionalNotes.
+   - Respect any explicit measurements from answers or the original text, otherwise keep unmeasured dimensions at 0.
+   - Write a crisp contractor-ready projectDescription (1–2 sentences) and put key homeowner answers + Price Book service notes cleanly into additionalNotes.
 
 ${catalogPrompt}`;
 
@@ -618,12 +718,12 @@ ${description}
 QUESTIONNAIRE ANSWERS:
 ${answers.length > 0 ? answers.map((a, i) => `${i + 1}. Q: ${a.question}\n   A: ${a.answer}`).join('\n') : 'No additional answers provided.'}
 
-Produce the finalized structured JSON estimatePatch ready to pre-fill the editable estimator form.`
+Produce the finalized structured JSON estimatePatch ready to load into the editable estimate (keep any unspecified measurements at 0).`
           : `MODE: analyze
 HOMEOWNER INITIAL DESCRIPTION:
 ${description}
 
-Analyze what the homeowner wants, list what's typically needed for this job, generate 2–4 easy plain-English clarifying questions with tap-friendly options, and provide a complete best-guess estimatePatch.`;
+Analyze what the homeowner wants against the Internal Contractor Price Book, identify matched Price Book items and subcategories, list what's typically needed, generate 3–5 plain-English follow-up questions matching the trade intake questions, and return estimatePatch (keep any unspecified measurements at 0).`;
 
       const response = await ai.models.generateContent({
         model: 'gemini-4-hydrogen',
@@ -658,10 +758,10 @@ Analyze what the homeowner wants, list what's typically needed for this job, gen
 
       const userMessage =
         status === 429
-          ? 'The AI Project Guide is temporarily busy (rate limit reached). Please wait a moment and retry, or switch to Manual Self-Service.'
+          ? 'The AI Project Guide is temporarily busy (rate limit reached). Please wait a moment and retry, or try the Quick Calculator.'
           : status === 403 || status === 400
             ? 'AI Project Guide API key configuration error. Please check GEMINI_API_KEY in Settings > Secrets.'
-            : 'Unable to analyze your project right now. Please try again or use the Manual Self-Service tab.';
+            : 'Unable to analyze your project right now. Please try again or use the Quick Calculator tab.';
 
       console.error('[AI Scope Estimator Error]', message);
       res.status(status).json({ error: userMessage });

@@ -37,6 +37,7 @@ import {
   ConfirmActionDialog,
   PdfPreviewModal,
   SnackbarToast,
+  ThemedBackgroundLayers,
   resolveBackdropSrc,
   resolveHeaderEmblemSrc,
 } from '../../components/CommonComponents';
@@ -48,6 +49,7 @@ import {
   HeaderEmblemChoice,
   HeroBackdropChoice,
 } from '../../types/models';
+import { getElectricTabStyle } from '../../theme/palette';
 import { AdminDashboardSection } from './AdminDashboardSection';
 import {
   AdminDocumentsTableSection,
@@ -242,15 +244,15 @@ export const WebAdminShell: React.FC = () => {
 
   if (!user) {
     return (
-      <div className="relative min-h-screen bg-[#0B1F3B] text-white flex items-center justify-center p-5">
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-          <img
-            src={DEFAULT_BRAND_AUTH_LOADING_BG}
-            alt=""
-            className="w-full h-full object-cover object-center opacity-50"
-          />
-          <div className="absolute inset-0 bg-[#0B1F3B]/68 thdr-blueprint-grid" />
-        </div>
+      <div
+        className="relative min-h-screen flex items-center justify-center p-5 transition-colors duration-200"
+        style={{ backgroundColor: palette.bg, color: palette.textPrimary }}
+      >
+        <ThemedBackgroundLayers
+          palette={palette}
+          backdropSrc={DEFAULT_BRAND_AUTH_LOADING_BG}
+          backdropOpacity={0.5}
+        />
         <div className="thdr-top-card relative z-10 w-full max-w-md rounded-[10px] p-7 space-y-5 shadow-2xl">
           <div className="flex items-center gap-3">
             {sidebarEmblemSrc && (
@@ -311,15 +313,15 @@ export const WebAdminShell: React.FC = () => {
   // Enforce 3-tier RBAC: Contractor Field Users cannot enter the Web Admin Portal
   if (isFieldUser) {
     return (
-      <div className="relative min-h-screen bg-[#0B1F3B] text-white flex items-center justify-center p-5">
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-          <img
-            src={DEFAULT_BRAND_AUTH_LOADING_BG}
-            alt=""
-            className="w-full h-full object-cover object-center opacity-45"
-          />
-          <div className="absolute inset-0 bg-[#0B1F3B]/75 thdr-blueprint-grid" />
-        </div>
+      <div
+        className="relative min-h-screen flex items-center justify-center p-5 transition-colors duration-200"
+        style={{ backgroundColor: palette.bg, color: palette.textPrimary }}
+      >
+        <ThemedBackgroundLayers
+          palette={palette}
+          backdropSrc={DEFAULT_BRAND_AUTH_LOADING_BG}
+          backdropOpacity={0.45}
+        />
         <div className="thdr-top-card relative z-10 w-full max-w-md rounded-[10px] p-7 space-y-4 shadow-2xl">
           <div className="flex items-center gap-3">
             <div className="h-11 w-11 rounded-[8px] bg-[#0078FF]/20 border border-[#0078FF]/55 flex items-center justify-center text-[#4DA3FF]">
@@ -365,15 +367,15 @@ export const WebAdminShell: React.FC = () => {
   // Block signed-in Google accounts that are not invited as Contractor Admin / Platform Owner
   if (!isContractorAdmin) {
     return (
-      <div className="relative min-h-screen bg-[#0B1F3B] text-white flex items-center justify-center p-5">
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-          <img
-            src={DEFAULT_BRAND_AUTH_LOADING_BG}
-            alt=""
-            className="w-full h-full object-cover object-center opacity-45"
-          />
-          <div className="absolute inset-0 bg-[#0B1F3B]/75 thdr-blueprint-grid" />
-        </div>
+      <div
+        className="relative min-h-screen flex items-center justify-center p-5 transition-colors duration-200"
+        style={{ backgroundColor: palette.bg, color: palette.textPrimary }}
+      >
+        <ThemedBackgroundLayers
+          palette={palette}
+          backdropSrc={DEFAULT_BRAND_AUTH_LOADING_BG}
+          backdropOpacity={0.45}
+        />
         <div className="thdr-top-card relative z-10 w-full max-w-md rounded-[10px] p-7 space-y-4 shadow-2xl">
           <div className="flex items-center gap-3">
             <div className="h-11 w-11 rounded-[8px] bg-[#0078FF]/20 border border-[#0078FF]/55 flex items-center justify-center text-[#4DA3FF]">
@@ -519,17 +521,12 @@ export const WebAdminShell: React.FC = () => {
                       setAdminSection(item.id);
                       setMobileMenuOpen(false);
                     }}
-                    className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                    className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer"
                     style={
                       active
-                        ? {
-                            background: `linear-gradient(90deg, ${palette.primary} 0%, ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.92)} 100%)`,
-                            border: `1px solid ${palette.brandHighlight}`,
-                            color: '#FFFFFF',
-                            boxShadow: `0 4px 16px ${ColorHexCodec.hexWithAlpha(palette.primary, 0.4)}`,
-                          }
+                        ? getElectricTabStyle(palette)
                         : {
-                            border: '1px solid transparent',
+                            borderColor: 'transparent',
                             color: palette.textMuted,
                           }
                     }
@@ -736,23 +733,12 @@ export const WebAdminShell: React.FC = () => {
       className="relative h-dvh overflow-hidden flex transition-colors duration-200"
       style={{ backgroundColor: palette.bg, color: palette.textPrimary }}
     >
-      {/* Fixed Preferred Background visible behind scrolling Admin workspace */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        {adminBackdropSrc && (
-          <img
-            src={adminBackdropSrc}
-            alt=""
-            className="w-full h-full object-cover object-center transition-opacity duration-200"
-            style={{ opacity: adminBackdropOpacity }}
-          />
-        )}
-        <div
-          className="absolute inset-0 transition-all duration-200"
-          style={{
-            background: palette.backdropGradientCss,
-          }}
-        />
-      </div>
+      {/* Fixed Scheme-Matched Background visible behind scrolling Admin workspace */}
+      <ThemedBackgroundLayers
+        palette={palette}
+        backdropSrc={adminBackdropSrc}
+        backdropOpacity={adminBackdropOpacity}
+      />
 
       {/* Locked Desktop Sidebar (256px — permanently pinned full viewport height) */}
       <aside
@@ -874,15 +860,15 @@ export const WebAdminShell: React.FC = () => {
               type="button"
               onClick={() => setAdminSection('notifications')}
               className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-opacity hover:opacity-90"
-              style={{
-                backgroundColor:
-                  adminSection === 'notifications'
-                    ? palette.primary
-                    : ColorHexCodec.hexWithAlpha(palette.primaryDeep, 0.72),
-                borderColor:
-                  adminSection === 'notifications' ? palette.brandHighlight : palette.outlineSubtle,
-                color: palette.headerText,
-              }}
+              style={
+                adminSection === 'notifications'
+                  ? getElectricTabStyle(palette)
+                  : {
+                      backgroundColor: ColorHexCodec.hexWithAlpha(palette.primaryDeep, 0.72),
+                      borderColor: palette.outlineSubtle,
+                      color: palette.headerText,
+                    }
+              }
               title="Open Notification Center"
               aria-label="Open Notification Center"
             >

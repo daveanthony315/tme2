@@ -20,13 +20,17 @@ import {
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
 import { useEstimator } from '../../context/EstimatorContext';
 import {
+  BACKGROUND_STYLE_META,
+  BackgroundStyle,
   BrandLogoChoice,
+  ColorHexCodec,
   HeaderEmblemChoice,
   HeroBackdropChoice,
   HeroMascotPosition,
   MascotSlotChoice,
   PdfLogoMode,
 } from '../../types/models';
+import { resolveEffectiveBackgroundStyle } from '../../theme/palette';
 import {
   DEFAULT_PUBLIC_PROFILE,
   HeroBackdropMode,
@@ -184,6 +188,7 @@ interface StudioDraftState {
   heroOverlayStrength: number;
   showFieldBackdrop: boolean;
   fieldBackdropOpacity: number;
+  backgroundStyle: BackgroundStyle;
   fieldMascotPosition: HeroMascotPosition;
   pdfLogoMode: PdfLogoMode;
 }
@@ -201,7 +206,7 @@ interface UploadMetaMap {
 
 export const BrandArtworkStudio: React.FC = () => {
   const { publicProfile, savePublicProfile, isAdmin } = useCloudPlatform();
-  const { settings, setSettingsPreview, saveSettings, showSnackbar } = useEstimator();
+  const { settings, palette, setSettingsPreview, saveSettings, showSnackbar } = useEstimator();
 
   const buildDraftFromSources = (): StudioDraftState => ({
     squareEmblemUrl:
@@ -227,6 +232,7 @@ export const BrandArtworkStudio: React.FC = () => {
       settings.showBlueprintBackdrop &&
       settings.heroBackdropChoice !== HeroBackdropChoice.GRADIENT_ONLY,
     fieldBackdropOpacity: settings.backdropOpacityPct,
+    backgroundStyle: resolveEffectiveBackgroundStyle(settings),
     fieldMascotPosition: settings.homeMascotPosition,
     pdfLogoMode: settings.pdfLogoMode,
   });
@@ -270,6 +276,7 @@ export const BrandArtworkStudio: React.FC = () => {
     settings.heroBackdropChoice,
     settings.showBlueprintBackdrop,
     settings.backdropOpacityPct,
+    settings.backgroundStyle,
     settings.customMascotPath,
     settings.mascotChoice,
     settings.homeMascotPosition,
@@ -304,6 +311,7 @@ export const BrandArtworkStudio: React.FC = () => {
           : HeroBackdropChoice.DEFAULT_BLUEPRINT,
       showBlueprintBackdrop: draft.showFieldBackdrop,
       backdropOpacityPct: Math.round(draft.fieldBackdropOpacity),
+      backgroundStyle: draft.backgroundStyle,
       customMascotPath: draft.fieldMascotUrl,
       mascotChoice: draft.fieldMascotUrl
         ? MascotSlotChoice.CUSTOM
@@ -466,6 +474,7 @@ export const BrandArtworkStudio: React.FC = () => {
       heroOverlayStrength: DEFAULT_PUBLIC_PROFILE.heroOverlayStrength ?? 54,
       showFieldBackdrop: true,
       fieldBackdropOpacity: 65,
+      backgroundStyle: BackgroundStyle.BLUEPRINT,
       fieldMascotPosition: HeroMascotPosition.RIGHT,
       pdfLogoMode: PdfLogoMode.EMBLEM_AND_LOCKUP,
     });
@@ -520,6 +529,7 @@ export const BrandArtworkStudio: React.FC = () => {
               : HeroBackdropChoice.DEFAULT_BLUEPRINT,
           showBlueprintBackdrop: draft.showFieldBackdrop,
           backdropOpacityPct: Math.round(draft.fieldBackdropOpacity),
+          backgroundStyle: draft.backgroundStyle,
           customMascotPath: draft.fieldMascotUrl,
           mascotChoice: draft.fieldMascotUrl
             ? MascotSlotChoice.CUSTOM
@@ -711,29 +721,54 @@ export const BrandArtworkStudio: React.FC = () => {
                 Quote
               </span>
             </div>
-            <div className="relative h-20 bg-[#293241] overflow-hidden flex items-center px-3">
-              {draft.heroBackdropMode === 'photo' && (
-                <img
-                  src={previewHero}
-                  alt="Hero Photo Preview"
-                  className={`absolute inset-0 w-full h-full object-cover ${heroObjectPos}`}
-                />
-              )}
+            <div
+              className="relative h-20 overflow-hidden flex items-center px-3"
+              style={{ backgroundColor: palette.bg }}
+            >
+              {draft.backgroundStyle === BackgroundStyle.BLUEPRINT &&
+                draft.heroBackdropMode === 'photo' && (
+                  <img
+                    src={previewHero}
+                    alt="Hero Photo Preview"
+                    className={`absolute inset-0 w-full h-full object-cover ${heroObjectPos}`}
+                  />
+                )}
               <div
                 aria-hidden="true"
                 className="absolute inset-0"
                 style={{
                   background:
-                    draft.heroBackdropMode === 'photo'
-                      ? `linear-gradient(105deg, rgba(41,50,65,${Math.min(0.95, scrimAlpha + 0.14).toFixed(2)}) 0%, rgba(41,50,65,${scrimAlpha.toFixed(2)}) 65%, rgba(41,50,65,${Math.max(0.35, scrimAlpha - 0.14).toFixed(2)}) 100%)`
-                      : 'linear-gradient(135deg, #1E293B 0%, #293241 60%, #334155 100%)',
+                    draft.backgroundStyle === BackgroundStyle.SOLID
+                      ? palette.bg
+                      : draft.backgroundStyle === BackgroundStyle.BLUEPRINT &&
+                          draft.heroBackdropMode === 'photo'
+                        ? `linear-gradient(105deg, ${ColorHexCodec.hexWithAlpha(palette.bg, Math.min(0.95, scrimAlpha + 0.14))} 0%, ${ColorHexCodec.hexWithAlpha(palette.bg, scrimAlpha)} 65%, ${ColorHexCodec.hexWithAlpha(palette.bg, Math.max(0.35, scrimAlpha - 0.14))} 100%)`
+                        : palette.backdropGradientCss,
                 }}
               />
+              {draft.backgroundStyle !== BackgroundStyle.SOLID &&
+                palette.bgPatternCss !== 'none' && (
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0"
+                    style={{
+                      backgroundImage: palette.bgPatternCss,
+                      backgroundSize: palette.bgPatternSize,
+                      backgroundRepeat: 'repeat',
+                    }}
+                  />
+                )}
               <div className="relative z-10 space-y-0.5">
-                <div className="text-[9px] font-bold uppercase tracking-wider text-[#94C1D9]">
+                <div
+                  className="text-[9px] font-bold uppercase tracking-wider"
+                  style={{ color: palette.brandHighlight }}
+                >
                   {publicProfile.serviceArea}
                 </div>
-                <div className="text-xs font-extrabold text-white leading-tight">
+                <div
+                  className="text-xs font-extrabold leading-tight"
+                  style={{ color: palette.textPrimary }}
+                >
                   The Right Prescription
                 </div>
               </div>
@@ -777,15 +812,36 @@ export const BrandArtworkStudio: React.FC = () => {
               <span className="font-bold text-slate-800">3. Contractor Field App</span>
               <span className="text-slate-500">Bar + Banner</span>
             </div>
-            <div className="relative h-[113px] bg-[#163A59] overflow-hidden flex flex-col justify-between p-2.5">
-              {draft.showFieldBackdrop && (
-                <img
-                  src={previewFieldBackdrop}
-                  alt="Field App Backdrop"
-                  className="absolute inset-0 w-full h-full object-cover pointer-events-none"
-                  style={{ opacity: Math.min(0.6, draft.fieldBackdropOpacity / 100 + 0.1) }}
-                />
-              )}
+            <div
+              className="relative h-[113px] overflow-hidden flex flex-col justify-between p-2.5"
+              style={{ backgroundColor: palette.bg }}
+            >
+              {draft.backgroundStyle === BackgroundStyle.BLUEPRINT &&
+                draft.showFieldBackdrop && (
+                  <img
+                    src={previewFieldBackdrop}
+                    alt="Field App Backdrop"
+                    className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                    style={{ opacity: Math.min(0.6, draft.fieldBackdropOpacity / 100 + 0.1) }}
+                  />
+                )}
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 pointer-events-none"
+                style={{ background: palette.backdropGradientCss }}
+              />
+              {draft.backgroundStyle !== BackgroundStyle.SOLID &&
+                palette.bgPatternCss !== 'none' && (
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      backgroundImage: palette.bgPatternCss,
+                      backgroundSize: palette.bgPatternSize,
+                      backgroundRepeat: 'repeat',
+                    }}
+                  />
+                )}
               <div className="relative z-10 flex items-center gap-2 border-b border-white/15 pb-1.5">
                 <img
                   src={previewEmblem}
@@ -1159,50 +1215,81 @@ export const BrandArtworkStudio: React.FC = () => {
 
                 {spec.id === 'field_backdrop' && (
                   <div className="pt-2 border-t border-slate-100 space-y-2.5">
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => patchDraft({ showFieldBackdrop: true })}
-                        className={`px-2 py-1.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
-                          draft.showFieldBackdrop
-                            ? 'bg-slate-900 border-slate-900 text-white'
-                            : 'bg-white border-slate-200 text-slate-700 hover:border-slate-400'
-                        }`}
-                      >
-                        Show Backdrop Image
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => patchDraft({ showFieldBackdrop: false })}
-                        className={`px-2 py-1.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
-                          !draft.showFieldBackdrop
-                            ? 'bg-slate-900 border-slate-900 text-white'
-                            : 'bg-white border-slate-200 text-slate-700 hover:border-slate-400'
-                        }`}
-                      >
-                        Clean Gradient Only
-                      </button>
-                    </div>
-                    {draft.showFieldBackdrop && (
-                      <div>
-                        <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 mb-1">
-                          <span>Background Visibility</span>
-                          <span className="font-mono tabular-nums">
-                            {Math.round(draft.fieldBackdropOpacity)}%
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={0}
-                          max={90}
-                          step={2}
-                          value={draft.fieldBackdropOpacity}
-                          onChange={(e) =>
-                            patchDraft({ fieldBackdropOpacity: Number(e.target.value) })
-                          }
-                          className="w-full accent-[#0078FF] cursor-pointer"
-                        />
+                    <div>
+                      <span className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Platform Background Style (All Themes &amp; Apps)
+                      </span>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {(
+                          [
+                            BackgroundStyle.GRAPH_PAPER,
+                            BackgroundStyle.BLUEPRINT,
+                            BackgroundStyle.SOLID,
+                          ] as const
+                        ).map((bgStyleOpt) => (
+                          <button
+                            key={bgStyleOpt}
+                            type="button"
+                            onClick={() => patchDraft({ backgroundStyle: bgStyleOpt })}
+                            className={`px-2 py-1.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                              draft.backgroundStyle === bgStyleOpt
+                                ? 'bg-slate-900 border-slate-900 text-white'
+                                : 'bg-white border-slate-200 text-slate-700 hover:border-slate-400'
+                            }`}
+                          >
+                            {BACKGROUND_STYLE_META[bgStyleOpt].label}
+                          </button>
+                        ))}
                       </div>
+                    </div>
+                    {draft.backgroundStyle === BackgroundStyle.BLUEPRINT && (
+                      <>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => patchDraft({ showFieldBackdrop: true })}
+                            className={`px-2 py-1.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                              draft.showFieldBackdrop
+                                ? 'bg-slate-900 border-slate-900 text-white'
+                                : 'bg-white border-slate-200 text-slate-700 hover:border-slate-400'
+                            }`}
+                          >
+                            Show Blueprint Photo
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => patchDraft({ showFieldBackdrop: false })}
+                            className={`px-2 py-1.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                              !draft.showFieldBackdrop
+                                ? 'bg-slate-900 border-slate-900 text-white'
+                                : 'bg-white border-slate-200 text-slate-700 hover:border-slate-400'
+                            }`}
+                          >
+                            Blueprint Grid Only
+                          </button>
+                        </div>
+                        {draft.showFieldBackdrop && (
+                          <div>
+                            <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 mb-1">
+                              <span>Background Visibility</span>
+                              <span className="font-mono tabular-nums">
+                                {Math.round(draft.fieldBackdropOpacity)}%
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={0}
+                              max={90}
+                              step={2}
+                              value={draft.fieldBackdropOpacity}
+                              onChange={(e) =>
+                                patchDraft({ fieldBackdropOpacity: Number(e.target.value) })
+                              }
+                              className="w-full accent-[#0078FF] cursor-pointer"
+                            />
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                 )}

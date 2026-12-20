@@ -9,7 +9,6 @@ import {
   Download,
   Edit3,
   FileText,
-  Home,
   Layers,
   Lock,
   Mail,
@@ -21,12 +20,10 @@ import {
   Send,
   Sparkles,
   Trash2,
-  Trees,
-  Wrench,
   X,
 } from 'lucide-react';
 import { PriceBookItem } from '../types/models';
-import { GalleryPhotoSide, PublicProfileData } from '../types/cloudModels';
+import { PublicProfileData } from '../types/cloudModels';
 import { useCloudPlatform } from '../context/CloudPlatformContext';
 import {
   CustomerCategoryId,
@@ -39,8 +36,10 @@ import {
   computeCustomerEstimate,
 } from '../domain/estimatorEngine';
 import {
-  buildServiceFolders,
-  calculateQuickLiteRange,
+  QUICK_CALCULATOR_TABS,
+  QuickCalculatorTabId,
+  calculateQuickCalculatorRange,
+  mapFolderIdToQuickCalcTab,
 } from '../domain/serviceGalleryCatalog';
 import {
   buildCustomerPreliminaryEstimateHtml,
@@ -74,7 +73,7 @@ export interface CustomerRegisteredContact {
 }
 
 export interface EstimatorStep1Trigger {
-  tab: 'ai' | 'manual' | 'quick';
+  tab: 'ai' | 'quick';
   folderId?: string | null;
   nonce: number;
 }
@@ -101,26 +100,22 @@ const DEFAULT_INPUT: CustomerEstimateInput = {
   side: 'interior',
   categoryId: 'drywall',
   subcategoryId: 'drywall_hang_finish',
-  lengthFt: 12,
-  widthFt: 10,
-  heightFt: 8,
+  lengthFt: 0,
+  widthFt: 0,
+  heightFt: 0,
   includeCeiling: false,
   includeTrimLf: false,
   trimLinearFt: 0,
   transitionLinearFt: 0,
   doorCount: 0,
-  areas: [{ label: 'Main Room', lengthFt: 12, widthFt: 10 }],
-  walls: [
-    { label: 'Back Wall', lengthFt: 5, heightFt: 8 },
-    { label: 'Left Wall', lengthFt: 3, heightFt: 8 },
-    { label: 'Right Wall', lengthFt: 3, heightFt: 8 },
-  ],
+  areas: [{ label: 'Main Room', lengthFt: 0, widthFt: 0 }],
+  walls: [{ label: 'Wall 1', lengthFt: 0, heightFt: 0 }],
   gables: [],
   openingDeductionSqFt: 0,
-  openings: [{ label: 'Opening 1', widthFt: 3, heightFt: 4 }],
-  linearRunsFt: [60],
-  roofSections: [{ label: 'Main Roof', lengthFt: 30, widthFt: 20, rise: 6, run: 12 }],
-  unitCount: 1,
+  openings: [{ label: 'Opening 1', widthFt: 0, heightFt: 0 }],
+  linearRunsFt: [0],
+  roofSections: [{ label: 'Main Roof', lengthFt: 0, widthFt: 0, rise: 6, run: 12 }],
+  unitCount: 0,
   renovationProjectType: RENOVATION_PROJECT_TYPES[0],
   projectDescription: '',
   projectCondition: RENOVATION_CONDITIONS[0],
@@ -136,10 +131,99 @@ const PITCH_OPTIONS = [
   { rise: 12, label: 'Very Steep (12/12)' },
 ];
 
-function parseNonNegative(value: string): number {
-  const n = parseFloat(value);
-  return Number.isFinite(n) && n >= 0 ? n : 0;
-}
+const EstimatorNumberInput: React.FC<{
+  id?: string;
+  value: number;
+  onChange: (value: number) => void;
+  min?: number;
+  max?: number;
+  step?: string | number;
+  integerOnly?: boolean;
+  placeholder?: string;
+  className?: string;
+}> = ({
+  id,
+  value,
+  onChange,
+  min = 0,
+  max,
+  step = '0.5',
+  integerOnly = false,
+  placeholder = '0',
+  className = '',
+}) => {
+  const safeValue = Number.isFinite(value) && value >= min ? value : min;
+  const [text, setText] = useState(String(safeValue));
+  const focusedRef = useRef(false);
+  const justFocusedRef = useRef(false);
+
+  useEffect(() => {
+    if (focusedRef.current) return;
+    const parsed = integerOnly ? parseInt(text, 10) : parseFloat(text);
+    const normalized = Number.isFinite(parsed) ? parsed : min;
+    if (text === '' || Math.abs(normalized - safeValue) > 1e-6) {
+      setText(String(safeValue));
+    }
+  }, [safeValue, text, min, integerOnly]);
+
+  return (
+    <input
+      id={id}
+      type="number"
+      inputMode={integerOnly ? 'numeric' : 'decimal'}
+      min={min}
+      max={max}
+      step={step}
+      value={text}
+      placeholder={placeholder}
+      onFocus={(e) => {
+        const el = e.currentTarget;
+        focusedRef.current = true;
+        justFocusedRef.current = true;
+        try {
+          el.select();
+        } catch {
+          // ignore
+        }
+        requestAnimationFrame(() => {
+          try {
+            el.select();
+          } catch {
+            // ignore
+          }
+        });
+      }}
+      onMouseUp={(e) => {
+        if (justFocusedRef.current) {
+          e.preventDefault();
+          justFocusedRef.current = false;
+        }
+      }}
+      onBlur={() => {
+        focusedRef.current = false;
+        justFocusedRef.current = false;
+        const n = integerOnly ? parseInt(text, 10) : parseFloat(text);
+        const clamped = Number.isFinite(n)
+          ? Math.max(min, max !== undefined ? Math.min(max, n) : n)
+          : min;
+        setText(String(clamped));
+        if (Math.abs(clamped - safeValue) > 1e-6) {
+          onChange(clamped);
+        }
+      }}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setText(raw);
+        const n = integerOnly ? parseInt(raw, 10) : parseFloat(raw);
+        const clamped = Number.isFinite(n)
+          ? Math.max(min, max !== undefined ? Math.min(max, n) : n)
+          : min;
+        onChange(clamped);
+      }}
+      className={className}
+    />
+  );
+};
 
 export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps> = ({
   priceBook,
@@ -158,10 +242,9 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
     () => buildUnifiedCustomerCategories(priceBook),
     [priceBook]
   );
-  const serviceFolders = useMemo(() => buildServiceFolders(priceBook), [priceBook]);
 
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [step1Tab, setStep1Tab] = useState<'ai' | 'manual' | 'quick'>('ai');
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step1Tab, setStep1Tab] = useState<'ai' | 'quick'>('ai');
   const [aiContext, setAiContext] = useState<AiCompletedScopePayload | null>(null);
   const [input, setInput] = useState<CustomerEstimateInput>(DEFAULT_INPUT);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -169,14 +252,9 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
   const [pdfPreviewHtml, setPdfPreviewHtml] = useState<string | null>(null);
   const cardTopRef = useRef<HTMLDivElement | null>(null);
 
-  // Integrated Quick Ballpark state (previously separate EZ Estimator Lite popup)
-  const [quickSide, setQuickSide] = useState<GalleryPhotoSide>('interior');
-  const [quickFolderId, setQuickFolderId] = useState<string>(
-    serviceFolders[0]?.folderId ?? 'kitchens'
-  );
-  const [quickQty, setQuickQty] = useState<number>(
-    serviceFolders[0]?.quickCalcDefaultQty ?? 180
-  );
+  // Integrated 7-Tab Quick Calculator state (all measurements start at 0)
+  const [quickTabId, setQuickTabId] = useState<QuickCalculatorTabId>('drywall');
+  const [quickQty, setQuickQty] = useState<number>(0);
   const [quickTier, setQuickTier] = useState<QuickFinishTier>('midrange');
 
   // Customer Email Registration Gate state (required for Save, Print, or Forward Estimate)
@@ -206,23 +284,19 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
   const renovationLowPsf = publicProfile.renovationLowPerSqFt ?? 85;
   const renovationHighPsf = publicProfile.renovationHighPerSqFt ?? 150;
 
-  // Support external mode triggers from top website bar (AI Guide / Quick Ballpark / Manual)
+  // Support external mode triggers from top website bar (AI Guide / Quick Calculator)
   useEffect(() => {
     if (!externalStep1Trigger) return;
     setStep(1);
     setStep1Tab(externalStep1Trigger.tab);
-    if (externalStep1Trigger.folderId) {
-      const target = serviceFolders.find((f) => f.folderId === externalStep1Trigger.folderId);
-      if (target) {
-        setQuickSide(target.side);
-        setQuickFolderId(target.folderId);
-        setQuickQty(target.quickCalcDefaultQty);
-        setQuickTier('midrange');
-      }
+    if (externalStep1Trigger.tab === 'quick') {
+      setQuickTabId(mapFolderIdToQuickCalcTab(externalStep1Trigger.folderId));
+      setQuickQty(0);
+      setQuickTier('midrange');
     }
-  }, [externalStep1Trigger, serviceFolders]);
+  }, [externalStep1Trigger]);
 
-  // Support footer/external quick links into any category
+  // Support footer/external quick links into any editable category
   useEffect(() => {
     if (!externalCategoryTrigger) return;
     const mapLegacy: Record<string, CustomerCategoryId> = {
@@ -240,7 +314,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
       categoryId: found.id,
       subcategoryId: found.subcategories[0]?.id ?? '',
     }));
-    setStep(3);
+    setStep(2);
   }, [externalCategoryTrigger, unifiedCategories]);
 
   const activeCategory = useMemo(
@@ -256,35 +330,20 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
     [activeCategory, input.subcategoryId]
   );
 
-  const visibleCategories = useMemo(
-    () => unifiedCategories.filter((c) => c.side === input.side),
-    [unifiedCategories, input.side]
-  );
-
-  const quickSideFolders = useMemo(
-    () => serviceFolders.filter((f) => f.side === quickSide),
-    [serviceFolders, quickSide]
-  );
-
-  const activeQuickFolder = useMemo(
+  const activeQuickTab = useMemo(
     () =>
-      quickSideFolders.find((f) => f.folderId === quickFolderId) ||
-      quickSideFolders[0] ||
-      serviceFolders[0],
-    [quickSideFolders, quickFolderId, serviceFolders]
+      QUICK_CALCULATOR_TABS.find((t) => t.id === quickTabId) || QUICK_CALCULATOR_TABS[0],
+    [quickTabId]
   );
 
   const quickRange = useMemo(() => {
-    if (!activeQuickFolder) return { low: 0, high: 0, matchedItemCount: 0 };
-    return calculateQuickLiteRange({
-      folder: activeQuickFolder,
+    return calculateQuickCalculatorRange({
+      tab: activeQuickTab,
       qty: quickQty,
       finishTier: quickTier,
       priceBook,
-      renovationLowPerSqFt: renovationLowPsf,
-      renovationHighPerSqFt: renovationHighPsf,
     });
-  }, [activeQuickFolder, quickQty, quickTier, priceBook, renovationLowPsf, renovationHighPsf]);
+  }, [activeQuickTab, quickQty, quickTier, priceBook]);
 
   // Centralized ME-CALC-001 calculation (runs continuously for Live Estimate Preview)
   const estimate = useMemo(
@@ -293,17 +352,6 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
     [input, priceBook, renovationLowPsf, renovationHighPsf, refreshTick]
   );
 
-  const selectSide = (side: CustomerSide) => {
-    const firstInSide = unifiedCategories.find((c) => c.side === side) ?? unifiedCategories[0];
-    setInput((prev) => ({
-      ...prev,
-      side,
-      categoryId: firstInSide.id,
-      subcategoryId: firstInSide.subcategories[0]?.id ?? '',
-    }));
-    setStep(2);
-  };
-
   const selectCategory = (categoryId: CustomerCategoryId) => {
     const found = unifiedCategories.find((c) => c.id === categoryId);
     if (!found) return;
@@ -311,29 +359,19 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
       ...prev,
       side: found.side,
       categoryId: found.id,
-      subcategoryId: found.subcategories[0]?.id ?? '',
-      // Give sensible clean starter rows for multi-row categories if currently empty
+      subcategoryId: found.isFullRenovation ? '' : (found.subcategories[0]?.id ?? ''),
       areas:
         prev.areas.length > 0
           ? prev.areas
-          : [{ label: found.isFullRenovation ? 'Renovation Area 1' : 'Room 1', lengthFt: 12, widthFt: 10 }],
+          : [{ label: found.isFullRenovation ? 'Area 1' : 'Room 1', lengthFt: 0, widthFt: 0 }],
       walls:
-        found.id === 'siding'
-          ? prev.walls.length > 0
-            ? prev.walls
-            : [{ label: 'Front Elevation', lengthFt: 30, heightFt: 10 }]
-          : prev.walls.length > 0
-            ? prev.walls
-            : [
-                { label: 'Back Wall', lengthFt: 5, heightFt: 8 },
-                { label: 'Left Wall', lengthFt: 3, heightFt: 8 },
-                { label: 'Right Wall', lengthFt: 3, heightFt: 8 },
-              ],
+        prev.walls.length > 0
+          ? prev.walls
+          : [{ label: 'Wall 1', lengthFt: 0, heightFt: 0 }],
     }));
-    setStep(3);
   };
 
-  // Automatically populate the editable manual estimator from the AI Project Guide & jump to Step 3
+  // Automatically populate the editable estimate from the AI Project Guide & jump to Step 2
   const applyAiScopeToEstimator = (payload: AiCompletedScopePayload) => {
     const { patch } = payload;
     const matchedCategory =
@@ -368,153 +406,163 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
         ? patch.projectCondition
         : undefined;
 
-    setInput((prev) => ({
-      ...prev,
+    setInput({
+      ...DEFAULT_INPUT,
       side: matchedCategory.side,
       categoryId: matchedCategory.id,
       subcategoryId: matchedCategory.isFullRenovation ? '' : (matchedSub?.id ?? ''),
-      lengthFt: patch.lengthFt && patch.lengthFt > 0 ? patch.lengthFt : prev.lengthFt,
-      widthFt: patch.widthFt && patch.widthFt > 0 ? patch.widthFt : prev.widthFt,
-      heightFt: patch.heightFt && patch.heightFt > 0 ? patch.heightFt : prev.heightFt,
+      lengthFt: typeof patch.lengthFt === 'number' && patch.lengthFt > 0 ? patch.lengthFt : 0,
+      widthFt: typeof patch.widthFt === 'number' && patch.widthFt > 0 ? patch.widthFt : 0,
+      heightFt: typeof patch.heightFt === 'number' && patch.heightFt > 0 ? patch.heightFt : 0,
       includeCeiling:
-        typeof patch.includeCeiling === 'boolean' ? patch.includeCeiling : prev.includeCeiling,
-      includeTrimLf:
-        typeof patch.includeTrimLf === 'boolean' ? patch.includeTrimLf : prev.includeTrimLf,
+        typeof patch.includeCeiling === 'boolean'
+          ? patch.includeCeiling
+          : Boolean(matchedSub?.includesCeilingByDefault),
+      includeTrimLf: Boolean(patch.includeTrimLf),
       trimLinearFt:
-        typeof patch.trimLinearFt === 'number' && patch.trimLinearFt >= 0
+        typeof patch.trimLinearFt === 'number' && patch.trimLinearFt > 0
           ? patch.trimLinearFt
-          : prev.trimLinearFt,
+          : 0,
       transitionLinearFt:
-        typeof patch.transitionLinearFt === 'number' && patch.transitionLinearFt >= 0
+        typeof patch.transitionLinearFt === 'number' && patch.transitionLinearFt > 0
           ? patch.transitionLinearFt
-          : prev.transitionLinearFt,
+          : 0,
       doorCount:
-        typeof patch.doorCount === 'number' && patch.doorCount >= 0
+        typeof patch.doorCount === 'number' && patch.doorCount > 0
           ? Math.round(patch.doorCount)
-          : prev.doorCount,
+          : 0,
       areas:
         patch.areas && patch.areas.length > 0
           ? patch.areas.map((a, idx) => ({
               label: a.label?.trim() || `Area ${idx + 1}`,
-              lengthFt: Math.max(1, Number(a.lengthFt) || 12),
-              widthFt: Math.max(1, Number(a.widthFt) || 10),
+              lengthFt: Math.max(0, Number(a.lengthFt) || 0),
+              widthFt: Math.max(0, Number(a.widthFt) || 0),
             }))
-          : prev.areas.length > 0
-            ? prev.areas
-            : [{ label: 'Main Area', lengthFt: 12, widthFt: 10 }],
+          : [{ label: matchedCategory.isFullRenovation ? 'Area 1' : 'Room 1', lengthFt: 0, widthFt: 0 }],
       walls:
         patch.walls && patch.walls.length > 0
           ? patch.walls.map((w, idx) => ({
               label: w.label?.trim() || `Wall ${idx + 1}`,
-              lengthFt: Math.max(1, Number(w.lengthFt) || 10),
-              heightFt: Math.max(1, Number(w.heightFt) || 8),
+              lengthFt: Math.max(0, Number(w.lengthFt) || 0),
+              heightFt: Math.max(0, Number(w.heightFt) || 0),
             }))
-          : prev.walls,
+          : [{ label: 'Wall 1', lengthFt: 0, heightFt: 0 }],
       gables:
         patch.gables && patch.gables.length > 0
           ? patch.gables.map((g, idx) => ({
               label: g.label?.trim() || `Gable ${idx + 1}`,
-              baseFt: Math.max(1, Number(g.baseFt) || 20),
-              heightFt: Math.max(1, Number(g.heightFt) || 8),
+              baseFt: Math.max(0, Number(g.baseFt) || 0),
+              heightFt: Math.max(0, Number(g.heightFt) || 0),
             }))
-          : prev.gables,
+          : [],
       openingDeductionSqFt:
-        typeof patch.openingDeductionSqFt === 'number' && patch.openingDeductionSqFt >= 0
+        typeof patch.openingDeductionSqFt === 'number' && patch.openingDeductionSqFt > 0
           ? patch.openingDeductionSqFt
-          : prev.openingDeductionSqFt,
+          : 0,
       openings:
         patch.openings && patch.openings.length > 0
           ? patch.openings.map((o, idx) => ({
               label: o.label?.trim() || `Opening ${idx + 1}`,
-              widthFt: Math.max(1, Number(o.widthFt) || 3),
-              heightFt: Math.max(1, Number(o.heightFt) || 4),
+              widthFt: Math.max(0, Number(o.widthFt) || 0),
+              heightFt: Math.max(0, Number(o.heightFt) || 0),
             }))
-          : prev.openings,
+          : [{ label: 'Opening 1', widthFt: 0, heightFt: 0 }],
       linearRunsFt:
         patch.linearRunsFt && patch.linearRunsFt.length > 0
-          ? patch.linearRunsFt.map((n) => Math.max(1, Number(n) || 20))
-          : prev.linearRunsFt,
+          ? patch.linearRunsFt.map((n) => Math.max(0, Number(n) || 0))
+          : [0],
       roofSections:
         patch.roofSections && patch.roofSections.length > 0
           ? patch.roofSections.map((r, idx) => ({
               label: r.label?.trim() || `Section ${idx + 1}`,
-              lengthFt: Math.max(1, Number(r.lengthFt) || 30),
-              widthFt: Math.max(1, Number(r.widthFt) || 20),
+              lengthFt: Math.max(0, Number(r.lengthFt) || 0),
+              widthFt: Math.max(0, Number(r.widthFt) || 0),
               rise: Number.isFinite(Number(r.rise)) ? Number(r.rise) : 6,
               run: 12,
             }))
-          : prev.roofSections,
+          : [{ label: 'Main Roof', lengthFt: 0, widthFt: 0, rise: 6, run: 12 }],
       unitCount:
-        typeof patch.unitCount === 'number' && patch.unitCount > 0
-          ? Math.max(1, Number(patch.unitCount))
-          : prev.unitCount ?? 1,
-      renovationProjectType: validRenovationType ?? prev.renovationProjectType,
-      projectCondition: validCondition ?? prev.projectCondition,
-      projectDescription:
-        patch.projectDescription?.trim() || payload.originalDescription || prev.projectDescription,
-      additionalNotes: combinedNotes || prev.additionalNotes,
-    }));
+        typeof patch.unitCount === 'number' && patch.unitCount > 0 ? Number(patch.unitCount) : 0,
+      renovationProjectType: validRenovationType ?? RENOVATION_PROJECT_TYPES[0],
+      projectCondition: validCondition ?? RENOVATION_CONDITIONS[0],
+      projectDescription: patch.projectDescription?.trim() || payload.originalDescription || '',
+      additionalNotes: combinedNotes,
+    });
     setAiContext(payload);
-    setStep(3);
+    setStep(2);
     requestAnimationFrame(() => {
       cardTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   };
 
-  // Load Quick Ballpark choice right into the editable Step 3 estimator
+  // Load Quick Calculator selection into editable Step 2 estimator (respecting 0 when unentered)
   const handleLoadQuickIntoEditable = () => {
-    if (!activeQuickFolder) return;
+    const terms = activeQuickTab.priceBookCategories.map((c) => c.toLowerCase());
     const targetCat =
-      unifiedCategories.find((c) => c.id === activeQuickFolder.estimatorCategoryId) ??
-      unifiedCategories.find(
-        (c) =>
-          c.side === activeQuickFolder.side &&
-          activeQuickFolder.priceBookCategories.some(
-            (pbCat) => pbCat.toLowerCase() === c.label.toLowerCase()
-          )
+      (activeQuickTab.id === 'trim_carpentry'
+        ? unifiedCategories.find((c) => {
+            const l = c.label.toLowerCase();
+            return l.includes('trim') || l.includes('millwork');
+          })
+        : undefined) ??
+      unifiedCategories.find((c) => c.id === activeQuickTab.estimatorCategoryId) ??
+      unifiedCategories.find((c) =>
+        terms.some((t) => c.label.toLowerCase().includes(t))
       ) ??
-      unifiedCategories.find((c) => c.side === activeQuickFolder.side) ??
       unifiedCategories[0];
 
-    const approxSide = Math.max(4, Math.round(Math.sqrt(Math.max(16, quickQty))));
-    const approxOther = Math.max(4, Math.round(quickQty / approxSide));
+    const subMatch = activeQuickTab.subcategoryHint
+      ? targetCat.subcategories.find((s) => s.id === activeQuickTab.subcategoryHint)
+      : targetCat.subcategories[0];
+
+    const hasQty = quickQty > 0;
+    const approxSide = hasQty ? Math.max(1, Math.round(Math.sqrt(quickQty))) : 0;
+    const approxOther = hasQty && approxSide > 0 ? Math.max(1, Math.round(quickQty / approxSide)) : 0;
     const tierLabel = QUICK_FINISH_TIERS.find((t) => t.id === quickTier)?.label ?? 'Mid-Range';
 
-    setInput((prev) => ({
-      ...prev,
+    setInput({
+      ...DEFAULT_INPUT,
       side: targetCat.side,
       categoryId: targetCat.id,
-      subcategoryId: targetCat.isFullRenovation ? '' : (targetCat.subcategories[0]?.id ?? ''),
+      subcategoryId: targetCat.isFullRenovation ? '' : (subMatch?.id ?? ''),
       lengthFt: approxSide,
       widthFt: approxOther,
-      areas: [{ label: activeQuickFolder.title, lengthFt: approxSide, widthFt: approxOther }],
-      linearRunsFt: [Math.max(10, quickQty)],
-      unitCount: Math.max(1, quickQty),
-      projectDescription: `${activeQuickFolder.title} (${tierLabel} finish tier)`,
-    }));
-    setStep(3);
+      areas: [{ label: activeQuickTab.label, lengthFt: approxSide, widthFt: approxOther }],
+      linearRunsFt: [hasQty ? quickQty : 0],
+      roofSections: [
+        { label: 'Main Roof', lengthFt: approxSide, widthFt: approxOther, rise: 6, run: 12 },
+      ],
+      walls:
+        activeQuickTab.id === 'siding'
+          ? [{ label: 'Wall 1', lengthFt: approxSide, heightFt: approxOther }]
+          : [{ label: 'Wall 1', lengthFt: 0, heightFt: 0 }],
+      unitCount: hasQty ? quickQty : 0,
+      projectDescription: `${activeQuickTab.label} (${tierLabel} finish tier)`,
+    });
+    setAiContext(null);
+    setStep(2);
     requestAnimationFrame(() => {
       cardTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   };
 
   const handleSendQuickBallparkQuote = () => {
-    if (!activeQuickFolder) return;
+    if (quickQty <= 0) return;
     const tierLabel = QUICK_FINISH_TIERS.find((t) => t.id === quickTier)?.label ?? 'Mid-Range';
     onSendToQuote({
-      side: quickSide,
-      primaryServiceLabel: activeQuickFolder.title,
+      side: activeQuickTab.side,
+      primaryServiceLabel: activeQuickTab.label,
       subcategoryLabel: `${tierLabel} Finish Spec`,
       totalMeasureQty: quickQty,
       totalLow: quickRange.low,
       totalHigh: quickRange.high,
-      compactBadgeText: `${activeQuickFolder.title} · ${quickQty.toLocaleString()} (${tierLabel})`,
-      scopeSummaryText: `Quick Ballpark Calculation\nDivision: ${quickSide === 'interior' ? 'Interior Renovations' : 'Exterior Renovations'}\nService: ${activeQuickFolder.title}\nEstimated Size: ${quickQty.toLocaleString()} — ${activeQuickFolder.quickCalcUnitLabel}\nFinish Spec: ${tierLabel}\nPreliminary Range: ${EstimatorEngine.formatMoney(quickRange.low, currencySymbol)} – ${EstimatorEngine.formatMoney(quickRange.high, currencySymbol)}\n\nPlease contact me to verify on-site dimensions and provide a formal proposal.`,
-      measurementsSummary: `${quickQty.toLocaleString()} (${activeQuickFolder.quickCalcUnitLabel})`,
-      projectDescription: `${activeQuickFolder.title} (${tierLabel} finish tier)`,
-      additionalNotes: 'Generated via Quick Ballpark Estimator.',
+      compactBadgeText: `${activeQuickTab.label} · ${quickQty.toLocaleString()} ${activeQuickTab.unitShort} (${tierLabel})`,
+      scopeSummaryText: `Quick Calculator Estimate\nDivision: ${activeQuickTab.side === 'interior' ? 'Interior Renovations' : 'Exterior Renovations'}\nService: ${activeQuickTab.label}\nEstimated Size: ${quickQty.toLocaleString()} ${activeQuickTab.unitShort} — ${activeQuickTab.unitLabel}\nFinish Spec: ${tierLabel}\nPreliminary Range: ${EstimatorEngine.formatMoney(quickRange.low, currencySymbol)} – ${EstimatorEngine.formatMoney(quickRange.high, currencySymbol)}\n\nPlease contact me to verify on-site dimensions and provide a formal proposal.`,
+      measurementsSummary: `${quickQty.toLocaleString()} ${activeQuickTab.unitShort} (${activeQuickTab.unitLabel})`,
+      projectDescription: `${activeQuickTab.label} (${tierLabel} finish tier)`,
+      additionalNotes: 'Generated via Quick Calculator.',
       projectCondition: 'Standard',
-      renovationProjectType: activeQuickFolder.title,
+      renovationProjectType: activeQuickTab.label,
       isPreliminaryEstimate: true,
     });
   };
@@ -529,7 +577,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
   };
 
   const handleEditMeasurements = () => {
-    setStep(3);
+    setStep(2);
     cardTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -730,10 +778,9 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
   };
 
   const stepLabels = [
-    { num: 1 as const, label: 'AI / Start' },
-    { num: 2 as const, label: 'Category' },
-    { num: 3 as const, label: 'Measurements' },
-    { num: 4 as const, label: 'Review' },
+    { num: 1 as const, label: 'AI Guide / Quick Calc' },
+    { num: 2 as const, label: 'Scope & Sizes' },
+    { num: 3 as const, label: 'Review & Print' },
   ];
 
   const renderMeasurementInputs = () => {
@@ -817,7 +864,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                     ...p,
                     areas: [
                       ...p.areas,
-                      { label: `Area ${p.areas.length + 1}`, lengthFt: 10, widthFt: 10 },
+                      { label: `Area ${p.areas.length + 1}`, lengthFt: 0, widthFt: 0 },
                     ],
                   }))
                 }
@@ -857,17 +904,12 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                     <label className="block text-[11px] font-bold text-[#E6E6E6] mb-1">
                       Length (FT)
                     </label>
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.5"
-                      value={area.lengthFt || ''}
-                      onChange={(e) =>
+                    <EstimatorNumberInput
+                      value={area.lengthFt}
+                      onChange={(val) =>
                         setInput((p) => ({
                           ...p,
-                          areas: p.areas.map((a, i) =>
-                            i === idx ? { ...a, lengthFt: parseNonNegative(e.target.value) } : a
-                          ),
+                          areas: p.areas.map((a, i) => (i === idx ? { ...a, lengthFt: val } : a)),
                         }))
                       }
                       className="w-full rounded-lg border border-[#2A4E7D] bg-[#08172E] px-2.5 py-2 font-mono text-xs text-white focus:outline-none focus:border-[#4DA3FF]"
@@ -877,17 +919,12 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                     <label className="block text-[11px] font-bold text-[#E6E6E6] mb-1">
                       Width (FT)
                     </label>
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.5"
-                      value={area.widthFt || ''}
-                      onChange={(e) =>
+                    <EstimatorNumberInput
+                      value={area.widthFt}
+                      onChange={(val) =>
                         setInput((p) => ({
                           ...p,
-                          areas: p.areas.map((a, i) =>
-                            i === idx ? { ...a, widthFt: parseNonNegative(e.target.value) } : a
-                          ),
+                          areas: p.areas.map((a, i) => (i === idx ? { ...a, widthFt: val } : a)),
                         }))
                       }
                       className="w-full rounded-lg border border-[#2A4E7D] bg-[#08172E] px-2.5 py-2 font-mono text-xs text-white focus:outline-none focus:border-[#4DA3FF]"
@@ -957,15 +994,15 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                   }
                   className={`text-left rounded-[8px] border p-3.5 transition-all cursor-pointer ${
                     selected
-                      ? 'border-[#4DA3FF] bg-[#0078FF]/20 ring-1 ring-[#4DA3FF] shadow-[0_0_16px_rgba(0,120,255,0.22)]'
+                      ? 'thdr-tab-electric'
                       : 'border-[#2A4E7D] bg-[#10284B] hover:border-[#4DA3FF]/70'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-extrabold text-white">{sub.label}</span>
-                    {selected && <Check className="h-4 w-4 text-[#4DA3FF] shrink-0" />}
+                    {selected && <Check className="h-4 w-4 text-white shrink-0" />}
                   </div>
-                  <p className="text-[11px] text-[#E6E6E6]/75 mt-1 leading-snug">{sub.helper}</p>
+                  <p className="text-[11px] text-[#E6E6E6]/85 mt-1 leading-snug">{sub.helper}</p>
                 </button>
               );
             })}
@@ -984,40 +1021,25 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-[#E6E6E6] mb-1">Length (FT)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step="0.5"
-                    value={input.lengthFt || ''}
-                    onChange={(e) =>
-                      setInput((p) => ({ ...p, lengthFt: parseNonNegative(e.target.value) }))
-                    }
+                  <EstimatorNumberInput
+                    value={input.lengthFt}
+                    onChange={(val) => setInput((p) => ({ ...p, lengthFt: val }))}
                     className="w-full rounded-[8px] border border-[#2A4E7D] bg-[#08172E] px-3 py-2.5 font-mono text-sm text-white focus:outline-none focus:border-[#4DA3FF]"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-[#E6E6E6] mb-1">Width (FT)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step="0.5"
-                    value={input.widthFt || ''}
-                    onChange={(e) =>
-                      setInput((p) => ({ ...p, widthFt: parseNonNegative(e.target.value) }))
-                    }
+                  <EstimatorNumberInput
+                    value={input.widthFt}
+                    onChange={(val) => setInput((p) => ({ ...p, widthFt: val }))}
                     className="w-full rounded-[8px] border border-[#2A4E7D] bg-[#08172E] px-3 py-2.5 font-mono text-sm text-white focus:outline-none focus:border-[#4DA3FF]"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-[#E6E6E6] mb-1">Height (FT)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step="0.5"
-                    value={input.heightFt || ''}
-                    onChange={(e) =>
-                      setInput((p) => ({ ...p, heightFt: parseNonNegative(e.target.value) }))
-                    }
+                  <EstimatorNumberInput
+                    value={input.heightFt}
+                    onChange={(val) => setInput((p) => ({ ...p, heightFt: val }))}
                     className="w-full rounded-[8px] border border-[#2A4E7D] bg-[#08172E] px-3 py-2.5 font-mono text-sm text-white focus:outline-none focus:border-[#4DA3FF]"
                   />
                 </div>
@@ -1040,15 +1062,10 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                   <label className="block text-xs font-bold text-[#E6E6E6] mb-1">
                     Trim Linear Footage (LF) — Optional override (defaults to room perimeter)
                   </label>
-                  <input
-                    type="number"
-                    min={0}
+                  <EstimatorNumberInput
+                    value={input.trimLinearFt}
                     step="1"
-                    value={input.trimLinearFt || ''}
-                    placeholder={`Auto perimeter: ${EstimatorEngine.formatQty(2 * (input.lengthFt + input.widthFt))} LF`}
-                    onChange={(e) =>
-                      setInput((p) => ({ ...p, trimLinearFt: parseNonNegative(e.target.value) }))
-                    }
+                    onChange={(val) => setInput((p) => ({ ...p, trimLinearFt: val }))}
                     className="w-full rounded-[8px] border border-[#2A4E7D] bg-[#08172E] px-3 py-2 font-mono text-sm text-white placeholder-[#9BB4D4] focus:outline-none focus:border-[#4DA3FF]"
                   />
                 </div>
@@ -1061,27 +1078,17 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold text-[#E6E6E6] mb-1">Length (FT)</label>
-                <input
-                  type="number"
-                  min={0}
-                  step="0.5"
-                  value={input.lengthFt || ''}
-                  onChange={(e) =>
-                    setInput((p) => ({ ...p, lengthFt: parseNonNegative(e.target.value) }))
-                  }
+                <EstimatorNumberInput
+                  value={input.lengthFt}
+                  onChange={(val) => setInput((p) => ({ ...p, lengthFt: val }))}
                   className="w-full rounded-[8px] border border-[#2A4E7D] bg-[#08172E] px-3 py-2.5 font-mono text-sm text-white focus:outline-none focus:border-[#4DA3FF]"
                 />
               </div>
               <div>
                 <label className="block text-xs font-bold text-[#E6E6E6] mb-1">Width (FT)</label>
-                <input
-                  type="number"
-                  min={0}
-                  step="0.5"
-                  value={input.widthFt || ''}
-                  onChange={(e) =>
-                    setInput((p) => ({ ...p, widthFt: parseNonNegative(e.target.value) }))
-                  }
+                <EstimatorNumberInput
+                  value={input.widthFt}
+                  onChange={(val) => setInput((p) => ({ ...p, widthFt: val }))}
                   className="w-full rounded-[8px] border border-[#2A4E7D] bg-[#08172E] px-3 py-2.5 font-mono text-sm text-white focus:outline-none focus:border-[#4DA3FF]"
                 />
               </div>
@@ -1094,14 +1101,9 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                 <label className="block text-xs font-bold text-[#E6E6E6] mb-1">
                   Backsplash Length (FT)
                 </label>
-                <input
-                  type="number"
-                  min={0}
-                  step="0.5"
-                  value={input.lengthFt || ''}
-                  onChange={(e) =>
-                    setInput((p) => ({ ...p, lengthFt: parseNonNegative(e.target.value) }))
-                  }
+                <EstimatorNumberInput
+                  value={input.lengthFt}
+                  onChange={(val) => setInput((p) => ({ ...p, lengthFt: val }))}
                   className="w-full rounded-[8px] border border-[#2A4E7D] bg-[#08172E] px-3 py-2.5 font-mono text-sm text-white focus:outline-none focus:border-[#4DA3FF]"
                 />
               </div>
@@ -1109,14 +1111,10 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                 <label className="block text-xs font-bold text-[#E6E6E6] mb-1">
                   Backsplash Height (FT)
                 </label>
-                <input
-                  type="number"
-                  min={0}
+                <EstimatorNumberInput
+                  value={input.heightFt}
                   step="0.25"
-                  value={input.heightFt || ''}
-                  onChange={(e) =>
-                    setInput((p) => ({ ...p, heightFt: parseNonNegative(e.target.value) }))
-                  }
+                  onChange={(val) => setInput((p) => ({ ...p, heightFt: val }))}
                   className="w-full rounded-[8px] border border-[#2A4E7D] bg-[#08172E] px-3 py-2.5 font-mono text-sm text-white focus:outline-none focus:border-[#4DA3FF]"
                 />
               </div>
@@ -1136,7 +1134,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                       ...p,
                       areas: [
                         ...p.areas,
-                        { label: `Room ${p.areas.length + 1}`, lengthFt: 10, widthFt: 10 },
+                        { label: `Room ${p.areas.length + 1}`, lengthFt: 0, widthFt: 0 },
                       ],
                     }))
                   }
@@ -1171,17 +1169,12 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                     <label className="block text-[11px] font-bold text-[#E6E6E6] mb-1">
                       Length (FT)
                     </label>
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.5"
-                      value={area.lengthFt || ''}
-                      onChange={(e) =>
+                    <EstimatorNumberInput
+                      value={area.lengthFt}
+                      onChange={(val) =>
                         setInput((p) => ({
                           ...p,
-                          areas: p.areas.map((a, i) =>
-                            i === idx ? { ...a, lengthFt: parseNonNegative(e.target.value) } : a
-                          ),
+                          areas: p.areas.map((a, i) => (i === idx ? { ...a, lengthFt: val } : a)),
                         }))
                       }
                       className="w-full rounded-lg border border-[#2A4E7D] bg-[#08172E] px-2.5 py-2 font-mono text-xs text-white focus:outline-none focus:border-[#4DA3FF]"
@@ -1191,17 +1184,12 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                     <label className="block text-[11px] font-bold text-[#E6E6E6] mb-1">
                       Width (FT)
                     </label>
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.5"
-                      value={area.widthFt || ''}
-                      onChange={(e) =>
+                    <EstimatorNumberInput
+                      value={area.widthFt}
+                      onChange={(val) =>
                         setInput((p) => ({
                           ...p,
-                          areas: p.areas.map((a, i) =>
-                            i === idx ? { ...a, widthFt: parseNonNegative(e.target.value) } : a
-                          ),
+                          areas: p.areas.map((a, i) => (i === idx ? { ...a, widthFt: val } : a)),
                         }))
                       }
                       className="w-full rounded-lg border border-[#2A4E7D] bg-[#08172E] px-2.5 py-2 font-mono text-xs text-white focus:outline-none focus:border-[#4DA3FF]"
@@ -1230,18 +1218,10 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                   <label className="block text-xs font-bold text-[#E6E6E6] mb-1">
                     Flooring Transitions (LF — optional, calculated separately)
                   </label>
-                  <input
-                    type="number"
-                    min={0}
+                  <EstimatorNumberInput
+                    value={input.transitionLinearFt}
                     step="1"
-                    value={input.transitionLinearFt || ''}
-                    placeholder="0"
-                    onChange={(e) =>
-                      setInput((p) => ({
-                        ...p,
-                        transitionLinearFt: parseNonNegative(e.target.value),
-                      }))
-                    }
+                    onChange={(val) => setInput((p) => ({ ...p, transitionLinearFt: val }))}
                     className="w-full rounded-[8px] border border-[#2A4E7D] bg-[#08172E] px-3 py-2 font-mono text-sm text-white placeholder-[#9BB4D4] focus:outline-none focus:border-[#4DA3FF]"
                   />
                 </div>
@@ -1262,7 +1242,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                       ...p,
                       walls: [
                         ...p.walls,
-                        { label: `Wall ${p.walls.length + 1}`, lengthFt: 3, heightFt: 8 },
+                        { label: `Wall ${p.walls.length + 1}`, lengthFt: 0, heightFt: 0 },
                       ],
                     }))
                   }
@@ -1297,17 +1277,12 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                     <label className="block text-[11px] font-bold text-[#E6E6E6] mb-1">
                       Length (FT)
                     </label>
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.5"
-                      value={wall.lengthFt || ''}
-                      onChange={(e) =>
+                    <EstimatorNumberInput
+                      value={wall.lengthFt}
+                      onChange={(val) =>
                         setInput((p) => ({
                           ...p,
-                          walls: p.walls.map((w, i) =>
-                            i === idx ? { ...w, lengthFt: parseNonNegative(e.target.value) } : w
-                          ),
+                          walls: p.walls.map((w, i) => (i === idx ? { ...w, lengthFt: val } : w)),
                         }))
                       }
                       className="w-full rounded-lg border border-[#2A4E7D] bg-[#08172E] px-2.5 py-2 font-mono text-xs text-white focus:outline-none focus:border-[#4DA3FF]"
@@ -1317,17 +1292,12 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                     <label className="block text-[11px] font-bold text-[#E6E6E6] mb-1">
                       Height (FT)
                     </label>
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.5"
-                      value={wall.heightFt || ''}
-                      onChange={(e) =>
+                    <EstimatorNumberInput
+                      value={wall.heightFt}
+                      onChange={(val) =>
                         setInput((p) => ({
                           ...p,
-                          walls: p.walls.map((w, i) =>
-                            i === idx ? { ...w, heightFt: parseNonNegative(e.target.value) } : w
-                          ),
+                          walls: p.walls.map((w, i) => (i === idx ? { ...w, heightFt: val } : w)),
                         }))
                       }
                       className="w-full rounded-lg border border-[#2A4E7D] bg-[#08172E] px-2.5 py-2 font-mono text-xs text-white focus:outline-none focus:border-[#4DA3FF]"
@@ -1367,7 +1337,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                       ...p,
                       openings: [
                         ...p.openings,
-                        { label: `Opening ${p.openings.length + 1}`, widthFt: 3, heightFt: 4 },
+                        { label: `Opening ${p.openings.length + 1}`, widthFt: 0, heightFt: 0 },
                       ],
                     }))
                   }
@@ -1402,17 +1372,13 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                     <label className="block text-[11px] font-bold text-[#E6E6E6] mb-1">
                       Width (FT)
                     </label>
-                    <input
-                      type="number"
-                      min={0}
+                    <EstimatorNumberInput
+                      value={op.widthFt}
                       step="0.25"
-                      value={op.widthFt || ''}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         setInput((p) => ({
                           ...p,
-                          openings: p.openings.map((o, i) =>
-                            i === idx ? { ...o, widthFt: parseNonNegative(e.target.value) } : o
-                          ),
+                          openings: p.openings.map((o, i) => (i === idx ? { ...o, widthFt: val } : o)),
                         }))
                       }
                       className="w-full rounded-lg border border-[#2A4E7D] bg-[#08172E] px-2.5 py-2 font-mono text-xs text-white focus:outline-none focus:border-[#4DA3FF]"
@@ -1422,16 +1388,14 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                     <label className="block text-[11px] font-bold text-[#E6E6E6] mb-1">
                       Height (FT)
                     </label>
-                    <input
-                      type="number"
-                      min={0}
+                    <EstimatorNumberInput
+                      value={op.heightFt}
                       step="0.25"
-                      value={op.heightFt || ''}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         setInput((p) => ({
                           ...p,
                           openings: p.openings.map((o, i) =>
-                            i === idx ? { ...o, heightFt: parseNonNegative(e.target.value) } : o
+                            i === idx ? { ...o, heightFt: val } : o
                           ),
                         }))
                       }
@@ -1479,7 +1443,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                 <button
                   type="button"
                   onClick={() =>
-                    setInput((p) => ({ ...p, linearRunsFt: [...p.linearRunsFt, 20] }))
+                    setInput((p) => ({ ...p, linearRunsFt: [...p.linearRunsFt, 0] }))
                   }
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0078FF] hover:bg-[#4DA3FF] text-white text-xs font-bold transition-colors cursor-pointer"
                 >
@@ -1497,17 +1461,13 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                       <label className="block text-[11px] font-bold text-[#E6E6E6] mb-1">
                         Run {idx + 1} (LF)
                       </label>
-                      <input
-                        type="number"
-                        min={0}
+                      <EstimatorNumberInput
+                        value={run}
                         step="1"
-                        value={run || ''}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setInput((p) => ({
                             ...p,
-                            linearRunsFt: p.linearRunsFt.map((r, i) =>
-                              i === idx ? parseNonNegative(e.target.value) : r
-                            ),
+                            linearRunsFt: p.linearRunsFt.map((r, i) => (i === idx ? val : r)),
                           }))
                         }
                         className="w-full rounded-lg border border-[#2A4E7D] bg-[#08172E] px-2.5 py-2 font-mono text-xs text-white focus:outline-none focus:border-[#4DA3FF]"
@@ -1535,18 +1495,11 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                   <label className="block text-xs font-bold text-[#E6E6E6] mb-1">
                     Number of Doors (EA — optional, tracked separately)
                   </label>
-                  <input
-                    type="number"
-                    min={0}
+                  <EstimatorNumberInput
+                    value={input.doorCount}
                     step="1"
-                    value={input.doorCount || ''}
-                    placeholder="0"
-                    onChange={(e) =>
-                      setInput((p) => ({
-                        ...p,
-                        doorCount: Math.floor(parseNonNegative(e.target.value)),
-                      }))
-                    }
+                    integerOnly
+                    onChange={(val) => setInput((p) => ({ ...p, doorCount: val }))}
                     className="w-full rounded-[8px] border border-[#2A4E7D] bg-[#08172E] px-3 py-2 font-mono text-sm text-white placeholder-[#9BB4D4] focus:outline-none focus:border-[#4DA3FF]"
                   />
                 </div>
@@ -1567,7 +1520,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                         ...p,
                         walls: [
                           ...p.walls,
-                          { label: `Wall ${p.walls.length + 1}`, lengthFt: 25, heightFt: 10 },
+                          { label: `Wall ${p.walls.length + 1}`, lengthFt: 0, heightFt: 0 },
                         ],
                       }))
                     }
@@ -1604,16 +1557,14 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                       <label className="block text-[11px] font-bold text-[#E6E6E6] mb-1">
                         Length (FT)
                       </label>
-                      <input
-                        type="number"
-                        min={0}
+                      <EstimatorNumberInput
+                        value={wall.lengthFt}
                         step="1"
-                        value={wall.lengthFt || ''}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setInput((p) => ({
                             ...p,
                             walls: p.walls.map((w, i) =>
-                              i === idx ? { ...w, lengthFt: parseNonNegative(e.target.value) } : w
+                              i === idx ? { ...w, lengthFt: val } : w
                             ),
                           }))
                         }
@@ -1624,16 +1575,14 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                       <label className="block text-[11px] font-bold text-[#E6E6E6] mb-1">
                         Height (FT)
                       </label>
-                      <input
-                        type="number"
-                        min={0}
+                      <EstimatorNumberInput
+                        value={wall.heightFt}
                         step="1"
-                        value={wall.heightFt || ''}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setInput((p) => ({
                             ...p,
                             walls: p.walls.map((w, i) =>
-                              i === idx ? { ...w, heightFt: parseNonNegative(e.target.value) } : w
+                              i === idx ? { ...w, heightFt: val } : w
                             ),
                           }))
                         }
@@ -1673,7 +1622,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                         ...p,
                         gables: [
                           ...p.gables,
-                          { label: `Gable ${p.gables.length + 1}`, baseFt: 24, heightFt: 8 },
+                          { label: `Gable ${p.gables.length + 1}`, baseFt: 0, heightFt: 0 },
                         ],
                       }))
                     }
@@ -1710,16 +1659,14 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                       <label className="block text-[11px] font-bold text-[#E6E6E6] mb-1">
                         Base (FT)
                       </label>
-                      <input
-                        type="number"
-                        min={0}
+                      <EstimatorNumberInput
+                        value={g.baseFt}
                         step="1"
-                        value={g.baseFt || ''}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setInput((p) => ({
                             ...p,
                             gables: p.gables.map((item, i) =>
-                              i === idx ? { ...item, baseFt: parseNonNegative(e.target.value) } : item
+                              i === idx ? { ...item, baseFt: val } : item
                             ),
                           }))
                         }
@@ -1730,16 +1677,14 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                       <label className="block text-[11px] font-bold text-[#E6E6E6] mb-1">
                         Height (FT)
                       </label>
-                      <input
-                        type="number"
-                        min={0}
+                      <EstimatorNumberInput
+                        value={g.heightFt}
                         step="1"
-                        value={g.heightFt || ''}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setInput((p) => ({
                             ...p,
                             gables: p.gables.map((item, i) =>
-                              i === idx ? { ...item, heightFt: parseNonNegative(e.target.value) } : item
+                              i === idx ? { ...item, heightFt: val } : item
                             ),
                           }))
                         }
@@ -1781,8 +1726,8 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                         ...p.roofSections,
                         {
                           label: `Section ${p.roofSections.length + 1}`,
-                          lengthFt: 20,
-                          widthFt: 15,
+                          lengthFt: 0,
+                          widthFt: 0,
                           rise: 6,
                           run: 12,
                         },
@@ -1822,16 +1767,14 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                     <label className="block text-[11px] font-bold text-[#E6E6E6] mb-1">
                       Length (FT)
                     </label>
-                    <input
-                      type="number"
-                      min={0}
+                    <EstimatorNumberInput
+                      value={sec.lengthFt}
                       step="1"
-                      value={sec.lengthFt || ''}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         setInput((p) => ({
                           ...p,
                           roofSections: p.roofSections.map((s, i) =>
-                            i === idx ? { ...s, lengthFt: parseNonNegative(e.target.value) } : s
+                            i === idx ? { ...s, lengthFt: val } : s
                           ),
                         }))
                       }
@@ -1842,16 +1785,14 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                     <label className="block text-[11px] font-bold text-[#E6E6E6] mb-1">
                       Width (FT)
                     </label>
-                    <input
-                      type="number"
-                      min={0}
+                    <EstimatorNumberInput
+                      value={sec.widthFt}
                       step="1"
-                      value={sec.widthFt || ''}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         setInput((p) => ({
                           ...p,
                           roofSections: p.roofSections.map((s, i) =>
-                            i === idx ? { ...s, widthFt: parseNonNegative(e.target.value) } : s
+                            i === idx ? { ...s, widthFt: val } : s
                           ),
                         }))
                       }
@@ -1912,17 +1853,11 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                   Enter how many fixtures, openings, hours, or project units you need for{' '}
                   {activeSubcategory.label}.
                 </p>
-                <input
-                  type="number"
-                  min={1}
+                <EstimatorNumberInput
+                  value={input.unitCount ?? 0}
                   step="1"
-                  value={input.unitCount ?? 1}
-                  onChange={(e) =>
-                    setInput((p) => ({
-                      ...p,
-                      unitCount: Math.max(1, parseNonNegative(e.target.value) || 1),
-                    }))
-                  }
+                  integerOnly
+                  onChange={(val) => setInput((p) => ({ ...p, unitCount: val }))}
                   className="w-36 rounded-lg border border-[#2A4E7D] bg-[#08172E] px-3 py-2 font-mono text-sm font-bold text-white focus:outline-none focus:border-[#4DA3FF]"
                 />
               </div>
@@ -1967,7 +1902,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
       className="blueprint-glass-canvas border border-[#2A4E7D] rounded-[10px] shadow-2xl overflow-x-clip scroll-mt-4"
     >
       {/* Top Progress Header — scrolls cleanly on mobile, sticky on desktop */}
-      <div className="lg:sticky lg:top-0 lg:z-30 rounded-t-3xl bg-[#0B1F3B] border-b border-[#2A4E7D] text-white px-5 sm:px-7 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-[0_8px_22px_rgba(3,10,24,0.5)]">
+      <div className="lg:sticky lg:top-0 lg:z-30 rounded-t-[10px] bg-[#0B1F3B] border-b border-[#2A4E7D] text-white px-5 sm:px-7 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-[0_8px_22px_rgba(3,10,24,0.5)]">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="h-9 w-9 rounded-[8px] bg-[#0078FF]/20 border border-[#4DA3FF]/50 flex items-center justify-center shrink-0">
             <Layers className="h-4 w-4 text-[#4DA3FF]" />
@@ -1977,7 +1912,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
               Unified Price Book Estimator
             </div>
             <div className="hidden sm:block text-xs text-[#E6E6E6]/80 truncate">
-              AI Guided Scope · Full Editable Measurements · Quick Ballpark · Entire Price Book
+              AI Price Book Guide · Quick Calculator · Editable Scope &amp; Print
             </div>
             {estimate.hasValidMeasurements && (
               <div className="lg:hidden text-[11px] font-mono font-extrabold text-[#4DA3FF] tabular-nums">
@@ -1999,7 +1934,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                 onClick={() => setStep(s.num)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-[11px] font-bold transition-all cursor-pointer border ${
                   active
-                    ? 'bg-[#0078FF] border-[#4DA3FF] text-white shadow-[0_0_12px_rgba(22,168,255,0.35)]'
+                    ? 'thdr-tab-electric'
                     : done
                       ? 'bg-[#10284B] border-[#2A4E7D] text-[#E6E6E6] hover:border-[#4DA3FF]'
                       : 'border-transparent text-[#9BB4D4] hover:text-[#E6E6E6]'
@@ -2017,225 +1952,97 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
       <div className="grid grid-cols-1 lg:grid-cols-12 lg:items-start divide-y lg:divide-y-0 lg:divide-x divide-[#2A4E7D]">
         {/* LEFT COLUMN: Active Step Workflow */}
         <div className="lg:col-span-7 p-5 sm:p-7 space-y-6">
-          {/* STEP 1: UNIFIED AI GUIDE · MANUAL SELF-SERVICE · QUICK BALLPARK */}
+          {/* STEP 1: AI PROJECT GUIDE · 7-TAB QUICK CALCULATOR */}
           {step === 1 && (
             <div className="space-y-5">
               {/* Step 1 Mode Switcher Tabs */}
               <div
                 role="tablist"
                 aria-label="Choose how to start your estimate"
-                className="grid grid-cols-3 gap-1.5 rounded-[10px] border border-[#2A4E7D] bg-[#08172E]/85 p-1.5"
+                className="grid grid-cols-2 gap-1.5 rounded-[10px] border border-[#2A4E7D] bg-[#08172E]/85 p-1.5"
               >
                 <button
                   type="button"
                   role="tab"
                   aria-selected={step1Tab === 'ai'}
                   onClick={() => setStep1Tab('ai')}
-                  className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-[8px] px-2.5 py-2 text-xs font-extrabold transition-all cursor-pointer ${
+                  className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-[8px] border px-3 py-2 text-xs font-extrabold transition-all cursor-pointer ${
                     step1Tab === 'ai'
-                      ? 'bg-gradient-to-r from-[#0078FF] to-[#4DA3FF] text-white shadow-[0_0_14px_rgba(22,168,255,0.35)]'
-                      : 'text-[#E6E6E6] hover:text-white hover:bg-[#10284B]/70'
+                      ? 'thdr-tab-electric'
+                      : 'border-transparent text-[#E6E6E6] hover:text-white hover:bg-[#10284B]/70'
                   }`}
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
+                  <Sparkles
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      step1Tab === 'ai' ? 'text-white' : 'text-[#4DA3FF]'
+                    }`}
+                  />
                   <span className="truncate">AI Project Guide</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={step1Tab === 'manual'}
-                  onClick={() => setStep1Tab('manual')}
-                  className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-[8px] px-2.5 py-2 text-xs font-extrabold transition-all cursor-pointer ${
-                    step1Tab === 'manual'
-                      ? 'bg-gradient-to-r from-[#0078FF] to-[#4DA3FF] text-white shadow-[0_0_14px_rgba(22,168,255,0.35)]'
-                      : 'text-[#E6E6E6] hover:text-white hover:bg-[#10284B]/70'
-                  }`}
-                >
-                  <Wrench className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">Manual Self-Service</span>
                 </button>
                 <button
                   type="button"
                   role="tab"
                   aria-selected={step1Tab === 'quick'}
                   onClick={() => setStep1Tab('quick')}
-                  className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-[8px] px-2.5 py-2 text-xs font-extrabold transition-all cursor-pointer ${
+                  className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-[8px] border px-3 py-2 text-xs font-extrabold transition-all cursor-pointer ${
                     step1Tab === 'quick'
-                      ? 'bg-gradient-to-r from-[#0078FF] to-[#4DA3FF] text-white shadow-[0_0_14px_rgba(22,168,255,0.35)]'
-                      : 'text-[#E6E6E6] hover:text-white hover:bg-[#10284B]/70'
+                      ? 'thdr-tab-electric'
+                      : 'border-transparent text-[#E6E6E6] hover:text-white hover:bg-[#10284B]/70'
                   }`}
                 >
                   <Calculator className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">Quick Ballpark</span>
+                  <span className="truncate">Quick Calculator</span>
                 </button>
               </div>
 
-              {/* TAB 1: AI GUIDED PROJECT INTAKE & QUESTIONNAIRE */}
+              {/* TAB 1: AI GUIDED PROJECT INTAKE & PRICE BOOK WALKTHROUGH */}
               {step1Tab === 'ai' && (
                 <AiProjectIntakeTab
                   companyName={publicProfile.companyName}
                   unifiedCategories={unifiedCategories}
+                  priceBook={priceBook}
+                  renovationLowPsf={renovationLowPsf}
+                  renovationHighPsf={renovationHighPsf}
+                  currencySymbol={currencySymbol}
                   onApplyScopeToEstimator={applyAiScopeToEstimator}
-                  onSwitchToManual={() => setStep1Tab('manual')}
                 />
               )}
 
-              {/* TAB 2: MANUAL SELF-SERVICE (EXISTING INTERIOR / EXTERIOR / FULL RENOVATION FLOW) */}
-              {step1Tab === 'manual' && (
-                <div className="space-y-5">
-                  <div>
-                    <h3 className="font-display-thdr text-xl sm:text-2xl font-extrabold text-white">
-                      1. Where is your project located?
-                    </h3>
-                    <p className="text-xs sm:text-sm text-[#E6E6E6]/80 mt-1">
-                      Start by selecting Interior or Exterior, or jump directly into a Full
-                      Renovation.
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <button
-                      type="button"
-                      onClick={() => selectSide('interior')}
-                      className={`text-left rounded-[10px] border-2 p-5 transition-all cursor-pointer ${
-                        input.side === 'interior'
-                          ? 'border-[#4DA3FF] bg-[#0078FF]/20 shadow-[0_0_18px_rgba(22,168,255,0.22)]'
-                          : 'border-[#2A4E7D] bg-[#10284B]/72 hover:border-[#4DA3FF]'
-                      }`}
-                    >
-                      <Home className="h-7 w-7 text-[#4DA3FF] mb-3" />
-                      <div className="text-lg font-extrabold text-white">Interior Project</div>
-                      <p className="text-xs text-[#E6E6E6]/80 mt-1 leading-relaxed">
-                        Drywall, Painting, Flooring, Tile, Cabinetry, Trim, Windows &amp; Doors, or
-                        Full Renovation.
-                      </p>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => selectSide('exterior')}
-                      className={`text-left rounded-[10px] border-2 p-5 transition-all cursor-pointer ${
-                        input.side === 'exterior'
-                          ? 'border-[#4DA3FF] bg-[#0078FF]/20 shadow-[0_0_18px_rgba(22,168,255,0.22)]'
-                          : 'border-[#2A4E7D] bg-[#10284B]/72 hover:border-[#4DA3FF]'
-                      }`}
-                    >
-                      <Trees className="h-7 w-7 text-[#4DA3FF] mb-3" />
-                      <div className="text-lg font-extrabold text-white">Exterior Project</div>
-                      <p className="text-xs text-[#E6E6E6]/80 mt-1 leading-relaxed">
-                        Decks &amp; Porches, Fencing, Siding, Roofing, and all Exterior Price Book
-                        trades.
-                      </p>
-                    </button>
-                  </div>
-
-                  {/* Dedicated Full Renovation / Remodel Direct Card */}
-                  <button
-                    type="button"
-                    onClick={() => selectCategory('full_renovation')}
-                    className="w-full text-left rounded-[10px] border-2 border-[#2A4E7D] bg-gradient-to-r from-[#0B1F3B]/74 to-[#10284B]/74 text-white p-5 hover:border-[#4DA3FF] transition-all cursor-pointer"
-                  >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="space-y-1">
-                        <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#4DA3FF]">
-                          <Sparkles className="h-3.5 w-3.5" />
-                          <span>Dedicated Remodel Planner</span>
-                        </div>
-                        <div className="text-lg font-extrabold">Full Renovation / Remodel</div>
-                        <p className="text-xs text-[#E6E6E6]/80 leading-relaxed">
-                          Planning a kitchen, bathroom, basement, or whole-home remodel? Enter your
-                          project type, rough measurements, and notes for an instant renovation
-                          range.
-                        </p>
-                      </div>
-                      <ArrowRight className="h-5 w-5 text-[#4DA3FF] shrink-0 mt-1" />
-                    </div>
-                  </button>
-                </div>
-              )}
-
-              {/* TAB 3: INLINE QUICK BALLPARK CALCULATOR (MERGED FROM EZ ESTIMATOR LITE) */}
-              {step1Tab === 'quick' && activeQuickFolder && (
+              {/* TAB 2: 7-TRADE QUICK CALCULATOR (ALL START AT 0) */}
+              {step1Tab === 'quick' && (
                 <div className="space-y-4">
                   <div>
                     <h3 className="font-display-thdr text-xl sm:text-2xl font-extrabold text-white">
-                      Quick Ballpark Calculator
+                      Quick Calculator
                     </h3>
                     <p className="text-xs sm:text-sm text-[#E6E6E6]/80 mt-1">
-                      Get an instant planning range across our full Price Book, then load it into
-                      the editable estimator or request a quote.
+                      Select a service tab below and enter or slide your project size above 0 to
+                      calculate a live Price Book range.
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setQuickSide('interior');
-                        const first = serviceFolders.find((f) => f.side === 'interior');
-                        if (first) {
-                          setQuickFolderId(first.folderId);
-                          setQuickQty(first.quickCalcDefaultQty);
-                        }
-                      }}
-                      className={`min-h-[44px] inline-flex items-center justify-center gap-2 rounded-[8px] border px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
-                        quickSide === 'interior'
-                          ? 'bg-[#0078FF] border-[#4DA3FF] text-white'
-                          : 'bg-[#08172E]/70 border-[#2A4E7D] text-[#E6E6E6] hover:border-[#4DA3FF]'
-                      }`}
-                    >
-                      <Home className="h-4 w-4 shrink-0" />
-                      <span>Interior</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setQuickSide('exterior');
-                        const first = serviceFolders.find((f) => f.side === 'exterior');
-                        if (first) {
-                          setQuickFolderId(first.folderId);
-                          setQuickQty(first.quickCalcDefaultQty);
-                        }
-                      }}
-                      className={`min-h-[44px] inline-flex items-center justify-center gap-2 rounded-[8px] border px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
-                        quickSide === 'exterior'
-                          ? 'bg-[#0078FF] border-[#4DA3FF] text-white'
-                          : 'bg-[#08172E]/70 border-[#2A4E7D] text-[#E6E6E6] hover:border-[#4DA3FF]'
-                      }`}
-                    >
-                      <Trees className="h-4 w-4 shrink-0" />
-                      <span>Exterior</span>
-                    </button>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="unified-quick-service"
-                      className="block text-xs font-bold uppercase tracking-wider text-[#E6E6E6]"
-                    >
-                      Select Service Category
-                    </label>
-                    <select
-                      id="unified-quick-service"
-                      value={activeQuickFolder.folderId}
-                      onChange={(e) => {
-                        const nextId = e.target.value;
-                        setQuickFolderId(nextId);
-                        const found = serviceFolders.find((f) => f.folderId === nextId);
-                        if (found) setQuickQty(found.quickCalcDefaultQty);
-                      }}
-                      className="w-full min-h-[44px] rounded-[8px] border border-[#2A4E7D] bg-[#08172E]/90 px-3.5 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-[#4DA3FF]"
-                    >
-                      {quickSideFolders.map((folder) => (
-                        <option
-                          key={folder.folderId}
-                          value={folder.folderId}
-                          className="bg-[#08172E] text-white"
+                  {/* 7 Requested Trade Tabs ONLY */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {QUICK_CALCULATOR_TABS.map((tab) => {
+                      const active = tab.id === activeQuickTab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => {
+                            setQuickTabId(tab.id);
+                            setQuickQty(0);
+                          }}
+                          className={`min-h-[38px] inline-flex items-center justify-center rounded-[8px] border px-3 py-1.5 text-xs font-extrabold transition-all cursor-pointer ${
+                            active
+                              ? 'thdr-tab-electric'
+                              : 'bg-[#08172E]/75 border-[#2A4E7D] text-[#E6E6E6] hover:border-[#4DA3FF] hover:text-white'
+                          }`}
                         >
-                          {folder.title} — {folder.shortTagline}
-                        </option>
-                      ))}
-                    </select>
+                          {tab.label}
+                        </button>
+                      );
+                    })}
                   </div>
 
                   <div className="rounded-[10px] border border-[#2A4E7D] bg-[#08172E]/70 p-4 space-y-3">
@@ -2245,36 +2052,27 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                         className="text-xs font-bold text-[#E6E6E6] flex items-center gap-1.5"
                       >
                         <Ruler className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
-                        <span>{activeQuickFolder.quickCalcUnitLabel}</span>
+                        <span>{activeQuickTab.unitLabel}</span>
                       </label>
-                      <input
+                      <EstimatorNumberInput
                         id="unified-quick-qty"
-                        type="number"
-                        min={activeQuickFolder.quickCalcMinQty}
-                        max={activeQuickFolder.quickCalcMaxQty * 2}
-                        step={activeQuickFolder.quickCalcStep}
+                        min={0}
+                        max={activeQuickTab.maxQty * 2}
+                        step={activeQuickTab.step}
                         value={quickQty}
-                        onChange={(e) => {
-                          const n = Number(e.target.value);
-                          setQuickQty(
-                            Number.isFinite(n) && n >= 1 ? n : activeQuickFolder.quickCalcMinQty
-                          );
-                        }}
+                        onChange={(val) => setQuickQty(val)}
                         className="w-24 rounded-lg border border-[#2A4E7D] bg-[#0B1F3B] px-2.5 py-1.5 text-right font-mono text-sm font-extrabold text-white focus:outline-none focus:border-[#4DA3FF]"
                       />
                     </div>
                     <input
                       type="range"
-                      aria-label={activeQuickFolder.quickCalcUnitLabel}
-                      min={activeQuickFolder.quickCalcMinQty}
-                      max={activeQuickFolder.quickCalcMaxQty}
-                      step={activeQuickFolder.quickCalcStep}
-                      value={Math.min(
-                        activeQuickFolder.quickCalcMaxQty,
-                        Math.max(activeQuickFolder.quickCalcMinQty, quickQty)
-                      )}
+                      aria-label={activeQuickTab.unitLabel}
+                      min={0}
+                      max={activeQuickTab.maxQty}
+                      step={activeQuickTab.step}
+                      value={Math.min(activeQuickTab.maxQty, Math.max(0, quickQty))}
                       onChange={(e) => setQuickQty(Number(e.target.value))}
-                      className="w-full accent-[#4DA3FF] cursor-pointer"
+                      className="w-full accent-[#0078FF] cursor-pointer"
                     />
                   </div>
 
@@ -2288,7 +2086,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                           onClick={() => setQuickTier(tier.id)}
                           className={`rounded-[8px] border p-2.5 text-left transition-all cursor-pointer ${
                             active
-                              ? 'bg-[#0078FF]/25 border-[#4DA3FF] text-white'
+                              ? 'thdr-tab-electric'
                               : 'bg-[#08172E]/65 border-[#2A4E7D] text-[#E6E6E6]/80 hover:border-[#4DA3FF]/70'
                           }`}
                         >
@@ -2309,13 +2107,13 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                       <button
                         type="button"
                         onClick={() => {
-                          setQuickQty(activeQuickFolder.quickCalcDefaultQty);
+                          setQuickQty(0);
                           setQuickTier('midrange');
                         }}
                         className="inline-flex items-center gap-1 text-[11px] font-bold text-[#E6E6E6] hover:text-white cursor-pointer"
                       >
                         <RotateCcw className="h-3 w-3" />
-                        <span>Reset</span>
+                        <span>Reset to 0</span>
                       </button>
                     </div>
                     <div className="font-mono text-2xl sm:text-3xl font-black text-white tabular-nums tracking-tight">
@@ -2324,8 +2122,9 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                       {EstimatorEngine.formatMoney(quickRange.high, currencySymbol)}
                     </div>
                     <div className="text-[11px] text-[#E6E6E6]/80">
-                      Planning estimate for {activeQuickFolder.title}. Load into the editable
-                      estimator below for exact room dimensions or submit directly.
+                      {quickQty > 0
+                        ? `Live Price Book range for ${activeQuickTab.label} (${quickQty.toLocaleString()} ${activeQuickTab.unitShort}).`
+                        : `Starts at ${currencySymbol}0.00 until you tap or slide a ${activeQuickTab.unitShort} measurement above 0.`}
                     </div>
                   </div>
 
@@ -2336,13 +2135,14 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                       className="flex-1 min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[8px] thdr-btn-electric font-display-thdr font-extrabold text-xs uppercase tracking-wider cursor-pointer"
                     >
                       <Ruler className="h-4 w-4 shrink-0" />
-                      <span>Load Into Editable Estimator</span>
+                      <span>Load Into Editable Estimate</span>
                       <ArrowRight className="h-4 w-4 shrink-0" />
                     </button>
                     <button
                       type="button"
+                      disabled={quickQty <= 0}
                       onClick={handleSendQuickBallparkQuote}
-                      className="sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[8px] thdr-btn-electric font-display-thdr font-extrabold text-xs uppercase tracking-wider cursor-pointer"
+                      className="sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[8px] thdr-btn-electric disabled:opacity-45 font-display-thdr font-extrabold text-xs uppercase tracking-wider cursor-pointer"
                     >
                       <span>Request Quote</span>
                       <ArrowRight className="h-4 w-4 shrink-0" />
@@ -2353,93 +2153,8 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
             </div>
           )}
 
-          {/* STEP 2: CATEGORY SELECTION */}
+          {/* STEP 2: EDITABLE SCOPE & MEASUREMENTS (FROM AI GUIDE OR QUICK CALC) */}
           {step === 2 && (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="font-display-thdr text-xl sm:text-2xl font-extrabold text-white">
-                    2. Choose your {input.side === 'exterior' ? 'Exterior' : 'Interior'} category
-                  </h3>
-                  <p className="text-xs sm:text-sm text-[#E6E6E6]/80 mt-1">
-                    Select any service from our live Price Book below.
-                  </p>
-                </div>
-                <div className="inline-flex rounded-[8px] border border-[#2A4E7D] bg-[#08172E]/85 p-0.5 text-xs font-bold">
-                  <button
-                    type="button"
-                    onClick={() => selectSide('interior')}
-                    className={`px-3 py-1.5 rounded-lg cursor-pointer transition-colors ${
-                      input.side === 'interior'
-                        ? 'bg-[#0078FF] text-white shadow-xs'
-                        : 'text-[#E6E6E6]/80 hover:text-white'
-                    }`}
-                  >
-                    Interior
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => selectSide('exterior')}
-                    className={`px-3 py-1.5 rounded-lg cursor-pointer transition-colors ${
-                      input.side === 'exterior'
-                        ? 'bg-[#0078FF] text-white shadow-xs'
-                        : 'text-[#E6E6E6]/80 hover:text-white'
-                    }`}
-                  >
-                    Exterior
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {visibleCategories.map((cat) => {
-                  const selected = cat.id === input.categoryId;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => selectCategory(cat.id)}
-                      className={`text-left rounded-[10px] border p-4 transition-all cursor-pointer ${
-                        cat.isFullRenovation
-                          ? selected
-                            ? 'sm:col-span-2 border-2 border-[#4DA3FF] bg-[#0078FF]/25 text-white'
-                            : 'sm:col-span-2 border border-[#2A4E7D] bg-[#0B1F3B]/72 text-white hover:border-[#4DA3FF]'
-                          : selected
-                            ? 'border-2 border-[#4DA3FF] bg-[#0078FF]/22 text-white shadow-[0_0_16px_rgba(22,168,255,0.22)]'
-                            : 'border-[#2A4E7D] bg-[#10284B]/72 text-white hover:border-[#4DA3FF]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-extrabold">{cat.label}</span>
-                        <ArrowRight
-                          className={`h-4 w-4 shrink-0 ${
-                            selected ? 'text-[#4DA3FF]' : 'text-[#E6E6E6]'
-                          }`}
-                        />
-                      </div>
-                      <p className="text-xs mt-1 leading-snug text-[#E6E6E6]/80">
-                        {cat.shortDesc}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex justify-between pt-2">
-                <button
-                  type="button"
-                  onClick={() => setStep(1)}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#E6E6E6] hover:text-white cursor-pointer"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                  Back to Area
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 3: PROJECT INFO & MEASUREMENTS */}
-          {step === 3 && (
             <div className="space-y-5">
               {aiContext && (
                 <div className="rounded-[10px] border border-[#4DA3FF]/55 bg-gradient-to-br from-[#0B1F3B]/95 to-[#10284B]/88 p-4 space-y-2.5 shadow-[0_0_20px_rgba(0,120,255,0.2)]">
@@ -2494,10 +2209,10 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                     <div className="pt-1 flex justify-end">
                       <button
                         type="button"
-                        onClick={() => setStep(4)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#4DA3FF] hover:bg-[#0052B8] text-white text-[11px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors"
+                        onClick={() => setStep(3)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0078FF] hover:bg-[#4DA3FF] text-white text-[11px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors"
                       >
-                        <span>Looks Good — Go to Final Review</span>
+                        <span>Review, Save &amp; Print</span>
                         <ArrowRight className="h-3.5 w-3.5" />
                       </button>
                     </div>
@@ -2508,20 +2223,25 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-display-thdr text-xl sm:text-2xl font-extrabold text-white">
-                    3. {activeCategory.label} — Details &amp; Measurements
+                    2. {activeCategory.label} — Scope &amp; Measurements
                   </h3>
                   <p className="text-xs text-[#E6E6E6]/80 mt-0.5">
-                    Review or edit any dimensions below. Your Live Estimate Preview updates
-                    immediately.
+                    Tap any box to highlight 0 and enter sizes. Your Live Estimate Preview updates
+                    in real time.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setStep(2)}
-                  className="text-xs font-bold text-[#E6E6E6] hover:text-white underline cursor-pointer"
+                <select
+                  aria-label="Switch Price Book Category"
+                  value={activeCategory.id}
+                  onChange={(e) => selectCategory(e.target.value as CustomerCategoryId)}
+                  className="rounded-[8px] border border-[#2A4E7D] bg-[#08172E] px-3 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-[#4DA3FF]"
                 >
-                  Change Category
-                </button>
+                  {unifiedCategories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.side === 'exterior' ? 'Exterior' : 'Interior'} · {cat.label}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {renderMeasurementInputs()}
@@ -2529,34 +2249,34 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
               <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#2A4E7D]">
                 <button
                   type="button"
-                  onClick={() => setStep(2)}
+                  onClick={() => setStep(1)}
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[8px] border border-[#2A4E7D] bg-[#0B1F3B] text-xs font-bold text-[#E6E6E6] hover:border-[#4DA3FF] cursor-pointer"
                 >
                   <ArrowLeft className="h-4 w-4" />
-                  Back
+                  Back to AI / Quick Calc
                 </button>
                 <button
                   type="button"
                   disabled={!estimate.hasValidMeasurements}
-                  onClick={() => setStep(4)}
+                  onClick={() => setStep(3)}
                   className="inline-flex items-center gap-2 px-6 py-2.5 rounded-[8px] thdr-btn-electric disabled:opacity-50 text-xs font-extrabold uppercase tracking-wider cursor-pointer"
                 >
-                  Calculate &amp; Review Estimate
+                  Review, Save &amp; Print
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
             </div>
           )}
 
-          {/* STEP 4: REVIEW & ALL 4 FINAL CUSTOMER ACTIONS */}
-          {step === 4 && (
+          {/* STEP 3: REVIEW & FINAL CUSTOMER ACTIONS */}
+          {step === 3 && (
             <div className="space-y-5">
               <div>
                 <div className="text-xs font-extrabold uppercase tracking-wider text-[#4DA3FF]">
                   Preliminary Estimate Summary
                 </div>
                 <h3 className="font-display-thdr text-xl sm:text-2xl font-extrabold text-white mt-0.5">
-                  4. Review Your Estimated Range
+                  3. Review, Save, Edit or Print Estimate
                 </h3>
                 <p className="text-xs text-[#E6E6E6]/80 mt-1">
                   This is a preliminary high-to-low estimate based on your entered measurements.
@@ -2572,7 +2292,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
                 <div className="font-mono text-2xl sm:text-3xl font-black tracking-tight tabular-nums text-[#4DA3FF]">
                   {estimate.hasValidMeasurements
                     ? `${EstimatorEngine.formatMoney(estimate.lowEstimate, currencySymbol)} – ${EstimatorEngine.formatMoney(estimate.highEstimate, currencySymbol)}`
-                    : 'Enter measurements to calculate'}
+                    : `${currencySymbol}0.00 – ${currencySymbol}0.00`}
                 </div>
                 <p className="text-[11px] text-[#E6E6E6]/75 leading-relaxed">
                   Preliminary planning range only — not a formal binding quote. Material choices and
@@ -2770,10 +2490,10 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
               <div className="font-mono text-2xl font-black text-[#4DA3FF] tabular-nums">
                 {estimate.hasValidMeasurements
                   ? `${EstimatorEngine.formatMoney(estimate.lowEstimate, currencySymbol)} – ${EstimatorEngine.formatMoney(estimate.highEstimate, currencySymbol)}`
-                  : '—'}
+                  : `${currencySymbol}0.00 – ${currencySymbol}0.00`}
               </div>
               <div className="text-[11px] text-[#E6E6E6]/70">
-                Preliminary range · No automatic waste or hidden add-ons
+                Preliminary range · Starts at {currencySymbol}0.00 until measurements are entered
               </div>
             </div>
 
@@ -2809,7 +2529,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
               </div>
               {estimate.unitLines.length === 0 ? (
                 <div className="text-xs text-[#9BB4D4]">
-                  Enter dimensions in Step 3 to see exact measured quantities.
+                  Enter dimensions in Step 2 to see exact measured quantities.
                 </div>
               ) : (
                 <div className="space-y-1.5">
@@ -2850,7 +2570,7 @@ export const CustomerSelfEstimatorCard: React.FC<CustomerSelfEstimatorCardProps>
 
           {/* Quick Preview Actions */}
           <div className="space-y-2 pt-3 border-t border-[#2A4E7D]">
-            {step !== 4 && (
+            {step !== 3 && (
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"

@@ -43,6 +43,7 @@ import {
   DEFAULT_BRAND_HERO_HEADER,
 } from '../domain/brandDefaults';
 import { EstimatorEngine } from '../domain/estimatorEngine';
+import { getElectricTabStyle } from '../theme/palette';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 
 const CustomersScreen = lazyWithRetry(
@@ -542,25 +543,19 @@ export const HomeScreen: React.FC = () => {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveView(tab.id)}
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-[8px] px-3.5 py-2 font-nav-thdr text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer"
-                style={{
-                  background: active
-                    ? `linear-gradient(90deg, ${palette.primary} 0%, ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.92)} 100%)`
-                    : tab.id === 'tiles'
-                      ? ColorHexCodec.hexWithAlpha(palette.bg, 0.65)
-                      : 'transparent',
-                  border: `1.5px solid ${
-                    active
-                      ? palette.brandHighlight
-                      : tab.id === 'tiles'
-                        ? palette.outline
-                        : 'transparent'
-                  }`,
-                  boxShadow: active
-                    ? `0 4px 14px ${ColorHexCodec.hexWithAlpha(palette.primary, 0.4)}`
-                    : undefined,
-                  color: active || tab.id === 'tiles' ? '#FFFFFF' : palette.textMuted,
-                }}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-[8px] border-[1.5px] px-3.5 py-2 font-nav-thdr text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer"
+                style={
+                  active
+                    ? getElectricTabStyle(palette)
+                    : {
+                        backgroundColor:
+                          tab.id === 'tiles'
+                            ? ColorHexCodec.hexWithAlpha(palette.bg, 0.65)
+                            : 'transparent',
+                        borderColor: tab.id === 'tiles' ? palette.outline : 'transparent',
+                        color: tab.id === 'tiles' ? '#FFFFFF' : palette.textMuted,
+                      }
+                }
               >
                 <Icon
                   className={`h-4 w-4 shrink-0 ${tab.id === 'tiles' ? 'text-[#4DA3FF]' : ''}`}
@@ -1086,17 +1081,16 @@ export const HomeScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setBusinessSubView('leads')}
-                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold cursor-pointer transition-all"
-                style={{
-                  background:
-                    businessSubView === 'leads'
-                      ? palette.primary
-                      : ColorHexCodec.hexWithAlpha(palette.surface, 0.72),
-                  border: `1.5px solid ${
-                    businessSubView === 'leads' ? palette.brandHighlight : palette.outline
-                  }`,
-                  color: '#FFFFFF',
-                }}
+                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border-[1.5px] px-4 py-2 text-xs font-extrabold cursor-pointer transition-all"
+                style={
+                  businessSubView === 'leads'
+                    ? getElectricTabStyle(palette)
+                    : {
+                        backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.72),
+                        borderColor: palette.outline,
+                        color: '#FFFFFF',
+                      }
+                }
               >
                 <Inbox className="h-4 w-4" />
                 <span>Leads ({quoteRequests.length})</span>
@@ -1104,17 +1098,16 @@ export const HomeScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setBusinessSubView('reports')}
-                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold cursor-pointer transition-all"
-                style={{
-                  background:
-                    businessSubView === 'reports'
-                      ? palette.primary
-                      : ColorHexCodec.hexWithAlpha(palette.surface, 0.72),
-                  border: `1.5px solid ${
-                    businessSubView === 'reports' ? palette.brandHighlight : palette.outline
-                  }`,
-                  color: '#FFFFFF',
-                }}
+                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border-[1.5px] px-4 py-2 text-xs font-extrabold cursor-pointer transition-all"
+                style={
+                  businessSubView === 'reports'
+                    ? getElectricTabStyle(palette)
+                    : {
+                        backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.72),
+                        borderColor: palette.outline,
+                        color: '#FFFFFF',
+                      }
+                }
               >
                 <BarChart3 className="h-4 w-4" />
                 <span>Reports &amp; Expenses</span>

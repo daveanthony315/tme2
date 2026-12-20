@@ -39,7 +39,7 @@ import {
   resolveServiceRecordById,
   snapshotEstimateDescriptions,
 } from '../domain/serviceDescriptionRegistry';
-import { paletteFor, ThdrPalette } from '../theme/palette';
+import { getElectricTabStyle, paletteFor, ThdrPalette } from '../theme/palette';
 import {
   AppRoute,
   AppSettings,
@@ -626,6 +626,8 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     root.style.setProperty('--tme-header-gradient', palette.headerGradientCss);
     root.style.setProperty('--tme-card-gradient', palette.cardGradientCss);
     root.style.setProperty('--tme-backdrop-gradient', palette.backdropGradientCss);
+    root.style.setProperty('--tme-bg-pattern', palette.bgPatternCss);
+    root.style.setProperty('--tme-bg-size', palette.bgPatternSize);
     root.style.setProperty(
       '--tme-subcard-bg',
       ColorHexCodec.hexWithAlpha(palette.surfaceVariant, subcardAlpha)
@@ -652,8 +654,14 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     root.style.setProperty('--thdr-border-blue', palette.outline);
     root.style.setProperty('--thdr-orange', palette.accent);
     root.style.setProperty('--thdr-deep-orange', palette.accentSecondary);
+    const activeTabStyle = getElectricTabStyle(palette);
+    root.style.setProperty('--tme-tab-electric-bg', String(activeTabStyle.backgroundImage ?? ''));
+    root.style.setProperty('--tme-tab-electric-border', String(activeTabStyle.borderColor ?? '#4DA3FF'));
+    root.style.setProperty('--tme-tab-electric-text', String(activeTabStyle.color ?? '#FFFFFF'));
+    root.style.setProperty('--tme-tab-electric-shadow', String(activeTabStyle.boxShadow ?? ''));
     root.dataset.thdrThemeMode = palette.isDark ? 'dark' : 'light';
     root.dataset.thdrPreset = liveSettings.themePreset;
+    root.dataset.thdrBgStyle = palette.backgroundStyle;
     root.dataset.thdrLargeText = liveSettings.largeFieldText ? 'true' : 'false';
     return () => {
       delete root.dataset.thdrLargeText;
@@ -792,7 +800,7 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         side,
         lengthFt: 0,
         widthFt: 0,
-        heightFt: side === EstimateSide.INTERIOR ? 8 : 0,
+        heightFt: 0,
         fenceLF: 0,
         doors: 0,
         windows: 0,

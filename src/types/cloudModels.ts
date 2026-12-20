@@ -433,7 +433,11 @@ export const DEFAULT_FOUNDING_TENANT: TenantRecord = {
   slug: FOUNDING_TENANT_ID,
   companyName: 'The House DR CNY',
   primaryDomain: FOUNDING_TENANT_DOMAIN,
-  customDomains: [FOUNDING_TENANT_DOMAIN, `www.${FOUNDING_TENANT_DOMAIN}`],
+  customDomains: [
+    FOUNDING_TENANT_DOMAIN,
+    `www.${FOUNDING_TENANT_DOMAIN}`,
+    `tme.${FOUNDING_TENANT_DOMAIN}`,
+  ],
   planTier: 'founder',
   licenseStatus: 'active',
   seatLimit: 25,
@@ -713,8 +717,8 @@ export interface GalleryPhotoRecord {
 export const DEFAULT_PUBLIC_PROFILE: PublicProfileData = {
   companyName: 'The House DR CNY',
   tagline: 'Residential Remodeling & Precision Contracting',
-  serviceArea: 'Syracuse & Central New York',
-  phoneDisplay: '(315) 555-0194',
+  serviceArea: 'Utica, New York and surrounding areas',
+  phoneDisplay: '315-794-1702',
   emailDisplay: 'estimates@thehousedrcny.com',
   heroHeadline: 'Transparent home remodeling backed by room-by-room estimates.',
   heroSubheadline:

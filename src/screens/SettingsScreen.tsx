@@ -48,6 +48,8 @@ import {
   AppAccentColor,
   AppSettings,
   AppThemePreset,
+  BACKGROUND_STYLE_META,
+  BackgroundStyle,
   ColorHexCodec,
   CustomColorScheme,
   EstimateSide,
@@ -59,6 +61,12 @@ import {
   resetActiveThemeToStarter,
   switchSelectedTheme,
 } from '../types/models';
+import {
+  buildSchemeBackgroundVisual,
+  getElectricTabStyle,
+  paletteFor,
+  resolveEffectiveBackgroundStyle,
+} from '../theme/palette';
 import {
   ARCHITECT_REDLINE_BACKDROP,
   DEFAULT_BRAND_BACKGROUND,
@@ -487,20 +495,20 @@ export const SettingsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                 key={tab.id}
                 type="button"
                 onClick={() => handleSelectTab(tab.id)}
-                className="flex items-center justify-center sm:justify-start gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition-all cursor-pointer"
-                style={{
-                  backgroundColor: active
-                    ? ColorHexCodec.hexWithAlpha(palette.primary, palette.isDark ? 0.3 : 0.14)
-                    : ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.65),
-                  color: active ? (palette.isDark ? '#FFFFFF' : palette.primary) : palette.textMuted,
-                  border: `${active ? '1.5px' : '1px'} solid ${
-                    active ? palette.accent : palette.outlineSubtle
-                  }`,
-                }}
+                className="flex items-center justify-center sm:justify-start gap-2 rounded-xl border-[1.5px] px-3 py-2.5 text-xs font-extrabold transition-all cursor-pointer"
+                style={
+                  active
+                    ? getElectricTabStyle(palette)
+                    : {
+                        backgroundColor: ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.65),
+                        color: palette.textMuted,
+                        borderColor: palette.outlineSubtle,
+                      }
+                }
               >
                 <Icon
                   className="h-4 w-4 shrink-0"
-                  style={{ color: active ? palette.accent : palette.brandHighlight }}
+                  style={{ color: active ? '#FFFFFF' : palette.brandHighlight }}
                 />
                 <span className="truncate sm:hidden">{tab.shortLabel}</span>
                 <span className="truncate hidden sm:inline">{tab.label}</span>
@@ -586,6 +594,15 @@ export const SettingsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                       const isRedline = preset === AppThemePreset.ARCHITECT_REDLINE;
                       const isMaster = preset === AppThemePreset.HOUSE_DR_STUDIO;
                       const hasSavedCustom = Boolean(draft.themeOverrides?.[`preset:${preset}`]);
+                      const effectiveBgStyle = resolveEffectiveBackgroundStyle(draft);
+                      const starterPalette = paletteFor({
+                        ...draft,
+                        themePreset: preset,
+                        activeCustomSchemeId: '',
+                        backgroundStyle: effectiveBgStyle,
+                      });
+                      const showStarterPhoto =
+                        effectiveBgStyle === BackgroundStyle.BLUEPRINT && (isRedline || isMaster);
                       return (
                         <button
                           key={preset}
@@ -612,25 +629,30 @@ export const SettingsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                         >
                           <div>
                             {/* Visual Mini Header Strip */}
-                            <div className="relative h-14 w-full overflow-hidden rounded-lg border border-black/15 mb-2">
-                              {isRedline ? (
+                            <div
+                              className="relative h-14 w-full overflow-hidden rounded-lg border border-black/15 mb-2"
+                              style={{ backgroundColor: starterPalette.bg }}
+                            >
+                              {showStarterPhoto && (
                                 <img
-                                  src={ARCHITECT_REDLINE_BACKDROP}
-                                  alt="THDR Light Steel Blueprint"
-                                  className="h-full w-full object-cover"
+                                  src={
+                                    isRedline ? ARCHITECT_REDLINE_BACKDROP : DEFAULT_BRAND_BACKGROUND
+                                  }
+                                  alt={meta.label}
+                                  className="h-full w-full object-cover opacity-55"
                                 />
-                              ) : isMaster ? (
-                                <img
-                                  src={DEFAULT_BRAND_BACKGROUND}
-                                  alt="THDR Blueprint Master"
-                                  className="h-full w-full object-cover"
-                                />
-                              ) : (
+                              )}
+                              <div
+                                className="absolute inset-0"
+                                style={{ background: starterPalette.backdropGradientCss }}
+                              />
+                              {starterPalette.bgPatternCss !== 'none' && (
                                 <div
-                                  className="h-full w-full thdr-blueprint-grid"
+                                  className="absolute inset-0"
                                   style={{
-                                    background:
-                                      'linear-gradient(135deg, #08172E 0%, #0B1F3B 55%, #10284B 100%)',
+                                    backgroundImage: starterPalette.bgPatternCss,
+                                    backgroundSize: starterPalette.bgPatternSize,
+                                    backgroundRepeat: 'repeat',
                                   }}
                                 />
                               )}
@@ -748,6 +770,123 @@ export const SettingsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                     }}
                   />
                 </div>
+
+                {/* Unified Background Style Across All Platforms & Color Schemes */}
+                <div className="mt-4 pt-3.5 border-t" style={{ borderColor: palette.outlineSubtle }}>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-extrabold">
+                        Background Style (Website, Field App &amp; Admin)
+                      </div>
+                      <div className="text-[11px]" style={{ color: palette.textMuted }}>
+                        Matches the active color scheme automatically across every theme and
+                        platform.
+                      </div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {(
+                      [
+                        BackgroundStyle.GRAPH_PAPER,
+                        BackgroundStyle.BLUEPRINT,
+                        BackgroundStyle.SOLID,
+                      ] as const
+                    ).map((bgStyleOption) => {
+                      const styleMeta = BACKGROUND_STYLE_META[bgStyleOption];
+                      const activeBgStyle = resolveEffectiveBackgroundStyle(draft);
+                      const isStyleActive = activeBgStyle === bgStyleOption;
+                      const previewVisual = buildSchemeBackgroundVisual(
+                        {
+                          isDark: palette.isDark,
+                          bg: palette.bg,
+                          surfaceVariant: palette.surfaceVariant,
+                          primary: palette.primary,
+                          accent: palette.accent,
+                          brandHighlight: palette.brandHighlight,
+                          textMuted: palette.textMuted,
+                          outline: palette.outline,
+                          baseGradientCss: palette.backdropGradientCss,
+                        },
+                        bgStyleOption
+                      );
+                      return (
+                        <button
+                          key={bgStyleOption}
+                          type="button"
+                          onClick={() => {
+                            setHighlightedSlot('backdrop');
+                            void commitSettings(
+                              { ...draft, backgroundStyle: bgStyleOption },
+                              `Background style set to ${styleMeta.label}`
+                            );
+                          }}
+                          className="rounded-xl p-2.5 text-left transition-all cursor-pointer flex flex-col gap-2"
+                          style={{
+                            backgroundColor: isStyleActive
+                              ? ColorHexCodec.hexWithAlpha(
+                                  palette.primary,
+                                  palette.isDark ? 0.28 : 0.12
+                                )
+                              : ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.8),
+                            border: `${isStyleActive ? '2px' : '1px'} solid ${
+                              isStyleActive ? palette.accent : palette.outlineSubtle
+                            }`,
+                          }}
+                        >
+                          <div
+                            className="relative h-12 w-full overflow-hidden rounded-lg border"
+                            style={{
+                              backgroundColor: palette.bg,
+                              borderColor: palette.outlineSubtle,
+                            }}
+                          >
+                            {bgStyleOption === BackgroundStyle.BLUEPRINT &&
+                              draft.showBlueprintBackdrop && (
+                                <img
+                                  src={DEFAULT_BRAND_BACKGROUND}
+                                  alt=""
+                                  className="h-full w-full object-cover opacity-35"
+                                />
+                              )}
+                            <div
+                              className="absolute inset-0"
+                              style={{ background: previewVisual.backdropGradientCss }}
+                            />
+                            {previewVisual.bgPatternCss !== 'none' && (
+                              <div
+                                className="absolute inset-0"
+                                style={{
+                                  backgroundImage: previewVisual.bgPatternCss,
+                                  backgroundSize: previewVisual.bgPatternSize,
+                                  backgroundRepeat: 'repeat',
+                                }}
+                              />
+                            )}
+                            {isStyleActive && (
+                              <span
+                                className="absolute top-1 left-1 rounded px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-white"
+                                style={{ backgroundColor: palette.accent }}
+                              >
+                                Active
+                              </span>
+                            )}
+                          </div>
+                          <div>
+                            <div className="text-xs font-extrabold leading-tight">
+                              {styleMeta.label}
+                            </div>
+                            <div
+                              className="mt-0.5 text-[11px] leading-snug"
+                              style={{ color: palette.textMuted }}
+                            >
+                              {styleMeta.description}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </ThdrCard>
 
               {/* 2. Combined Per-Theme Editor (Colors & Display | Artwork & Logos | PDF Look) */}
@@ -798,14 +937,16 @@ export const SettingsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
                         key={layer.id}
                         type="button"
                         onClick={() => handleSelectStudioLayer(layer.id)}
-                        className="flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-extrabold transition-all cursor-pointer"
-                        style={{
-                          backgroundColor: active
-                            ? palette.accent
-                            : ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.72),
-                          color: active ? '#FFFFFF' : palette.textMuted,
-                          border: `1px solid ${active ? palette.accent : palette.outlineSubtle}`,
-                        }}
+                        className="flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-extrabold transition-all cursor-pointer"
+                        style={
+                          active
+                            ? getElectricTabStyle(palette, true)
+                            : {
+                                backgroundColor: ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.72),
+                                color: palette.textMuted,
+                                borderColor: palette.outlineSubtle,
+                              }
+                        }
                       >
                         <Icon className="h-3.5 w-3.5 shrink-0" />
                         <span className="truncate">{layer.label}</span>
@@ -894,8 +1035,8 @@ export const SettingsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = fa
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <ThdrSwitchRow
-                        label="Show Backdrop Scene"
-                        description="Display the active theme's background image behind workspace cards."
+                        label="Blueprint Scene Photo Overlay"
+                        description="Show the architectural photo behind Blueprint grids (disabled automatically on Solid or Graph Paper)."
                         checked={draft.showBlueprintBackdrop}
                         onChange={(v) => {
                           setHighlightedSlot('backdrop');

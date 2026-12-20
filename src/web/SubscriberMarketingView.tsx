@@ -584,10 +584,10 @@ export const SubscriberMarketingView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setBillingCycle('monthly')}
-                  className={`px-3.5 py-1.5 rounded-[4px] text-xs font-bold cursor-pointer transition-colors ${
+                  className={`px-3.5 py-1.5 rounded-[4px] border text-xs font-bold cursor-pointer transition-all ${
                     billingCycle === 'monthly'
-                      ? 'bg-[#0078FF] text-white'
-                      : 'text-[#E6E6E6] hover:text-white'
+                      ? 'thdr-tab-electric'
+                      : 'border-transparent text-[#E6E6E6] hover:text-white'
                   }`}
                 >
                   Monthly
@@ -595,10 +595,10 @@ export const SubscriberMarketingView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setBillingCycle('annual')}
-                  className={`px-3.5 py-1.5 rounded-[4px] text-xs font-bold cursor-pointer transition-colors ${
+                  className={`px-3.5 py-1.5 rounded-[4px] border text-xs font-bold cursor-pointer transition-all ${
                     billingCycle === 'annual'
-                      ? 'bg-[#0078FF] text-white'
-                      : 'text-[#E6E6E6] hover:text-white'
+                      ? 'thdr-tab-electric'
+                      : 'border-transparent text-[#E6E6E6] hover:text-white'
                   }`}
                 >
                   Annual · Save 20%

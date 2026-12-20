@@ -227,14 +227,22 @@
   font-weight: 500;
 }
 
-/* Precision Architectural Blueprint Drafting Grid Texture */
+/* Precision Scheme-Matched Graph Paper / Blueprint Grid Texture */
 .thdr-blueprint-grid {
-  background-image:
+  background-image: var(
+    --tme-bg-pattern,
     linear-gradient(to right, rgba(0, 120, 255, 0.08) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(0, 120, 255, 0.08) 1px, transparent 1px),
     linear-gradient(to right, rgba(230, 230, 230, 0.09) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(230, 230, 230, 0.09) 1px, transparent 1px);
-  background-size: 28px 28px, 28px 28px, 140px 140px, 140px 140px;
+    linear-gradient(to bottom, rgba(230, 230, 230, 0.09) 1px, transparent 1px)
+  );
+  background-size: var(--tme-bg-size, 28px 28px, 28px 28px, 140px 140px, 140px 140px);
+  background-repeat: repeat;
+  background-position: top left;
+}
+
+html[data-thdr-bg-style="solid"] .thdr-blueprint-grid {
+  background-image: none !important;
 }
 
 /* Brushed Steel Architectural Panel Surfaces with Electric-Blue Edge Illumination */
@@ -315,6 +323,26 @@
   transform: scale(0.985);
 }
 
+/* Unified Highlighted Tabs — Strictly Electric Blue Illumination (#0078FF) */
+.thdr-tab-electric {
+  background-color: var(--tme-primary, #0078FF) !important;
+  background-image: var(
+    --tme-tab-electric-bg,
+    linear-gradient(180deg, #268CFF 0%, #0078FF 52%, #0052B8 100%)
+  ) !important;
+  border-color: var(--tme-tab-electric-border, #4DA3FF) !important;
+  color: var(--tme-tab-electric-text, #FFFFFF) !important;
+  box-shadow: var(
+    --tme-tab-electric-shadow,
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 4px 16px rgba(0, 120, 255, 0.38)
+  ) !important;
+}
+
+.thdr-tab-electric:hover {
+  filter: brightness(1.06);
+}
+
 /* Secondary Brushed-Steel Architectural Button */
 .thdr-btn-steel {
   font-family: var(--thdr-font-ui) !important;
@@ -331,14 +359,16 @@
   box-shadow: 0 0 16px rgba(0, 120, 255, 0.28);
 }
 
-/* Light Drafting Vellum Mode (when user selects Architect Redline preset) */
+/* Light Drafting Vellum Mode (uses dynamic scheme-matched --tme-bg-pattern) */
 html[data-thdr-theme-mode="light"] .thdr-blueprint-grid {
-  background-image:
+  background-image: var(
+    --tme-bg-pattern,
     linear-gradient(to right, rgba(11, 31, 59, 0.065) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(11, 31, 59, 0.065) 1px, transparent 1px),
     linear-gradient(to right, rgba(0, 120, 255, 0.12) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(0, 120, 255, 0.12) 1px, transparent 1px);
-  background-size: 24px 24px, 24px 24px, 120px 120px, 120px 120px;
+    linear-gradient(to bottom, rgba(0, 120, 255, 0.12) 1px, transparent 1px)
+  );
+  background-size: var(--tme-bg-size, 24px 24px, 24px 24px, 120px 120px, 120px 120px);
 }
 
 html[data-thdr-theme-mode="light"] .thdr-top-card,
@@ -357,7 +387,8 @@ html[data-thdr-theme-mode="light"] .thdr-surface-card-hover:hover {
   box-shadow: 0 0 0 1px rgba(0, 120, 255, 0.30), 0 12px 26px rgba(11, 31, 59, 0.15);
 }
 
-html[data-thdr-theme-mode="light"] .thdr-top-card .text-white:not([data-on-dark="true"]) {
+html[data-thdr-theme-mode="light"] .thdr-top-card .text-white:not([data-on-dark="true"]),
+html[data-thdr-theme-mode="light"] .thdr-surface-card .text-white:not([data-on-dark="true"]) {
   color: var(--tme-text-primary, #0B1F3B);
 }
 

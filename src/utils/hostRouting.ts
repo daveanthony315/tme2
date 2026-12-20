@@ -17,7 +17,12 @@ export function isPreviewOrLocalHost(host: string): boolean {
 
 export function isDedicatedFieldHost(host: string): boolean {
   const h = normalizeHostname(host);
-  return h.startsWith('field.') || h.startsWith('app.') || h.startsWith('crew.');
+  return (
+    h.startsWith('tme.') ||
+    h.startsWith('field.') ||
+    h.startsWith('app.') ||
+    h.startsWith('crew.')
+  );
 }
 
 /**
@@ -48,7 +53,7 @@ export function isPublicStorefrontHost(host: string): boolean {
 
 /**
  * PWA manifest + Service Worker registration is permitted ONLY on dedicated Field App
- * subdomains (`field.*`, `app.*`, `crew.*`) or explicit standalone Field launch routes
+ * subdomains (`tme.*`, `field.*`, `app.*`, `crew.*`) or explicit standalone Field launch routes
  * in preview/local environments—never on public customer storefront domains.
  */
 export function isFieldPwaAllowedContext(
@@ -81,7 +86,7 @@ export function isFieldPwaAllowedContext(
 /**
  * Resolves the dedicated Field App origin for any host. When currently on a public
  * domain such as `www.thehousedrcny.com` or `thehousedrcny.com`, maps cleanly to
- * `https://field.thehousedrcny.com`; otherwise preserves the current origin.
+ * `https://tme.thehousedrcny.com`; otherwise preserves the current origin.
  */
 export function resolveFieldAppOrigin(): string {
   if (typeof window === 'undefined') return '';
@@ -90,5 +95,5 @@ export function resolveFieldAppOrigin(): string {
     return window.location.origin;
   }
   const rootDomain = h.startsWith('www.') ? h.slice(4) : h;
-  return `${window.location.protocol}//field.${rootDomain}`;
+  return `${window.location.protocol}//tme.${rootDomain}`;
 }

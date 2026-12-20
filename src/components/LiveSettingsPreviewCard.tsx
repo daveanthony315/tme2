@@ -18,12 +18,14 @@ import {
 } from 'lucide-react';
 import {
   AppSettings,
+  BACKGROUND_STYLE_META,
+  BackgroundStyle,
   ColorHexCodec,
   HeroMascotPosition,
   PdfLogoMode,
 } from '../types/models';
 import { PublicProfileData } from '../types/cloudModels';
-import { ThdrPalette } from '../theme/palette';
+import { getElectricTabStyle, ThdrPalette } from '../theme/palette';
 import {
   resolveBackdropSrc,
   resolveBrandLogoSrc,
@@ -117,7 +119,7 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
 
   const companyName = draft.companyName.trim() || 'The House DR Home Improvement';
   const companyTagline = draft.companyTagline.trim() || 'HOUSE DR · INTERIOR / EXTERIOR';
-  const companyPhone = draft.companyPhone.trim() || publicProfile?.phoneDisplay || '(315) 555-0192';
+  const companyPhone = draft.companyPhone.trim() || publicProfile?.phoneDisplay || '315-794-1702';
 
   const websiteHeroBanner = resolveSafeBrandAssetUrl(
     publicProfile?.wideLogoUrl,
@@ -262,14 +264,16 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
                 key={item.id}
                 type="button"
                 onClick={() => onChangeSurface(item.id)}
-                className="flex items-center justify-center gap-1.5 rounded-xl py-1.5 px-2 text-[11px] font-extrabold transition-all cursor-pointer"
-                style={{
-                  backgroundColor: active
-                    ? palette.primary
-                    : ColorHexCodec.hexWithAlpha(palette.surface, 0.7),
-                  color: active ? '#FFFFFF' : palette.textMuted,
-                  border: `1px solid ${active ? palette.brandHighlight : palette.outlineSubtle}`,
-                }}
+                className="flex items-center justify-center gap-1.5 rounded-xl border py-1.5 px-2 text-[11px] font-extrabold transition-all cursor-pointer"
+                style={
+                  active
+                    ? getElectricTabStyle(palette)
+                    : {
+                        backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.7),
+                        color: palette.textMuted,
+                        borderColor: palette.outlineSubtle,
+                      }
+                }
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
                 <span>{item.label}</span>
@@ -285,31 +289,39 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
             <div
               className="relative overflow-hidden rounded-xl border shadow-inner"
               style={{
-                background: palette.backdropGradientCss,
+                backgroundColor: palette.bg,
                 borderColor: isSlot('theme_colors') || isSlot('backdrop')
                   ? '#0078FF'
                   : palette.outline,
                 ...ringStyle('backdrop'),
               }}
             >
-              {/* Live Blueprint / Photo Backdrop */}
-              {draft.showBlueprintBackdrop && backdropSrc && (
-                <img
-                  src={backdropSrc}
-                  alt="Backdrop preview"
-                  className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-                  style={{ opacity: Math.min(0.95, Math.max(0.05, draft.backdropOpacityPct / 100)) }}
-                />
-              )}
+              {/* Live Blueprint / Photo Backdrop (Blueprint style only) */}
+              {palette.backgroundStyle === BackgroundStyle.BLUEPRINT &&
+                draft.showBlueprintBackdrop &&
+                backdropSrc && (
+                  <img
+                    src={backdropSrc}
+                    alt="Backdrop preview"
+                    className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                    style={{ opacity: Math.min(0.95, Math.max(0.05, draft.backdropOpacityPct / 100)) }}
+                  />
+                )}
               <div
                 className="pointer-events-none absolute inset-0"
-                style={{
-                  background: `linear-gradient(180deg, ${ColorHexCodec.hexWithAlpha(
-                    palette.bg,
-                    0.5
-                  )} 0%, ${ColorHexCodec.hexWithAlpha(palette.bg, 0.72)} 100%)`,
-                }}
+                style={{ background: palette.backdropGradientCss }}
               />
+              {palette.backgroundStyle !== BackgroundStyle.SOLID &&
+                palette.bgPatternCss !== 'none' && (
+                  <div
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      backgroundImage: palette.bgPatternCss,
+                      backgroundSize: palette.bgPatternSize,
+                      backgroundRepeat: 'repeat',
+                    }}
+                  />
+                )}
 
               <div className="relative z-10">
                 {/* Simulated App Top Header Bar */}
@@ -364,7 +376,7 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
                       onClick={() => onSelectCallout?.('header_emblem')}
                     />
                     <PlacementTag
-                      label={`4. Backdrop (${draft.showBlueprintBackdrop ? `${draft.backdropOpacityPct}%` : 'Hidden'})`}
+                      label={`4. ${BACKGROUND_STYLE_META[palette.backgroundStyle].label}`}
                       active={isSlot('backdrop')}
                       onClick={() => onSelectCallout?.('backdrop')}
                     />
@@ -559,13 +571,32 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
               </div>
 
               {/* Simulated Website Hero */}
-              <div className="relative overflow-hidden p-3">
-                <img
-                  src={websiteBackdrop}
-                  alt="Website Hero Backdrop"
-                  className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55"
+              <div
+                className="relative overflow-hidden p-3"
+                style={{ backgroundColor: palette.bg }}
+              >
+                {palette.backgroundStyle === BackgroundStyle.BLUEPRINT && (
+                  <img
+                    src={websiteBackdrop}
+                    alt="Website Hero Backdrop"
+                    className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55"
+                  />
+                )}
+                <div
+                  className="pointer-events-none absolute inset-0"
+                  style={{ background: palette.backdropGradientCss }}
                 />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#08172E]/70 via-[#08172E]/55 to-[#08172E]/90" />
+                {palette.backgroundStyle !== BackgroundStyle.SOLID &&
+                  palette.bgPatternCss !== 'none' && (
+                    <div
+                      className="pointer-events-none absolute inset-0"
+                      style={{
+                        backgroundImage: palette.bgPatternCss,
+                        backgroundSize: palette.bgPatternSize,
+                        backgroundRepeat: 'repeat',
+                      }}
+                    />
+                  )}
 
                 <div className="relative z-10 space-y-2">
                   <div

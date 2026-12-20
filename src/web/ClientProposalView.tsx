@@ -11,6 +11,7 @@ import {
   Printer,
 } from 'lucide-react';
 import { useCloudPlatform } from '../context/CloudPlatformContext';
+import { useEstimator } from '../context/EstimatorContext';
 import {
   DEFAULT_BRAND_BACKGROUND,
   DEFAULT_BRAND_LOGO,
@@ -19,7 +20,9 @@ import {
 } from '../domain/brandDefaults';
 import { EstimatorEngine } from '../domain/estimatorEngine';
 import { SharedProposalSnapshot } from '../types/cloudModels';
+import { ColorHexCodec, HeroBackdropChoice } from '../types/models';
 import { FieldAppLoadingScreen } from '../components/FieldAppLoadingScreen';
+import { ThemedBackgroundLayers, resolveBackdropSrc } from '../components/CommonComponents';
 
 export const ClientProposalView: React.FC = () => {
   const {
@@ -32,6 +35,7 @@ export const ClientProposalView: React.FC = () => {
     isContractorAdmin,
     publicProfile,
   } = useCloudPlatform();
+  const { palette, liveSettings } = useEstimator();
 
   const [loading, setLoading] = useState(true);
   const [proposal, setProposal] = useState<SharedProposalSnapshot | null>(null);
@@ -95,12 +99,38 @@ export const ClientProposalView: React.FC = () => {
     );
   }
 
+  const themeBackdropSrc = resolveBackdropSrc(liveSettings);
+  const proposalBackdropSrc =
+    !liveSettings.showBlueprintBackdrop ||
+    liveSettings.heroBackdropChoice === HeroBackdropChoice.GRADIENT_ONLY
+      ? null
+      : liveSettings.heroBackdropChoice !== HeroBackdropChoice.DEFAULT_BLUEPRINT && themeBackdropSrc
+        ? themeBackdropSrc
+        : resolveSafeBrandAssetUrl(publicProfile.heroPhotoUrl, DEFAULT_BRAND_BACKGROUND);
+  const proposalBackdropOpacity = Math.max(
+    0,
+    Math.min(0.65, (liveSettings.backdropOpacityPct / 100) * 0.85)
+  );
+
   if (!proposal) {
     return (
-      <div className="min-h-screen bg-[#0B1F3B] flex items-center justify-center p-6">
-        <div className="max-w-md w-full thdr-surface-card rounded-[10px] p-8 space-y-4">
-          <h1 className="font-display-thdr text-xl font-bold text-white uppercase">Proposal Not Found</h1>
-          <p className="text-sm text-[#E6E6E6]/85">
+      <div
+        className="relative min-h-screen flex items-center justify-center p-6 transition-colors duration-200"
+        style={{ backgroundColor: palette.bg, color: palette.textPrimary }}
+      >
+        <ThemedBackgroundLayers
+          palette={palette}
+          backdropSrc={proposalBackdropSrc}
+          backdropOpacity={proposalBackdropOpacity}
+        />
+        <div className="relative z-10 max-w-md w-full thdr-surface-card rounded-[10px] p-8 space-y-4">
+          <h1
+            className="font-display-thdr text-xl font-bold uppercase"
+            style={{ color: palette.textPrimary }}
+          >
+            Proposal Not Found
+          </h1>
+          <p className="text-sm" style={{ color: palette.textMuted }}>
             This share link may have expired or been removed by the contractor.
           </p>
           <button
@@ -123,34 +153,27 @@ export const ClientProposalView: React.FC = () => {
       : 0;
   const balanceAmount = Math.max(0, proposal.grandTotal - depositAmount);
 
-  const proposalBackdropSrc = resolveSafeBrandAssetUrl(
-    publicProfile.heroPhotoUrl,
-    DEFAULT_BRAND_BACKGROUND
-  );
-
   return (
-    <div className="relative min-h-screen bg-[#0B1F3B] print:bg-white text-white pb-16">
-      {/* Fixed Architectural Blueprint Background behind scrolling proposal sheet (hidden on print) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 overflow-hidden print:hidden"
-      >
-        <img
-          src={proposalBackdropSrc}
-          alt=""
-          className="w-full h-full object-cover object-center opacity-35"
-        />
-        <div
-          className="absolute inset-0 thdr-blueprint-grid"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(11,31,59,0.78) 0%, rgba(11,31,59,0.72) 55%, rgba(8,23,46,0.92) 100%)',
-          }}
-        />
-      </div>
+    <div
+      className="relative min-h-screen print:bg-white pb-16 transition-colors duration-200"
+      style={{ backgroundColor: palette.bg, color: palette.textPrimary }}
+    >
+      {/* Fixed Scheme-Matched Background behind scrolling proposal sheet (hidden on print) */}
+      <ThemedBackgroundLayers
+        palette={palette}
+        backdropSrc={proposalBackdropSrc}
+        backdropOpacity={proposalBackdropOpacity}
+        hideOnPrint
+      />
 
       {/* Top Action Bar */}
-      <header className="sticky top-0 z-30 bg-[#0B1F3B]/95 backdrop-blur-md border-b border-[#2A4E7D] shadow-md print:hidden">
+      <header
+        className="sticky top-0 z-30 backdrop-blur-md shadow-md print:hidden"
+        style={{
+          background: palette.headerGradientCss,
+          borderBottom: `1px solid ${ColorHexCodec.hexWithAlpha(palette.outline, 0.55)}`,
+        }}
+      >
         <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <button
             type="button"

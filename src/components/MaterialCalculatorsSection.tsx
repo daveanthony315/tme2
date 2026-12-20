@@ -28,7 +28,7 @@ export const MaterialCalculatorsSection: React.FC = () => {
   const [paintArea, setPaintArea] = useState(0);
   const [paintWindows, setPaintWindows] = useState(0);
   const [paintDoors, setPaintDoors] = useState(0);
-  const [paintCoats, setPaintCoats] = useState(2);
+  const [paintCoats, setPaintCoats] = useState(0);
 
   // Roofing (Rise per 12 run + optional contractor allowance %)
   const [roofL, setRoofL] = useState(0);
@@ -44,18 +44,18 @@ export const MaterialCalculatorsSection: React.FC = () => {
 
   // Framing
   const [frLen, setFrLen] = useState(0);
-  const [frHt, setFrHt] = useState(8);
+  const [frHt, setFrHt] = useState(0);
   const [frAllowancePct, setFrAllowancePct] = useState(0);
 
   // Concrete (Length FT, Width FT, Thickness IN, optional contractor allowance %)
   const [concL, setConcL] = useState(0);
   const [concW, setConcW] = useState(0);
-  const [concT, setConcT] = useState(6);
+  const [concT, setConcT] = useState(0);
   const [concAllowancePct, setConcAllowancePct] = useState(0);
 
   // CMU
   const [cmuL, setCmuL] = useState(0);
-  const [cmuH, setCmuH] = useState(8);
+  const [cmuH, setCmuH] = useState(0);
   const [cmuAllowancePct, setCmuAllowancePct] = useState(0);
 
   // Siding (Wall L × H + Gable Base × H ÷ 2)

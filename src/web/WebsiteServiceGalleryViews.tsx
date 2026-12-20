@@ -219,7 +219,7 @@ export const DivisionServicesPage: React.FC<{
             onClick={() => onSwitchSide('interior')}
             className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] font-nav-thdr text-xs font-semibold border transition-all cursor-pointer ${
               isInterior
-                ? 'bg-[#0078FF] border-[#4DA3FF] text-white shadow-[0_0_12px_rgba(0,120,255,0.35)]'
+                ? 'thdr-tab-electric'
                 : 'bg-[#0B1F3B]/80 border-[#2A4E7D] text-[#E6E6E6] hover:border-[#0078FF]'
             }`}
           >
@@ -231,7 +231,7 @@ export const DivisionServicesPage: React.FC<{
             onClick={() => onSwitchSide('exterior')}
             className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] font-nav-thdr text-xs font-semibold border transition-all cursor-pointer ${
               !isInterior
-                ? 'bg-[#0078FF] border-[#4DA3FF] text-white shadow-[0_0_12px_rgba(0,120,255,0.35)]'
+                ? 'thdr-tab-electric'
                 : 'bg-[#0B1F3B]/80 border-[#2A4E7D] text-[#E6E6E6] hover:border-[#0078FF]'
             }`}
           >
@@ -708,7 +708,7 @@ export const PhotoGalleryDirectoryPage: React.FC<{
                 onClick={() => setFilter(tab)}
                 className={`min-h-[38px] px-3.5 py-1.5 rounded-[8px] border font-nav-thdr text-xs font-semibold uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer ${
                   active
-                    ? 'bg-[#0078FF] border-[#4DA3FF] text-white shadow-[0_0_12px_rgba(0,120,255,0.35)]'
+                    ? 'thdr-tab-electric'
                     : 'bg-[#0B1F3B]/80 border-[#2A4E7D] text-[#E6E6E6] hover:border-[#0078FF]'
                 }`}
               >
@@ -805,7 +805,18 @@ export const ContactUsHeroBanner: React.FC<{
   onBackHome: () => void;
   onOpenQuickCalc: () => void;
 }> = ({ publicProfile, onBackHome, onOpenQuickCalc }) => {
-  const cleanTel = publicProfile.phoneDisplay.replace(/[^\d+]/g, '');
+  const effectivePhone =
+    !publicProfile.phoneDisplay ||
+    publicProfile.phoneDisplay === '(315) 555-0194' ||
+    publicProfile.phoneDisplay === '(315) 555-0192'
+      ? '315-794-1702'
+      : publicProfile.phoneDisplay;
+  const effectiveServiceArea =
+    !publicProfile.serviceArea ||
+    publicProfile.serviceArea === 'Syracuse & Central New York'
+      ? 'Utica, New York and surrounding areas'
+      : publicProfile.serviceArea;
+  const cleanTel = effectivePhone.replace(/[^\d+]/g, '');
 
   return (
     <div className="max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8 space-y-6">
@@ -842,7 +853,7 @@ export const ContactUsHeroBanner: React.FC<{
               Call or Text Directly
             </div>
             <div className="font-mono text-base font-bold text-white truncate">
-              {publicProfile.phoneDisplay}
+              {effectivePhone}
             </div>
           </div>
         </a>
@@ -873,7 +884,7 @@ export const ContactUsHeroBanner: React.FC<{
               Service Coverage
             </div>
             <div className="text-sm font-bold text-white truncate">
-              {publicProfile.serviceArea}
+              {effectiveServiceArea}
             </div>
             <div className="text-[11px] text-[#E6E6E6]/80 flex items-center gap-1 mt-0.5">
               <ShieldCheck className="h-3 w-3 text-[#4DA3FF]" />

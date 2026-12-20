@@ -627,6 +627,33 @@ export const HERO_BACKDROP_LABELS: Record<HeroBackdropChoice, string> = {
   [HeroBackdropChoice.CUSTOM]: 'Custom Photo',
 };
 
+export enum BackgroundStyle {
+  GRAPH_PAPER = 'graph_paper',
+  BLUEPRINT = 'blueprint',
+  SOLID = 'solid',
+}
+
+export const BACKGROUND_STYLE_META: Record<
+  BackgroundStyle,
+  { label: string; shortLabel: string; description: string }
+> = {
+  [BackgroundStyle.GRAPH_PAPER]: {
+    label: 'Simple Graph Paper',
+    shortLabel: 'Graph Paper',
+    description: 'Clean square drafting grid calibrated directly to each theme color scheme.',
+  },
+  [BackgroundStyle.BLUEPRINT]: {
+    label: 'Blueprint Style',
+    shortLabel: 'Blueprint',
+    description: 'Architectural blueprint drafting sheet & coordinates matched to each theme.',
+  },
+  [BackgroundStyle.SOLID]: {
+    label: 'Solid Background',
+    shortLabel: 'Solid',
+    description: 'Flat solid background canvas in each theme color with zero grid lines.',
+  },
+};
+
 export enum MascotSlotChoice {
   STANDING_MASCOT = 'standing_mascot',
   ARCHITECT_REDLINE = 'architect_redline',
@@ -954,6 +981,7 @@ export interface AppSettings {
   homeMascotPosition: HeroMascotPosition;
   showHomeHeroBanner: boolean;
   backdropOpacityPct: number;
+  backgroundStyle: BackgroundStyle;
   // Complete PDF Customizations
   pdfColorTheme: PdfColorTheme;
   pdfLogoMode: PdfLogoMode;
@@ -1025,6 +1053,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   homeMascotPosition: HeroMascotPosition.HIDDEN,
   showHomeHeroBanner: true,
   backdropOpacityPct: 38,
+  backgroundStyle: BackgroundStyle.BLUEPRINT,
   pdfColorTheme: PdfColorTheme.MATCH_ACTIVE_THEME,
   pdfLogoMode: PdfLogoMode.EMBLEM_AND_LOCKUP,
   customPdfLogoPath: '',

@@ -42,6 +42,7 @@ import { PWAInstallButton } from './PWAInstallButton';
 import { FieldAppLoadingScreen } from './FieldAppLoadingScreen';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { AppRoute, ColorHexCodec, DocumentType } from '../types/models';
+import { getElectricTabStyle } from '../theme/palette';
 
 const HomeScreen = lazyWithRetry(
   () => import('../screens/HomeScreen').then((m) => ({ default: m.HomeScreen })),
@@ -190,16 +191,6 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
     clearNavigationLockNotice,
   } = useCloudPlatform();
 
-  const [showSplash, setShowSplash] = useState(() => {
-    if (embeddedInOwner) return false;
-    try {
-      return window.sessionStorage.getItem('thdr_opening_seen') !== '1';
-    } catch {
-      return true;
-    }
-  });
-  const [splashFading, setSplashFading] = useState(false);
-  const [gifReady, setGifReady] = useState(false);
   const [isDesktopPreviewDevice, setIsDesktopPreviewDevice] = useState<boolean>(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
     return window.matchMedia(
@@ -216,17 +207,6 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
     onChange();
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
-  }, []);
-
-  const handleGifReady = useCallback(() => {
-    setGifReady(true);
-  }, []);
-
-  const dismissSplash = useCallback(() => {
-    setSplashFading(true);
-    window.setTimeout(() => {
-      setShowSplash(false);
-    }, 350);
   }, []);
 
   const fieldMainRef = useRef<HTMLElement | null>(null);
@@ -266,29 +246,12 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
     fieldMainRef.current?.scrollTo({ top: 0, behavior: 'auto' });
   }, [route]);
 
-  // Play one full 3-second GIF cycle once loaded (and authReady) for standalone launch
-  useEffect(() => {
-    if (!showSplash || !authReady) return;
-    const durationMs = gifReady ? 3000 : 4200;
-    const fadeTimer = window.setTimeout(() => {
-      setSplashFading(true);
-    }, durationMs);
-    const hideTimer = window.setTimeout(() => {
-      setShowSplash(false);
-    }, durationMs + 350);
-
-    return () => {
-      window.clearTimeout(fadeTimer);
-      window.clearTimeout(hideTimer);
-    };
-  }, [showSplash, authReady, gifReady]);
-
   const fieldBrandEmblem = resolveSafeBrandAssetUrl(
     publicProfile.squareEmblemUrl || settings.customHeaderEmblemPath,
     DEFAULT_BRAND_EMBLEM
   );
 
-  const showLoadingOverlay = !embeddedInOwner && (!authReady || showSplash);
+  const showLoadingOverlay = !embeddedInOwner && !authReady;
 
   const renderAuthGate = (): React.ReactNode => {
     if (!authReady) {
@@ -440,14 +403,10 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
         {authGateView}
         {showLoadingOverlay && (
           <FieldAppLoadingScreen
-            variant={!authReady ? 'loading' : 'opening'}
+            variant="loading"
             companyName={activeTenant.companyName}
             tagline={publicProfile.tagline}
-            statusLabel={!authReady ? 'Verifying Field App access...' : 'Opening Field App...'}
-            canSkip={authReady}
-            fadingOut={authReady && splashFading}
-            onGifReady={handleGifReady}
-            onSkip={dismissSplash}
+            statusLabel="Verifying Field App access..."
           />
         )}
       </>
@@ -528,11 +487,16 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
       <button
         type="button"
         onClick={() => setFieldViewportMode('mobile')}
-        className="inline-flex items-center gap-1 px-1.5 py-1 rounded-md text-[0.65rem] font-extrabold transition-colors cursor-pointer"
-        style={{
-          backgroundColor: isMobileView ? palette.primary : 'transparent',
-          color: isMobileView ? '#FFFFFF' : palette.textMuted,
-        }}
+        className="inline-flex items-center gap-1 px-1.5 py-1 rounded-md border text-[0.65rem] font-extrabold transition-colors cursor-pointer"
+        style={
+          isMobileView
+            ? getElectricTabStyle(palette)
+            : {
+                backgroundColor: 'transparent',
+                borderColor: 'transparent',
+                color: palette.textMuted,
+              }
+        }
         title="Switch to Phone View"
       >
         <Smartphone className="h-3 w-3 shrink-0" />
@@ -541,11 +505,16 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
       <button
         type="button"
         onClick={() => setFieldViewportMode('desktop')}
-        className="inline-flex items-center gap-1 px-1.5 py-1 rounded-md text-[0.65rem] font-extrabold transition-colors cursor-pointer"
-        style={{
-          backgroundColor: !isMobileView ? palette.primary : 'transparent',
-          color: !isMobileView ? '#FFFFFF' : palette.textMuted,
-        }}
+        className="inline-flex items-center gap-1 px-1.5 py-1 rounded-md border text-[0.65rem] font-extrabold transition-colors cursor-pointer"
+        style={
+          !isMobileView
+            ? getElectricTabStyle(palette)
+            : {
+                backgroundColor: 'transparent',
+                borderColor: 'transparent',
+                color: palette.textMuted,
+              }
+        }
         title="Switch to Desktop Site View"
       >
         <Monitor className="h-3 w-3 shrink-0" />
@@ -608,15 +577,15 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
             type="button"
             onClick={() => setRoute('notifications')}
             className="relative inline-flex items-center gap-1 px-2 py-1 rounded-lg border cursor-pointer transition-colors"
-            style={{
-              backgroundColor:
-                route === 'notifications'
-                  ? palette.primary
-                  : ColorHexCodec.hexWithAlpha(palette.surface, 0.85),
-              borderColor:
-                route === 'notifications' ? palette.brandHighlight : palette.outline,
-              color: route === 'notifications' ? '#FFFFFF' : palette.textPrimary,
-            }}
+            style={
+              route === 'notifications'
+                ? getElectricTabStyle(palette)
+                : {
+                    backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.85),
+                    borderColor: palette.outline,
+                    color: palette.textPrimary,
+                  }
+            }
             title="Open Notifications"
             aria-label="Open Notifications"
           >
@@ -825,13 +794,15 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
                 type="button"
                 onClick={() => setRoute(item.route)}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[34px] rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors"
-                style={{
-                  backgroundColor: active
-                    ? ColorHexCodec.hexWithAlpha(palette.primary, 0.85)
-                    : ColorHexCodec.hexWithAlpha(palette.surface, 0.65),
-                  borderColor: active ? palette.brandHighlight : palette.outlineSubtle,
-                  color: active ? '#FFFFFF' : palette.textMuted,
-                }}
+                style={
+                  active
+                    ? getElectricTabStyle(palette)
+                    : {
+                        backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.65),
+                        borderColor: palette.outlineSubtle,
+                        color: palette.textMuted,
+                      }
+                }
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
                 <span>{item.label}</span>
@@ -870,17 +841,16 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
                   onClick={() =>
                     item.route === 'estimator' ? openEstimateWorkspace() : setRoute(item.route)
                   }
-                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs lg:text-sm font-bold transition-all cursor-pointer shrink-0"
-                  style={{
-                    background: active
-                      ? `linear-gradient(90deg, ${palette.primary} 0%, ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.9)} 100%)`
-                      : ColorHexCodec.hexWithAlpha(palette.surface, 0.52),
-                    border: `1.5px solid ${active ? palette.brandHighlight : palette.outlineSubtle}`,
-                    boxShadow: active
-                      ? `0 0 16px ${ColorHexCodec.hexWithAlpha(palette.primary, 0.42)}`
-                      : undefined,
-                    color: active ? '#FFFFFF' : palette.textMuted,
-                  }}
+                  className="flex items-center gap-2.5 rounded-xl border-[1.5px] px-3 py-2.5 text-xs lg:text-sm font-bold transition-all cursor-pointer shrink-0"
+                  style={
+                    active
+                      ? getElectricTabStyle(palette)
+                      : {
+                          backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.52),
+                          borderColor: palette.outlineSubtle,
+                          color: palette.textMuted,
+                        }
+                  }
                 >
                   <Icon className="h-4 w-4 shrink-0" />
                   <span className="truncate">{item.label}</span>
@@ -939,20 +909,15 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
                   item.route === 'estimator' ? openEstimateWorkspace() : setRoute(item.route)
                 }
                 className="thdr-mobile-nav-btn flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 px-0.5 min-h-[3.1rem] text-[0.6rem] font-bold cursor-pointer border transition-all min-w-0"
-                style={{
-                  backgroundColor: active
-                    ? ColorHexCodec.hexWithAlpha(palette.primary, 0.88)
-                    : 'transparent',
-                  borderColor: active ? palette.brandHighlight : 'transparent',
-                  boxShadow: active
-                    ? `0 0 12px ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.35)}`
-                    : undefined,
-                  color: active
-                    ? '#FFFFFF'
-                    : palette.isDark
-                      ? palette.headerMuted
-                      : palette.textMuted,
-                }}
+                style={
+                  active
+                    ? getElectricTabStyle(palette)
+                    : {
+                        backgroundColor: 'transparent',
+                        borderColor: 'transparent',
+                        color: palette.isDark ? palette.headerMuted : palette.textMuted,
+                      }
+                }
               >
                 <Icon className="h-5 w-5 shrink-0" />
                 <span className="truncate max-w-full leading-tight">{item.label}</span>
@@ -1039,14 +1004,10 @@ export const FieldAppWorkspace: React.FC<FieldAppWorkspaceProps> = ({
 
       {showLoadingOverlay && (
         <FieldAppLoadingScreen
-          variant="opening"
+          variant="loading"
           companyName={activeTenant.companyName}
           tagline={publicProfile.tagline}
-          statusLabel="Opening Field App..."
-          canSkip
-          fadingOut={splashFading}
-          onGifReady={handleGifReady}
-          onSkip={dismissSplash}
+          statusLabel="Verifying Field App access..."
         />
       )}
     </>

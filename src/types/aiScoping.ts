@@ -46,12 +46,47 @@ export interface AiScopeEstimatePatch {
   additionalNotes: string;
 }
 
+export interface PriceBookAiSummaryItem {
+  serviceId: string;
+  category: string;
+  item: string;
+  unit: string;
+  lowUnitPrice: number;
+  benchmarkUnitPrice: number;
+  highUnitPrice: number;
+  description?: string;
+}
+
+export interface ServiceDefinitionAiSummary {
+  category: string;
+  subcategories: string[];
+  questions: Array<{
+    label: string;
+    options: string[];
+  }>;
+}
+
+export interface MatchedPriceBookItem {
+  serviceId: string;
+  category: string;
+  item: string;
+  unit: string;
+  lowUnitPrice: number;
+  highUnitPrice: number;
+}
+
 export interface AiScopeEstimatorRequest {
   mode: 'analyze' | 'finalize';
   description: string;
   answers?: AiQuestionAnswer[];
   companyName?: string;
   availableServices?: string[];
+  priceBookSummary?: PriceBookAiSummaryItem[];
+  renovationRates?: {
+    lowPerSqFt: number;
+    highPerSqFt: number;
+  };
+  serviceDefinitions?: ServiceDefinitionAiSummary[];
 }
 
 export interface AiScopeEstimatorResponse {
@@ -60,6 +95,8 @@ export interface AiScopeEstimatorResponse {
   detectedTradeLabel: string;
   confidenceNote: string;
   whatIsNeededChecklist: string[];
+  suggestedSubcategories?: string[];
+  matchedPriceBookItems?: MatchedPriceBookItem[];
   questions: AiClarifyingQuestion[];
   estimatePatch: AiScopeEstimatePatch;
 }

@@ -1,8 +1,10 @@
+import type { CSSProperties } from 'react';
 import {
   APP_ACCENT_COLOR_META,
   AppAccentColor,
   AppSettings,
   AppThemePreset,
+  BackgroundStyle,
   ColorHexCodec,
   CustomColorScheme,
   getActiveCustomScheme,
@@ -74,6 +76,9 @@ export interface ThdrPalette {
   backdropGradientCss: string;
   headerGradientCss: string;
   cardGradientCss: string;
+  backgroundStyle: BackgroundStyle;
+  bgPatternCss: string;
+  bgPatternSize: string;
   navBarAlpha: number;
   subCardAlpha: number;
   inputAlpha: number;
@@ -81,7 +86,99 @@ export interface ThdrPalette {
 
 const alpha = (hex: string, a: number) => ColorHexCodec.hexWithAlpha(hex, a);
 
-function customSchemePalette(scheme: CustomColorScheme): ThdrPalette {
+function svgTileDataUrl(svgBody: string, width: number, height: number): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${svgBody}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+export interface SchemeBackgroundVisual {
+  backgroundStyle: BackgroundStyle;
+  bgPatternCss: string;
+  bgPatternSize: string;
+  backdropGradientCss: string;
+}
+
+export function buildSchemeBackgroundVisual(
+  schemeColors: {
+    isDark: boolean;
+    bg: string;
+    surfaceVariant: string;
+    primary: string;
+    accent: string;
+    brandHighlight: string;
+    textMuted: string;
+    outline: string;
+    baseGradientCss: string;
+  },
+  style: BackgroundStyle
+): SchemeBackgroundVisual {
+  const { isDark, bg, surfaceVariant, primary, accent, brandHighlight, textMuted, outline, baseGradientCss } =
+    schemeColors;
+
+  if (style === BackgroundStyle.SOLID) {
+    return {
+      backgroundStyle: BackgroundStyle.SOLID,
+      bgPatternCss: 'none',
+      bgPatternSize: 'auto',
+      backdropGradientCss: bg,
+    };
+  }
+
+  if (style === BackgroundStyle.GRAPH_PAPER) {
+    const minorColor = alpha(outline, isDark ? 0.30 : 0.34);
+    const majorColor = alpha(isDark ? brandHighlight : primary, isDark ? 0.32 : 0.24);
+    const tickColor = alpha(accent, isDark ? 0.50 : 0.38);
+    const minorLines = [24, 48, 72, 96]
+      .map(
+        (p) =>
+          `<line x1="${p}" y1="0" x2="${p}" y2="120" stroke="${minorColor}" stroke-width="1"/>` +
+          `<line x1="0" y1="${p}" x2="120" y2="${p}" stroke="${minorColor}" stroke-width="1"/>`
+      )
+      .join('');
+    const svgBody =
+      minorLines +
+      `<path d="M120 0H0V120" fill="none" stroke="${majorColor}" stroke-width="1.25"/>` +
+      `<path d="M0 4V0H4" fill="none" stroke="${tickColor}" stroke-width="1.5"/>`;
+    return {
+      backgroundStyle: BackgroundStyle.GRAPH_PAPER,
+      bgPatternCss: svgTileDataUrl(svgBody, 120, 120),
+      bgPatternSize: '120px 120px',
+      backdropGradientCss: `linear-gradient(180deg, ${alpha(bg, 0.14)} 0%, ${alpha(surfaceVariant, 0.08)} 50%, ${alpha(bg, 0.24)} 100%)`,
+    };
+  }
+
+  // BackgroundStyle.BLUEPRINT
+  const fineColor = alpha(isDark ? brandHighlight : primary, isDark ? 0.13 : 0.10);
+  const midColor = alpha(outline, isDark ? 0.28 : 0.26);
+  const majorColor = alpha(isDark ? textMuted : primary, isDark ? 0.22 : 0.22);
+  const guideColor = alpha(accent, isDark ? 0.24 : 0.20);
+  const fineLines = [20, 40, 60, 100, 120, 140]
+    .map(
+      (p) =>
+        `<line x1="${p}" y1="0" x2="${p}" y2="160" stroke="${fineColor}" stroke-width="0.8"/>` +
+        `<line x1="0" y1="${p}" x2="160" y2="${p}" stroke="${fineColor}" stroke-width="0.8"/>`
+    )
+    .join('');
+  const bpBody =
+    fineLines +
+    `<line x1="80" y1="0" x2="80" y2="160" stroke="${midColor}" stroke-width="1"/>` +
+    `<line x1="0" y1="80" x2="160" y2="80" stroke="${midColor}" stroke-width="1"/>` +
+    `<path d="M160 0H0V160" fill="none" stroke="${majorColor}" stroke-width="1.35"/>` +
+    `<line x1="0" y1="160" x2="160" y2="0" stroke="${fineColor}" stroke-width="0.8" stroke-dasharray="4 6"/>` +
+    `<circle cx="80" cy="80" r="6" fill="none" stroke="${guideColor}" stroke-width="1"/>` +
+    `<path d="M74 80H86M80 74V86" stroke="${guideColor}" stroke-width="1"/>`;
+  return {
+    backgroundStyle: BackgroundStyle.BLUEPRINT,
+    bgPatternCss: svgTileDataUrl(bpBody, 160, 160),
+    bgPatternSize: '160px 160px',
+    backdropGradientCss: baseGradientCss,
+  };
+}
+
+function customSchemePalette(
+  scheme: CustomColorScheme,
+  backgroundStyle: BackgroundStyle
+): ThdrPalette {
   const primaryHex = ColorHexCodec.normalizeHex(scheme.primaryHex, THDR_LOCKED_PALETTE.electricBlue);
   const secondaryHex = ColorHexCodec.normalizeHex(scheme.secondaryHex, HOUSE_DR_COLORS.neonBlue);
   const accentHex = ColorHexCodec.normalizeHex(
@@ -136,13 +233,28 @@ function customSchemePalette(scheme: CustomColorScheme): ThdrPalette {
   const subAlpha = Math.max(0.42, Math.min(0.92, cardAlpha - 0.12));
   const inputAlpha = Math.max(0.45, Math.min(0.95, cardAlpha - 0.06));
 
-  const backdropGradientCss = scheme.isDark
+  const baseBackdropGradientCss = scheme.isDark
     ? `linear-gradient(180deg, ${alpha(bgHex, 0.56)}, ${alpha(surfaceVariantHex, 0.44)}, ${alpha(bgHex, 0.72)})`
     : `linear-gradient(180deg, ${alpha(bgHex, 0.56)}, ${alpha(surfaceHex, 0.48)}, ${alpha(bgHex, 0.64)})`;
 
   const headerGradientCss = `linear-gradient(90deg, ${alpha(bgHex, Math.min(0.98, navAlpha))}, ${alpha(surfaceVariantHex, Math.min(0.96, navAlpha))}, ${alpha(surfaceHex, Math.min(0.94, navAlpha))})`;
 
   const cardGradientCss = `linear-gradient(180deg, ${alpha(surfaceHex, cardAlpha)}, ${alpha(surfaceVariantHex, Math.max(0.55, cardAlpha - 0.04))})`;
+
+  const bgVisual = buildSchemeBackgroundVisual(
+    {
+      isDark: scheme.isDark,
+      bg: bgHex,
+      surfaceVariant: surfaceVariantHex,
+      primary: primaryHex,
+      accent: accentHex,
+      brandHighlight,
+      textMuted: textMutedHex,
+      outline: outlineHex,
+      baseGradientCss: baseBackdropGradientCss,
+    },
+    backgroundStyle
+  );
 
   return {
     isDark: scheme.isDark,
@@ -171,18 +283,59 @@ function customSchemePalette(scheme: CustomColorScheme): ThdrPalette {
       ColorHexCodec.relativeLuminance(accentHex) > 0.62
         ? THDR_LOCKED_PALETTE.midnightNavy
         : THDR_LOCKED_PALETTE.white,
-    backdropGradientCss,
+    backdropGradientCss: bgVisual.backdropGradientCss,
     headerGradientCss,
     cardGradientCss,
+    backgroundStyle: bgVisual.backgroundStyle,
+    bgPatternCss: bgVisual.bgPatternCss,
+    bgPatternSize: bgVisual.bgPatternSize,
     navBarAlpha: navAlpha,
     subCardAlpha: subAlpha,
     inputAlpha,
   };
 }
 
+export function getElectricTabStyle(
+  palette: ThdrPalette,
+  useAccent = false
+): CSSProperties {
+  const base = ColorHexCodec.normalizeHex(
+    useAccent ? palette.accent : palette.primary,
+    THDR_LOCKED_PALETTE.electricBlue
+  );
+  const isMasterElectricBlue = base.toUpperCase() === THDR_LOCKED_PALETTE.electricBlue;
+  const topHex = isMasterElectricBlue ? '#268CFF' : ColorHexCodec.lightenHex(base, 0.14);
+  const bottomHex = isMasterElectricBlue
+    ? HOUSE_DR_COLORS.electricBlueDeep
+    : ColorHexCodec.darkenHex(base, 0.22);
+  const borderHex = isMasterElectricBlue
+    ? HOUSE_DR_COLORS.neonBlue
+    : ColorHexCodec.lightenHex(base, 0.28);
+  const textHex =
+    ColorHexCodec.relativeLuminance(base) > 0.62
+      ? THDR_LOCKED_PALETTE.midnightNavy
+      : THDR_LOCKED_PALETTE.white;
+
+  return {
+    backgroundColor: base,
+    backgroundImage: `linear-gradient(180deg, ${topHex} 0%, ${base} 52%, ${bottomHex} 100%)`,
+    borderColor: borderHex,
+    color: textHex,
+    boxShadow: `inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 16px ${alpha(base, 0.38)}`,
+  };
+}
+
+export function resolveEffectiveBackgroundStyle(settings: AppSettings): BackgroundStyle {
+  if (settings.backgroundStyle && Object.values(BackgroundStyle).includes(settings.backgroundStyle)) {
+    return settings.backgroundStyle;
+  }
+  return settings.showBlueprintBackdrop ? BackgroundStyle.BLUEPRINT : BackgroundStyle.SOLID;
+}
+
 export function paletteFor(settings: AppSettings): ThdrPalette {
+  const backgroundStyle = resolveEffectiveBackgroundStyle(settings);
   const custom = getActiveCustomScheme(settings);
-  if (custom) return customSchemePalette(custom);
+  if (custom) return customSchemePalette(custom, backgroundStyle);
 
   const accentMeta =
     APP_ACCENT_COLOR_META[settings.accentColor] ??
@@ -195,23 +348,44 @@ export function paletteFor(settings: AppSettings): ThdrPalette {
       : THDR_LOCKED_PALETTE.white;
 
   switch (settings.themePreset) {
-    case AppThemePreset.HOUSE_DR_STUDIO:
+    case AppThemePreset.HOUSE_DR_STUDIO: {
       // Authoritative Locked 4-Color THDR Master Theme:
       // #0B1F3B Midnight Navy | #0078FF Electric Blue | #E6E6E6 Light Steel Gray | #FFFFFF White
+      const bg = THDR_LOCKED_PALETTE.midnightNavy;
+      const surfaceVariant = HOUSE_DR_COLORS.deepBlueprint;
+      const primary = THDR_LOCKED_PALETTE.electricBlue;
+      const brandHighlight = HOUSE_DR_COLORS.neonBlue;
+      const textMuted = THDR_LOCKED_PALETTE.lightSteelGray;
+      const outline = HOUSE_DR_COLORS.borderBlue;
+      const baseBackdropGradientCss = `linear-gradient(180deg, ${alpha(bg, 0.52)}, ${alpha(surfaceVariant, 0.42)}, ${alpha(bg, 0.70)})`;
+      const bgVisual = buildSchemeBackgroundVisual(
+        {
+          isDark: true,
+          bg,
+          surfaceVariant,
+          primary,
+          accent,
+          brandHighlight,
+          textMuted,
+          outline,
+          baseGradientCss: baseBackdropGradientCss,
+        },
+        backgroundStyle
+      );
       return {
         isDark: true,
-        bg: THDR_LOCKED_PALETTE.midnightNavy,
+        bg,
         surface: HOUSE_DR_COLORS.panelSlate,
-        surfaceVariant: HOUSE_DR_COLORS.deepBlueprint,
+        surfaceVariant,
         surfaceHigh: HOUSE_DR_COLORS.panelElevated,
-        primary: THDR_LOCKED_PALETTE.electricBlue,
+        primary,
         primaryDeep: HOUSE_DR_COLORS.electricBlueDeep,
-        accent: THDR_LOCKED_PALETTE.electricBlue,
-        accentSecondary: HOUSE_DR_COLORS.electricBlueDeep,
-        brandHighlight: HOUSE_DR_COLORS.neonBlue,
+        accent,
+        accentSecondary: accentSec,
+        brandHighlight,
         textPrimary: THDR_LOCKED_PALETTE.white,
-        textMuted: THDR_LOCKED_PALETTE.lightSteelGray,
-        outline: HOUSE_DR_COLORS.borderBlue,
+        textMuted,
+        outline,
         outlineSubtle: 'rgba(230, 230, 230, 0.20)',
         danger: THDR_LOCKED_PALETTE.lightSteelGray,
         dangerBg: 'rgba(230, 230, 230, 0.14)',
@@ -221,30 +395,55 @@ export function paletteFor(settings: AppSettings): ThdrPalette {
         woodAccent: HOUSE_DR_COLORS.steelGray,
         headerText: THDR_LOCKED_PALETTE.white,
         headerMuted: THDR_LOCKED_PALETTE.lightSteelGray,
-        onAccentContainer: THDR_LOCKED_PALETTE.white,
-        backdropGradientCss: `linear-gradient(180deg, ${alpha(THDR_LOCKED_PALETTE.midnightNavy, 0.52)}, ${alpha(HOUSE_DR_COLORS.deepBlueprint, 0.42)}, ${alpha(THDR_LOCKED_PALETTE.midnightNavy, 0.70)})`,
+        onAccentContainer,
+        backdropGradientCss: bgVisual.backdropGradientCss,
         headerGradientCss: `linear-gradient(90deg, ${alpha(HOUSE_DR_COLORS.deepBlueprint, 0.97)}, ${alpha(THDR_LOCKED_PALETTE.midnightNavy, 0.96)}, ${alpha(HOUSE_DR_COLORS.panelSlate, 0.95)})`,
         cardGradientCss: `linear-gradient(180deg, ${alpha(HOUSE_DR_COLORS.panelSlate, 0.88)}, ${alpha(THDR_LOCKED_PALETTE.midnightNavy, 0.90)})`,
+        backgroundStyle: bgVisual.backgroundStyle,
+        bgPatternCss: bgVisual.bgPatternCss,
+        bgPatternSize: bgVisual.bgPatternSize,
         navBarAlpha: 0.96,
         subCardAlpha: 0.72,
         inputAlpha: 0.88,
       };
+    }
 
-    case AppThemePreset.ARCHITECT_REDLINE:
+    case AppThemePreset.ARCHITECT_REDLINE: {
+      const bg = '#EEF3F8';
+      const surfaceVariant = '#E4ECF5';
+      const primary = '#0B1F3B';
+      const brandHighlight = '#0078FF';
+      const textMuted = '#2A4E7D';
+      const outline = '#8EA8C4';
+      const baseBackdropGradientCss = `linear-gradient(180deg, ${alpha('#F3F7FB', 0.56)}, ${alpha('#E7EFF7', 0.44)}, ${alpha('#EFF4FA', 0.68)})`;
+      const bgVisual = buildSchemeBackgroundVisual(
+        {
+          isDark: false,
+          bg,
+          surfaceVariant,
+          primary,
+          accent,
+          brandHighlight,
+          textMuted,
+          outline,
+          baseGradientCss: baseBackdropGradientCss,
+        },
+        backgroundStyle
+      );
       return {
         isDark: false,
-        bg: '#EEF3F8',
+        bg,
         surface: '#FFFFFF',
-        surfaceVariant: '#E4ECF5',
+        surfaceVariant,
         surfaceHigh: '#D6E3F0',
-        primary: '#0B1F3B',
+        primary,
         primaryDeep: '#08172E',
         accent,
         accentSecondary: accentSec,
-        brandHighlight: '#0078FF',
+        brandHighlight,
         textPrimary: '#0B1F3B',
-        textMuted: '#2A4E7D',
-        outline: '#8EA8C4',
+        textMuted,
+        outline,
         outlineSubtle: alpha('#8EA8C4', 0.62),
         danger: '#0B1F3B',
         dangerBg: 'rgba(11, 31, 59, 0.10)',
@@ -255,29 +454,54 @@ export function paletteFor(settings: AppSettings): ThdrPalette {
         headerText: THDR_LOCKED_PALETTE.white,
         headerMuted: THDR_LOCKED_PALETTE.lightSteelGray,
         onAccentContainer,
-        backdropGradientCss: `linear-gradient(180deg, ${alpha('#F3F7FB', 0.56)}, ${alpha('#E7EFF7', 0.44)}, ${alpha('#EFF4FA', 0.68)})`,
+        backdropGradientCss: bgVisual.backdropGradientCss,
         headerGradientCss: `linear-gradient(90deg, ${alpha('#08172E', 0.96)}, ${alpha('#0B1F3B', 0.95)}, ${alpha('#16335D', 0.93)})`,
         cardGradientCss: `linear-gradient(180deg, ${alpha('#FFFFFF', 0.92)}, ${alpha('#E6E6E6', 0.88)})`,
+        backgroundStyle: bgVisual.backgroundStyle,
+        bgPatternCss: bgVisual.bgPatternCss,
+        bgPatternSize: bgVisual.bgPatternSize,
         navBarAlpha: 0.95,
         subCardAlpha: 0.88,
         inputAlpha: 0.95,
       };
+    }
 
-    case AppThemePreset.MIDNIGHT_SLATE:
+    case AppThemePreset.MIDNIGHT_SLATE: {
+      const bg = '#08172E';
+      const surfaceVariant = '#0B1F3B';
+      const primary = THDR_LOCKED_PALETTE.electricBlue;
+      const brandHighlight = HOUSE_DR_COLORS.neonBlue;
+      const textMuted = THDR_LOCKED_PALETTE.lightSteelGray;
+      const outline = '#2A4E7D';
+      const baseBackdropGradientCss = `linear-gradient(180deg, ${alpha('#08172E', 0.78)}, ${alpha('#0B1F3B', 0.70)}, ${alpha('#08172E', 0.86)})`;
+      const bgVisual = buildSchemeBackgroundVisual(
+        {
+          isDark: true,
+          bg,
+          surfaceVariant,
+          primary,
+          accent,
+          brandHighlight,
+          textMuted,
+          outline,
+          baseGradientCss: baseBackdropGradientCss,
+        },
+        backgroundStyle
+      );
       return {
         isDark: true,
-        bg: '#08172E',
+        bg,
         surface: '#0F2544',
-        surfaceVariant: '#0B1F3B',
+        surfaceVariant,
         surfaceHigh: '#17355E',
-        primary: THDR_LOCKED_PALETTE.electricBlue,
+        primary,
         primaryDeep: HOUSE_DR_COLORS.electricBlueDeep,
-        accent: THDR_LOCKED_PALETTE.electricBlue,
-        accentSecondary: HOUSE_DR_COLORS.electricBlueDeep,
-        brandHighlight: HOUSE_DR_COLORS.neonBlue,
+        accent,
+        accentSecondary: accentSec,
+        brandHighlight,
         textPrimary: THDR_LOCKED_PALETTE.white,
-        textMuted: THDR_LOCKED_PALETTE.lightSteelGray,
-        outline: '#2A4E7D',
+        textMuted,
+        outline,
         outlineSubtle: 'rgba(230, 230, 230, 0.22)',
         danger: THDR_LOCKED_PALETTE.lightSteelGray,
         dangerBg: 'rgba(230, 230, 230, 0.14)',
@@ -287,13 +511,17 @@ export function paletteFor(settings: AppSettings): ThdrPalette {
         woodAccent: HOUSE_DR_COLORS.steelGray,
         headerText: THDR_LOCKED_PALETTE.white,
         headerMuted: THDR_LOCKED_PALETTE.lightSteelGray,
-        onAccentContainer: THDR_LOCKED_PALETTE.white,
-        backdropGradientCss: `linear-gradient(180deg, ${alpha('#08172E', 0.78)}, ${alpha('#0B1F3B', 0.70)}, ${alpha('#08172E', 0.86)})`,
+        onAccentContainer,
+        backdropGradientCss: bgVisual.backdropGradientCss,
         headerGradientCss: `linear-gradient(90deg, ${alpha('#08172E', 0.96)}, ${alpha('#0B1F3B', 0.94)}, ${alpha('#10284B', 0.92)})`,
         cardGradientCss: `linear-gradient(180deg, ${alpha('#10284B', 0.86)}, ${alpha('#0B1F3B', 0.88)})`,
+        backgroundStyle: bgVisual.backgroundStyle,
+        bgPatternCss: bgVisual.bgPatternCss,
+        bgPatternSize: bgVisual.bgPatternSize,
         navBarAlpha: 0.94,
         subCardAlpha: 0.68,
         inputAlpha: 0.86,
       };
+    }
   }
 }

@@ -68,6 +68,7 @@ import {
   ConfirmActionDialog,
   PdfPreviewModal,
   SnackbarToast,
+  ThemedBackgroundLayers,
   resolveBackdropSrc,
 } from '../../components/CommonComponents';
 import { FieldAppLoadingScreen } from '../../components/FieldAppLoadingScreen';
@@ -525,15 +526,15 @@ export const PlatformOwnerConsole: React.FC = () => {
 
   if (!isPlatformOwner) {
     return (
-      <div className="relative min-h-screen bg-[#0B1F3B] text-white flex items-center justify-center p-5 overflow-hidden">
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-          <img
-            src={DEFAULT_BRAND_AUTH_LOADING_BG}
-            alt=""
-            className="w-full h-full object-cover object-center opacity-60"
-          />
-          <div className="absolute inset-0 bg-[#0B1F3B]/72 thdr-blueprint-grid" />
-        </div>
+      <div
+        className="relative min-h-screen flex items-center justify-center p-5 overflow-hidden transition-colors duration-200"
+        style={{ backgroundColor: palette.bg, color: palette.textPrimary }}
+      >
+        <ThemedBackgroundLayers
+          palette={palette}
+          backdropSrc={DEFAULT_BRAND_AUTH_LOADING_BG}
+          backdropOpacity={0.6}
+        />
         <div className="relative z-10 w-full max-w-md thdr-top-card rounded-[10px] p-7 space-y-5 shadow-2xl">
           <div className="flex items-center gap-3">
             <img
@@ -790,10 +791,10 @@ export const PlatformOwnerConsole: React.FC = () => {
                         key={item.id}
                         type="button"
                         onClick={() => selectOwnerSection(item.id)}
-                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
                           active
-                            ? 'bg-[#0078FF] text-white shadow-sm'
-                            : 'text-sky-100/80 hover:bg-white/10 hover:text-white'
+                            ? 'thdr-tab-electric'
+                            : 'border-transparent text-sky-100/80 hover:bg-white/10 hover:text-white'
                         }`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
@@ -1243,7 +1244,7 @@ export const PlatformOwnerConsole: React.FC = () => {
   const renderDomainsTab = () => {
     const apexDomain = FOUNDING_TENANT_DOMAIN;
     const wwwDomain = `www.${FOUNDING_TENANT_DOMAIN}`;
-    const fieldDomain = `field.${FOUNDING_TENANT_DOMAIN}`;
+    const fieldDomain = `tme.${FOUNDING_TENANT_DOMAIN}`;
     const hasApexBinding = domainBindings.some((b) => b.hostname === apexDomain && b.active);
     const hasWwwBinding = domainBindings.some((b) => b.hostname === wwwDomain && b.active);
     const hasFieldBinding = domainBindings.some((b) => b.hostname === fieldDomain && b.active);
@@ -1254,7 +1255,7 @@ export const PlatformOwnerConsole: React.FC = () => {
         for (const host of [apexDomain, wwwDomain, fieldDomain]) {
           await bindDomainToTenant(host, FOUNDING_TENANT_ID);
         }
-        showSnackbar('Synced apex, www storefront, and field subdomain bindings.');
+        showSnackbar('Synced apex, www storefront, and tme Field App subdomain bindings.');
       } catch (err) {
         showSnackbar(err instanceof Error ? err.message : 'Unable to sync domain bindings.');
       } finally {
@@ -1343,7 +1344,7 @@ export const PlatformOwnerConsole: React.FC = () => {
               <div className="font-mono text-xs text-sky-100">{fieldDomain}</div>
               <p className="text-sky-100/75 leading-relaxed">
                 Installable mobile Field App PWA &amp; Google Auth Admin portal. IONOS CNAME{' '}
-                <span className="font-mono text-white">field</span> → Cloud Run target (e.g.{' '}
+                <span className="font-mono text-white">tme</span> → Cloud Run target (e.g.{' '}
                 <span className="font-mono text-white">ghs.googlehosted.com</span>).
               </p>
               <button
@@ -1374,7 +1375,7 @@ export const PlatformOwnerConsole: React.FC = () => {
                 to <span className="font-mono text-white">https://{wwwDomain}</span>), set{' '}
                 <span className="font-mono text-white">www</span> CNAME →{' '}
                 <span className="font-mono text-white">ghs.googlehosted.com</span>, and set{' '}
-                <span className="font-mono text-white">field</span> CNAME →{' '}
+                <span className="font-mono text-white">tme</span> CNAME →{' '}
                 <span className="font-mono text-white">ghs.googlehosted.com</span>.
               </p>
             </div>
@@ -1889,23 +1890,12 @@ export const PlatformOwnerConsole: React.FC = () => {
       className="relative h-dvh overflow-hidden flex transition-colors duration-200"
       style={{ backgroundColor: palette.bg, color: palette.textPrimary }}
     >
-      {/* Fixed Live Theme Blueprint Background */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        {backdropSrc && (
-          <img
-            src={backdropSrc}
-            alt=""
-            className="w-full h-full object-cover object-center transition-opacity duration-300"
-            style={{ opacity: ownerBackdropOpacity }}
-          />
-        )}
-        <div
-          className="absolute inset-0 thdr-blueprint-grid"
-          style={{
-            background: palette.backdropGradientCss,
-          }}
-        />
-      </div>
+      {/* Fixed Live Theme Scheme-Matched Background */}
+      <ThemedBackgroundLayers
+        palette={palette}
+        backdropSrc={backdropSrc}
+        backdropOpacity={ownerBackdropOpacity}
+      />
 
       {/* Locked Desktop Left Drop-Down Panel */}
       {!sidebarCollapsed && (
@@ -2007,10 +1997,10 @@ export const PlatformOwnerConsole: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setFieldViewportMode('mobile')}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-extrabold transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[11px] font-extrabold transition-all cursor-pointer ${
                     fieldViewportMode === 'mobile'
-                      ? 'bg-[#0078FF] text-white shadow-xs'
-                      : 'text-sky-100/80 hover:text-white'
+                      ? 'thdr-tab-electric'
+                      : 'border-transparent text-sky-100/80 hover:text-white'
                   }`}
                 >
                   <Smartphone className="h-3 w-3" />
@@ -2019,10 +2009,10 @@ export const PlatformOwnerConsole: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setFieldViewportMode('desktop')}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-extrabold transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[11px] font-extrabold transition-all cursor-pointer ${
                     fieldViewportMode === 'desktop'
-                      ? 'bg-[#0078FF] text-white shadow-xs'
-                      : 'text-sky-100/80 hover:text-white'
+                      ? 'thdr-tab-electric'
+                      : 'border-transparent text-sky-100/80 hover:text-white'
                   }`}
                 >
                   <Monitor className="h-3 w-3" />
@@ -2034,9 +2024,9 @@ export const PlatformOwnerConsole: React.FC = () => {
             <button
               type="button"
               onClick={() => selectOwnerSection('notifications')}
-              className={`relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+              className={`relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-all ${
                 ownerSection === 'notifications'
-                  ? 'border-[#0078FF]/65 bg-[#0078FF] text-white'
+                  ? 'thdr-tab-electric'
                   : 'border-sky-200/25 bg-[#08172E]/70 hover:bg-[#10284B]/80 text-sky-100'
               }`}
               title="Open Live Notification Center"
@@ -2054,9 +2044,9 @@ export const PlatformOwnerConsole: React.FC = () => {
             <button
               type="button"
               onClick={() => selectOwnerSection('live_website')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-all ${
                 ownerSection === 'live_website'
-                  ? 'border-[#0078FF]/55 bg-[#0078FF] text-white'
+                  ? 'thdr-tab-electric'
                   : 'border-sky-200/25 bg-[#08172E]/70 hover:bg-[#10284B]/80 text-sky-100'
               }`}
             >
@@ -2067,10 +2057,10 @@ export const PlatformOwnerConsole: React.FC = () => {
             <button
               type="button"
               onClick={() => selectOwnerSection('field_full')}
-              className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+              className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-all ${
                 ownerSection === 'field_full'
-                  ? 'bg-[#0078FF] text-white ring-1 ring-[#0078FF]/60'
-                  : 'bg-[#0078FF]/85 hover:bg-[#0078FF] text-white'
+                  ? 'thdr-tab-electric'
+                  : 'border-sky-200/25 bg-[#08172E]/70 hover:bg-[#10284B]/80 text-sky-100'
               }`}
             >
               <Smartphone className="h-3.5 w-3.5" />
@@ -2079,10 +2069,10 @@ export const PlatformOwnerConsole: React.FC = () => {
             <button
               type="button"
               onClick={() => selectOwnerSection('field_light')}
-              className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+              className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-all ${
                 ownerSection === 'field_light'
-                  ? 'border-sky-300 bg-sky-600 text-white'
-                  : 'border-sky-300/35 bg-sky-900/60 hover:bg-sky-800/80 text-sky-100'
+                  ? 'thdr-tab-electric'
+                  : 'border-sky-200/25 bg-[#08172E]/70 hover:bg-[#10284B]/80 text-sky-100'
               }`}
             >
               <HardHat className="h-3.5 w-3.5" />

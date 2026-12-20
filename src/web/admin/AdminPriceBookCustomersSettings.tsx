@@ -20,6 +20,7 @@ import { PriceBookScreen } from '../../screens/PriceBookScreen';
 import { SettingsScreen } from '../../screens/SettingsScreen';
 import { PublicProfileData } from '../../types/cloudModels';
 import { ColorHexCodec } from '../../types/models';
+import { getElectricTabStyle } from '../../theme/palette';
 import { BrandArtworkStudio } from './BrandArtworkStudio';
 import { ServiceGalleryManager } from './ServiceGalleryManager';
 import { TeamAccessPanel } from './TeamAccessPanel';
@@ -377,14 +378,16 @@ export const AdminSettingsSection: React.FC<{
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className="inline-flex items-center justify-center sm:justify-start gap-2 rounded-xl px-3.5 py-2 text-xs font-extrabold transition-all cursor-pointer"
-                style={{
-                  backgroundColor: active
-                    ? palette.primary
-                    : ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.7),
-                  color: active ? '#FFFFFF' : palette.textMuted,
-                  border: `1px solid ${active ? palette.accent : palette.outlineSubtle}`,
-                }}
+                className="inline-flex items-center justify-center sm:justify-start gap-2 rounded-xl border px-3.5 py-2 text-xs font-extrabold transition-all cursor-pointer"
+                style={
+                  active
+                    ? getElectricTabStyle(palette)
+                    : {
+                        backgroundColor: ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.7),
+                        color: palette.textMuted,
+                        borderColor: palette.outlineSubtle,
+                      }
+                }
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">{tab.label}</span>

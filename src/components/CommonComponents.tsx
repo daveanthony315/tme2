@@ -16,12 +16,14 @@ import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { useBackHandler } from '../hooks/useBackNavigation';
 import {
   AppSettings,
+  BackgroundStyle,
   BrandLogoChoice,
   ColorHexCodec,
   HeaderEmblemChoice,
   HeroBackdropChoice,
   MascotSlotChoice,
 } from '../types/models';
+import { getElectricTabStyle, ThdrPalette } from '../theme/palette';
 import { printHtmlViaHiddenIframe } from '../domain/printHelper';
 import {
   ARCHITECT_REDLINE_BACKDROP,
@@ -100,6 +102,63 @@ export function resolveMascotSrc(settings: AppSettings): string | null {
   }
 }
 
+export const ThemedBackgroundLayers: React.FC<{
+  palette: ThdrPalette;
+  backdropSrc?: string | null;
+  backdropOpacity?: number;
+  imageClassName?: string;
+  contained?: boolean;
+  hideOnPrint?: boolean;
+  className?: string;
+}> = ({
+  palette,
+  backdropSrc,
+  backdropOpacity = 0.45,
+  imageClassName = 'w-full h-full object-cover object-center',
+  contained = false,
+  hideOnPrint = false,
+  className = '',
+}) => {
+  const showPhoto =
+    palette.backgroundStyle === BackgroundStyle.BLUEPRINT && Boolean(backdropSrc);
+  const hasPattern =
+    palette.backgroundStyle !== BackgroundStyle.SOLID &&
+    Boolean(palette.bgPatternCss) &&
+    palette.bgPatternCss !== 'none';
+
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none ${contained ? 'absolute' : 'fixed'} inset-0 z-0 overflow-hidden ${hideOnPrint ? 'print:hidden' : ''} ${className}`}
+      style={{ backgroundColor: palette.bg }}
+    >
+      {showPhoto && backdropSrc && (
+        <img
+          src={backdropSrc}
+          alt=""
+          referrerPolicy="no-referrer"
+          className={`${imageClassName} transition-opacity duration-200`}
+          style={{ opacity: backdropOpacity }}
+        />
+      )}
+      <div
+        className="absolute inset-0 transition-all duration-200"
+        style={{ background: palette.backdropGradientCss }}
+      />
+      {hasPattern && (
+        <div
+          className="absolute inset-0 transition-opacity duration-200"
+          style={{
+            backgroundImage: palette.bgPatternCss,
+            backgroundSize: palette.bgPatternSize,
+            backgroundRepeat: 'repeat',
+          }}
+        />
+      )}
+    </div>
+  );
+};
+
 export const BlueprintBackdrop: React.FC<{
   children: React.ReactNode;
   contained?: boolean;
@@ -107,7 +166,6 @@ export const BlueprintBackdrop: React.FC<{
 }> = ({ children, contained = false, lockedViewport = false }) => {
   const { palette, liveSettings } = useEstimator();
   const backdropSrc = resolveBackdropSrc(liveSettings);
-  // Showcase the architectural craftsman blueprint backdrop clearly while keeping forms legible
   const imgOpacity = Math.max(0, Math.min(0.72, (liveSettings.backdropOpacityPct / 100) * 0.9));
 
   const outerHeightClass = lockedViewport
@@ -126,26 +184,17 @@ export const BlueprintBackdrop: React.FC<{
 
   return (
     <div
-      className={`relative w-full flex flex-col ${outerHeightClass}`}
+      className={`relative w-full flex flex-col ${outerHeightClass} transition-colors duration-200`}
       style={{
         backgroundColor: palette.bg,
         color: palette.textPrimary,
       }}
     >
-      {backdropSrc && (
-        <div
-          aria-hidden
-          className={`pointer-events-none ${contained ? 'absolute' : 'fixed'} inset-0 z-0 bg-cover bg-center bg-no-repeat`}
-          style={{
-            backgroundImage: `url("${backdropSrc}")`,
-            opacity: imgOpacity,
-          }}
-        />
-      )}
-      <div
-        aria-hidden
-        className={`pointer-events-none ${contained ? 'absolute' : 'fixed'} inset-0 z-0 thdr-blueprint-grid`}
-        style={{ background: palette.backdropGradientCss }}
+      <ThemedBackgroundLayers
+        palette={palette}
+        backdropSrc={backdropSrc}
+        backdropOpacity={imgOpacity}
+        contained={contained}
       />
       <div className={`relative z-10 flex flex-1 flex-col ${innerHeightClass}`}>
         {children}
@@ -458,6 +507,7 @@ export const ThdrTextField: React.FC<{
   className = '',
 }) => {
   const { palette } = useEstimator();
+  const justFocusedRef = useRef(false);
   const baseStyle: React.CSSProperties = {
     backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, palette.inputAlpha),
     borderColor: palette.outline,
@@ -488,6 +538,36 @@ export const ThdrTextField: React.FC<{
           type={type}
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onFocus={
+            type === 'number'
+              ? (e) => {
+                  const el = e.currentTarget;
+                  justFocusedRef.current = true;
+                  try {
+                    el.select();
+                  } catch {
+                    // ignore
+                  }
+                  requestAnimationFrame(() => {
+                    try {
+                      el.select();
+                    } catch {
+                      // ignore
+                    }
+                  });
+                }
+              : undefined
+          }
+          onMouseUp={
+            type === 'number'
+              ? (e) => {
+                  if (justFocusedRef.current) {
+                    e.preventDefault();
+                    justFocusedRef.current = false;
+                  }
+                }
+              : undefined
+          }
           placeholder={placeholder}
           className="w-full min-h-[44px] rounded-[8px] border px-3.5 py-2.5 text-sm outline-none transition-all focus:border-[#0078FF] focus:ring-2 focus:ring-[#0078FF]/30 placeholder:text-[#B3C2D6]/65"
           style={baseStyle}
@@ -517,15 +597,19 @@ export const ThdrNumberField: React.FC<{
   className = '',
 }) => {
   const { palette } = useEstimator();
-  const [text, setText] = useState(value === 0 ? '' : String(value));
+  const safeValue = Number.isFinite(value) ? value : 0;
+  const [text, setText] = useState(String(safeValue));
+  const focusedRef = useRef(false);
+  const justFocusedRef = useRef(false);
 
   useEffect(() => {
+    if (focusedRef.current) return;
     const parsed = parseFloat(text);
     const normalized = Number.isFinite(parsed) ? parsed : 0;
-    if (Math.abs(normalized - value) > 1e-6) {
-      setText(value === 0 ? '' : String(value));
+    if (text === '' || Math.abs(normalized - safeValue) > 1e-6) {
+      setText(String(safeValue));
     }
-  }, [value]);
+  }, [safeValue, text]);
 
   return (
     <label className={`block w-full ${className}`}>
@@ -544,6 +628,39 @@ export const ThdrNumberField: React.FC<{
         min={min}
         value={text}
         placeholder={placeholder}
+        onFocus={(e) => {
+          const el = e.currentTarget;
+          focusedRef.current = true;
+          justFocusedRef.current = true;
+          try {
+            el.select();
+          } catch {
+            // ignore
+          }
+          requestAnimationFrame(() => {
+            try {
+              el.select();
+            } catch {
+              // ignore
+            }
+          });
+        }}
+        onMouseUp={(e) => {
+          if (justFocusedRef.current) {
+            e.preventDefault();
+            justFocusedRef.current = false;
+          }
+        }}
+        onBlur={() => {
+          focusedRef.current = false;
+          justFocusedRef.current = false;
+          const n = allowDecimal ? parseFloat(text) : parseInt(text, 10);
+          const clean = Number.isFinite(n) ? Math.max(min, n) : min;
+          setText(String(clean));
+          if (Math.abs(clean - safeValue) > 1e-6) {
+            onChange(clean);
+          }
+        }}
         onChange={(e) => {
           const raw = e.target.value;
           setText(raw);
@@ -620,24 +737,21 @@ export const SelectablePill: React.FC<{
   className?: string;
 }> = ({ text, selected, onClick, accentWhenSelected = false, className = '' }) => {
   const { palette } = useEstimator();
-  const activeBg = accentWhenSelected ? palette.accent : palette.primary;
-  const activeBorder = palette.brandHighlight;
 
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`font-ui-thdr inline-flex min-h-[38px] items-center gap-1.5 rounded-[8px] px-3.5 py-1.5 text-xs font-semibold tracking-wide transition-all active:scale-95 hover:brightness-115 cursor-pointer whitespace-nowrap ${className}`}
-      style={{
-        backgroundColor: selected
-          ? ColorHexCodec.hexWithAlpha(activeBg, 0.94)
-          : ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.88),
-        border: `1.5px solid ${selected ? activeBorder : palette.outline}`,
-        boxShadow: selected
-          ? `0 0 14px ${ColorHexCodec.hexWithAlpha(palette.primary, 0.38)}`
-          : undefined,
-        color: selected ? '#FFFFFF' : palette.textMuted,
-      }}
+      className={`font-ui-thdr inline-flex min-h-[38px] items-center gap-1.5 rounded-[8px] border-[1.5px] px-3.5 py-1.5 text-xs font-semibold tracking-wide transition-all active:scale-95 hover:brightness-110 cursor-pointer whitespace-nowrap ${className}`}
+      style={
+        selected
+          ? getElectricTabStyle(palette, accentWhenSelected)
+          : {
+              backgroundColor: ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.88),
+              borderColor: palette.outline,
+              color: palette.textMuted,
+            }
+      }
     >
       {selected && <Check className="h-3.5 w-3.5 shrink-0" />}
       <span>{text}</span>

@@ -439,10 +439,10 @@ export const NotificationCenterPanel: React.FC<NotificationCenterPanelProps> = (
                 key={tab.id}
                 type="button"
                 onClick={() => setBucket(tab.id)}
-                className={`px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                className={`px-3 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer transition-all ${
                   bucket === tab.id
-                    ? 'bg-[#0078FF] text-white'
-                    : 'bg-[#08172E]/65 text-sky-100/80 border border-sky-200/20 hover:bg-white/10'
+                    ? 'thdr-tab-electric'
+                    : 'bg-[#08172E]/65 text-sky-100/80 border-sky-200/20 hover:bg-white/10'
                 }`}
               >
                 {tab.label}

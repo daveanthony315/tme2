@@ -15,6 +15,7 @@ import {
   ProposalStatus,
   documentTypeTitle,
 } from '../types/models';
+import { getElectricTabStyle } from '../theme/palette';
 
 export const EstimatorDocumentHeaderSection: React.FC<{
   modeDocType?: DocumentType;
@@ -159,11 +160,16 @@ export const EstimatorDocumentHeaderSection: React.FC<{
                         key={opt.type}
                         type="button"
                         onClick={() => setDraftDocType(opt.type)}
-                        className="rounded-lg px-4 py-1.5 text-xs font-extrabold transition-all cursor-pointer"
-                        style={{
-                          backgroundColor: active ? palette.primary : 'transparent',
-                          color: active ? '#FFFFFF' : palette.textMuted,
-                        }}
+                        className="rounded-lg border px-4 py-1.5 text-xs font-extrabold transition-all cursor-pointer"
+                        style={
+                          active
+                            ? getElectricTabStyle(palette)
+                            : {
+                                backgroundColor: 'transparent',
+                                borderColor: 'transparent',
+                                color: palette.textMuted,
+                              }
+                        }
                       >
                         {opt.label}
                       </button>

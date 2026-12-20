@@ -192,10 +192,10 @@ export const CrewHubScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveTab('checklists')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-bold whitespace-nowrap cursor-pointer transition-all ${
                 activeTab === 'checklists'
-                  ? 'bg-[#0078FF] text-white'
-                  : 'text-sky-100/80 hover:text-white'
+                  ? 'thdr-tab-electric'
+                  : 'border-transparent text-sky-100/80 hover:text-white'
               }`}
             >
               <ClipboardCheck className="h-4 w-4" />
@@ -204,10 +204,10 @@ export const CrewHubScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveTab('messages')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-bold whitespace-nowrap cursor-pointer transition-all ${
                 activeTab === 'messages'
-                  ? 'bg-[#0078FF] text-white'
-                  : 'text-sky-100/80 hover:text-white'
+                  ? 'thdr-tab-electric'
+                  : 'border-transparent text-sky-100/80 hover:text-white'
               }`}
             >
               <MessageSquare className="h-4 w-4" />
@@ -229,10 +229,10 @@ export const CrewHubScreen: React.FC = () => {
                     key={st}
                     type="button"
                     onClick={() => setStatusFilter(st)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                    className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-all ${
                       statusFilter === st
-                        ? 'bg-[#0078FF] text-white'
-                        : 'bg-[#0B1B32]/50 text-sky-100/80 hover:text-white border border-sky-200/20'
+                        ? 'thdr-tab-electric'
+                        : 'bg-[#0B1B32]/50 text-sky-100/80 hover:text-white border-sky-200/20'
                     }`}
                   >
                     {st === 'all'
@@ -661,10 +661,10 @@ export const CrewHubScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => setChannelFilter('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-all ${
                 channelFilter === 'all'
-                  ? 'bg-[#0078FF] text-white'
-                  : 'bg-[#10284B]/70 text-sky-100/80 border border-sky-200/20 hover:text-white'
+                  ? 'thdr-tab-electric'
+                  : 'bg-[#10284B]/70 text-sky-100/80 border-sky-200/20 hover:text-white'
               }`}
             >
               All Channels
@@ -674,10 +674,10 @@ export const CrewHubScreen: React.FC = () => {
                 key={ch}
                 type="button"
                 onClick={() => setChannelFilter(ch)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-all ${
                   channelFilter === ch
-                    ? 'bg-[#0078FF] text-white'
-                    : 'bg-[#10284B]/70 text-sky-100/80 border border-sky-200/20 hover:text-white'
+                    ? 'thdr-tab-electric'
+                    : 'bg-[#10284B]/70 text-sky-100/80 border-sky-200/20 hover:text-white'
                 }`}
               >
                 {CREW_MESSAGE_CHANNEL_LABELS[ch]}

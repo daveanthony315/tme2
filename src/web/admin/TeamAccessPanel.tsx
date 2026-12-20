@@ -182,7 +182,7 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
             Text the Crew Install Link to Android or iPhone devices — installing to the home screen
             or visiting{' '}
             <span className="font-mono text-white">
-              app.{activeTenant.primaryDomain || 'thehousedrcny.com'}
+              tme.{(activeTenant.primaryDomain || 'thehousedrcny.com').replace(/^www\./i, '')}
             </span>{' '}
             opens directly into the Field App without showing the customer website.
           </p>

@@ -816,7 +816,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       active: true,
     },
     {
-      hostname: `field.${FOUNDING_TENANT_DOMAIN}`,
+      hostname: `tme.${FOUNDING_TENANT_DOMAIN}`,
       tenantId: FOUNDING_TENANT_ID,
       companyName: DEFAULT_FOUNDING_TENANT.companyName,
       active: true,
@@ -1291,11 +1291,12 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
         if (normalized.startsWith('www.')) {
           candidates.push(normalized.slice(4));
         } else if (
+          normalized.startsWith('tme.') ||
           normalized.startsWith('app.') ||
           normalized.startsWith('field.') ||
           normalized.startsWith('crew.')
         ) {
-          const rootDomain = normalized.replace(/^(app|field|crew)\./, '');
+          const rootDomain = normalized.replace(/^(tme|app|field|crew)\./, '');
           if (rootDomain && rootDomain.includes('.')) {
             candidates.push(rootDomain);
           }
@@ -1460,6 +1461,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
             customDomains: [
               FOUNDING_TENANT_DOMAIN,
               `www.${FOUNDING_TENANT_DOMAIN}`,
+              `tme.${FOUNDING_TENANT_DOMAIN}`,
               `field.${FOUNDING_TENANT_DOMAIN}`,
             ],
             planTier: 'founder',
@@ -1476,11 +1478,11 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
           });
         }
 
-        // Seed domain bindings for apex, www storefront, and field.* PWA subdomain
+        // Seed domain bindings for apex, www storefront, and tme.* PWA subdomain
         for (const host of [
           FOUNDING_TENANT_DOMAIN,
           `www.${FOUNDING_TENANT_DOMAIN}`,
-          `field.${FOUNDING_TENANT_DOMAIN}`,
+          `tme.${FOUNDING_TENANT_DOMAIN}`,
         ]) {
           const dRef = doc(db, 'domainBindings', hostnameToDocId(host));
           const dSnap = await getDoc(dRef);

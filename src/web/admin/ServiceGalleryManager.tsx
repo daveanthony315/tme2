@@ -125,9 +125,9 @@ export const ServiceGalleryManager: React.FC = () => {
           <button
             type="button"
             onClick={() => handleSideSwitch('interior')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-all ${
               selectedSide === 'interior'
-                ? 'bg-blue-600 border-blue-600 text-white'
+                ? 'thdr-tab-electric'
                 : 'bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200'
             }`}
           >
@@ -136,9 +136,9 @@ export const ServiceGalleryManager: React.FC = () => {
           <button
             type="button"
             onClick={() => handleSideSwitch('exterior')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-all ${
               selectedSide === 'exterior'
-                ? 'bg-blue-600 border-blue-600 text-white'
+                ? 'thdr-tab-electric'
                 : 'bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200'
             }`}
           >
