@@ -11,13 +11,18 @@ import {
   Printer,
 } from 'lucide-react';
 import { useCloudPlatform } from '../context/CloudPlatformContext';
+import { useEstimator } from '../context/EstimatorContext';
 import {
   DEFAULT_BRAND_BACKGROUND,
   DEFAULT_BRAND_LOGO,
   DEFAULT_BRAND_PDF_HEADER,
+  resolveSafeBrandAssetUrl,
 } from '../domain/brandDefaults';
 import { EstimatorEngine } from '../domain/estimatorEngine';
 import { SharedProposalSnapshot } from '../types/cloudModels';
+import { ColorHexCodec, HeroBackdropChoice } from '../types/models';
+import { FieldAppLoadingScreen } from '../components/FieldAppLoadingScreen';
+import { ThemedBackgroundLayers, resolveBackdropSrc } from '../components/CommonComponents';
 
 export const ClientProposalView: React.FC = () => {
   const {
@@ -25,9 +30,12 @@ export const ClientProposalView: React.FC = () => {
     fetchSharedProposal,
     submitClientProposalResponse,
     setMode,
+    goBackMode,
+    isPlatformOwner,
     isContractorAdmin,
     publicProfile,
   } = useCloudPlatform();
+  const { palette, liveSettings } = useEstimator();
 
   const [loading, setLoading] = useState(true);
   const [proposal, setProposal] = useState<SharedProposalSnapshot | null>(null);
@@ -83,27 +91,52 @@ export const ClientProposalView: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#071329] flex items-center justify-center p-6">
-        <div className="max-w-md w-full thdr-surface-card rounded-2xl p-8 text-center space-y-3">
-          <div className="h-8 w-8 rounded-full border-2 border-[#16A8FF] border-t-transparent animate-spin mx-auto" />
-          <p className="text-sm font-semibold text-white">Loading proposal document...</p>
-        </div>
-      </div>
+      <FieldAppLoadingScreen
+        variant="loading"
+        companyName={publicProfile.companyName}
+        statusLabel="Loading proposal document..."
+      />
     );
   }
 
+  const themeBackdropSrc = resolveBackdropSrc(liveSettings);
+  const proposalBackdropSrc =
+    !liveSettings.showBlueprintBackdrop ||
+    liveSettings.heroBackdropChoice === HeroBackdropChoice.GRADIENT_ONLY
+      ? null
+      : liveSettings.heroBackdropChoice !== HeroBackdropChoice.DEFAULT_BLUEPRINT && themeBackdropSrc
+        ? themeBackdropSrc
+        : resolveSafeBrandAssetUrl(publicProfile.heroPhotoUrl, DEFAULT_BRAND_BACKGROUND);
+  const proposalBackdropOpacity = Math.max(
+    0,
+    Math.min(0.65, (liveSettings.backdropOpacityPct / 100) * 0.85)
+  );
+
   if (!proposal) {
     return (
-      <div className="min-h-screen bg-[#071329] flex items-center justify-center p-6">
-        <div className="max-w-md w-full thdr-surface-card rounded-2xl p-8 space-y-4">
-          <h1 className="text-xl font-bold text-white">Proposal Not Found</h1>
-          <p className="text-sm text-[#EAF2FF]/85">
+      <div
+        className="relative min-h-screen flex items-center justify-center p-6 transition-colors duration-200"
+        style={{ backgroundColor: palette.bg, color: palette.textPrimary }}
+      >
+        <ThemedBackgroundLayers
+          palette={palette}
+          backdropSrc={proposalBackdropSrc}
+          backdropOpacity={proposalBackdropOpacity}
+        />
+        <div className="relative z-10 max-w-md w-full thdr-surface-card rounded-[10px] p-8 space-y-4">
+          <h1
+            className="font-display-thdr text-xl font-bold uppercase"
+            style={{ color: palette.textPrimary }}
+          >
+            Proposal Not Found
+          </h1>
+          <p className="text-sm" style={{ color: palette.textMuted }}>
             This share link may have expired or been removed by the contractor.
           </p>
           <button
             type="button"
             onClick={() => setMode('public_site')}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF8A24] hover:bg-[#D96A16] text-white text-sm font-bold cursor-pointer transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[8px] thdr-btn-electric font-nav-thdr text-sm font-semibold cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" />
             Return to Website
@@ -120,45 +153,51 @@ export const ClientProposalView: React.FC = () => {
       : 0;
   const balanceAmount = Math.max(0, proposal.grandTotal - depositAmount);
 
-  const proposalBackdropSrc = publicProfile.heroPhotoUrl || DEFAULT_BRAND_BACKGROUND;
-
   return (
-    <div className="relative min-h-screen bg-[#071329] print:bg-white text-white pb-16">
-      {/* Fixed Preferred Background behind scrolling proposal sheet (hidden on print) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 overflow-hidden print:hidden"
-      >
-        <img
-          src={proposalBackdropSrc}
-          alt=""
-          className="w-full h-full object-cover object-center opacity-35"
-        />
-        <div
-          className="absolute inset-0 thdr-blueprint-grid"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(7,19,41,0.72) 0%, rgba(11,31,69,0.68) 55%, rgba(7,19,41,0.88) 100%)',
-          }}
-        />
-      </div>
+    <div
+      className="relative min-h-screen print:bg-white pb-16 transition-colors duration-200"
+      style={{ backgroundColor: palette.bg, color: palette.textPrimary }}
+    >
+      {/* Fixed Scheme-Matched Background behind scrolling proposal sheet (hidden on print) */}
+      <ThemedBackgroundLayers
+        palette={palette}
+        backdropSrc={proposalBackdropSrc}
+        backdropOpacity={proposalBackdropOpacity}
+        hideOnPrint
+      />
 
       {/* Top Action Bar */}
-      <header className="relative z-30 bg-[#0B1F45]/92 backdrop-blur-md border-b border-[#244675] sticky top-0 print:hidden">
+      <header
+        className="sticky top-0 z-30 backdrop-blur-md shadow-md print:hidden"
+        style={{
+          background: palette.headerGradientCss,
+          borderBottom: `1px solid ${ColorHexCodec.hexWithAlpha(palette.outline, 0.55)}`,
+        }}
+      >
         <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <button
             type="button"
-            onClick={() => setMode(isContractorAdmin ? 'web_admin' : 'public_site')}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#8CCBFF] hover:text-white cursor-pointer transition-colors"
+            onClick={() => {
+              if (!goBackMode()) {
+                setMode(
+                  isPlatformOwner ? 'platform_owner' : isContractorAdmin ? 'web_admin' : 'public_site'
+                );
+              }
+            }}
+            className="inline-flex items-center gap-1.5 font-nav-thdr text-xs font-semibold text-[#E6E6E6] hover:text-white cursor-pointer transition-colors"
           >
-            <ArrowLeft className="h-4 w-4" />
-            {isContractorAdmin ? 'Back to Admin Portal' : 'Back to Website'}
+            <ArrowLeft className="h-4 w-4 text-[#4DA3FF]" />
+            {isPlatformOwner
+              ? 'Back to Owner Platform'
+              : isContractorAdmin
+                ? 'Back to Admin Portal'
+                : 'Back to Website'}
           </button>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#075BFF] hover:bg-[#16A8FF] border border-[#16A8FF] text-xs font-bold text-white cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] thdr-btn-electric font-nav-thdr text-xs font-semibold text-white cursor-pointer"
             >
               <Printer className="h-3.5 w-3.5" />
               Print Copy
@@ -169,19 +208,19 @@ export const ClientProposalView: React.FC = () => {
 
       <main className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 pt-8 space-y-6">
         {/* Main Document Sheet */}
-        <div className="blueprint-glass-canvas print:bg-white border border-[#244675] print:border-slate-200 rounded-2xl overflow-hidden shadow-xl print:shadow-none">
-          {/* Flat 2D Print-Ready Header Banner */}
-          <div className="w-full bg-[#071329] border-b-4 border-[#FF8A24]">
+        <div className="bg-white border border-[#2A4E7D] print:border-[#E6E6E6] rounded-[10px] overflow-hidden shadow-xl print:shadow-none">
+          {/* Architectural Blueprint Document Header Banner */}
+          <div className="w-full bg-[#08172E] border-b-4 border-[#0078FF] overflow-hidden">
             <img
               src={DEFAULT_BRAND_PDF_HEADER}
-              alt={`${proposal.companyName} Document Header`}
+              alt={`${proposal.companyName} Architectural Blueprint Header`}
               referrerPolicy="no-referrer"
-              className="block w-full h-auto max-h-[240px] object-contain object-center bg-[#071329]"
+              className="block w-full h-36 sm:h-48 object-cover object-center bg-[#08172E]"
             />
           </div>
 
           {/* Header Metadata Bar */}
-          <div className="bg-[#0B1F45] print:bg-slate-900 text-white px-6 sm:px-8 py-6 border-b border-[#244675] flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+          <div className="bg-[#0B1F3B] text-white px-6 sm:px-8 py-6 border-b border-[#2A4E7D] flex flex-col sm:flex-row sm:items-center justify-between gap-6">
             <div className="space-y-2">
               <img
                 src={
@@ -193,37 +232,37 @@ export const ClientProposalView: React.FC = () => {
                 alt={proposal.companyName}
                 className="h-14 w-auto max-w-[240px] object-contain object-bottom bg-transparent"
               />
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#FF8A24]">
-                <FileText className="h-4 w-4" />
+              <div className="flex items-center gap-2 font-nav-thdr text-xs font-semibold uppercase tracking-widest text-[#4DA3FF]">
+                <FileText className="h-4 w-4 text-[#0078FF]" />
                 <span>
                   {proposal.docType === 'proposal' ? 'Client Proposal' : 'Project Estimate'} #
                   {proposal.estimateNumericId}
                 </span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight font-display-thdr">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight font-display-thdr">
                 {proposal.companyName}
               </h1>
               {proposal.companyTagline && (
-                <p className="text-xs text-[#8CCBFF]">{proposal.companyTagline}</p>
+                <p className="text-xs text-[#E6E6E6]/85">{proposal.companyTagline}</p>
               )}
             </div>
 
-            <div className="text-xs text-slate-300 space-y-1 sm:text-right">
+            <div className="text-xs text-[#E6E6E6] space-y-1 sm:text-right">
               {proposal.companyPhone && (
                 <div className="flex sm:justify-end items-center gap-1.5">
-                  <Phone className="h-3.5 w-3.5 text-orange-400" />
+                  <Phone className="h-3.5 w-3.5 text-[#4DA3FF]" />
                   <span className="font-mono">{proposal.companyPhone}</span>
                 </div>
               )}
               {proposal.companyEmail && (
                 <div className="flex sm:justify-end items-center gap-1.5">
-                  <Mail className="h-3.5 w-3.5 text-orange-400" />
+                  <Mail className="h-3.5 w-3.5 text-[#4DA3FF]" />
                   <span>{proposal.companyEmail}</span>
                 </div>
               )}
               {proposal.companyAddress && (
                 <div className="flex sm:justify-end items-center gap-1.5">
-                  <MapPin className="h-3.5 w-3.5 text-orange-400" />
+                  <MapPin className="h-3.5 w-3.5 text-[#4DA3FF]" />
                   <span>{proposal.companyAddress}</span>
                 </div>
               )}
@@ -231,22 +270,30 @@ export const ClientProposalView: React.FC = () => {
           </div>
 
           {/* Project Summary Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 px-6 sm:px-8 py-5 bg-slate-50 border-b border-slate-200 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 px-6 sm:px-8 py-5 bg-[#E6E6E6]/45 border-b border-[#E6E6E6] text-xs">
             <div>
-              <div className="text-slate-500 font-semibold">Prepared For</div>
-              <div className="text-sm font-bold text-slate-900 mt-0.5">{proposal.customerName}</div>
+              <div className="text-[#0B1F3B]/70 font-nav-thdr font-semibold uppercase tracking-wider text-[10px]">
+                Prepared For
+              </div>
+              <div className="text-sm font-bold text-[#0B1F3B] mt-0.5">{proposal.customerName}</div>
             </div>
             <div>
-              <div className="text-slate-500 font-semibold">Project</div>
-              <div className="text-sm font-bold text-slate-900 mt-0.5">{proposal.projectName}</div>
+              <div className="text-[#0B1F3B]/70 font-nav-thdr font-semibold uppercase tracking-wider text-[10px]">
+                Project
+              </div>
+              <div className="text-sm font-bold text-[#0B1F3B] mt-0.5">{proposal.projectName}</div>
             </div>
             <div>
-              <div className="text-slate-500 font-semibold">Issue Date</div>
-              <div className="font-mono font-bold text-slate-900 mt-0.5">{proposal.date}</div>
+              <div className="text-[#0B1F3B]/70 font-nav-thdr font-semibold uppercase tracking-wider text-[10px]">
+                Issue Date
+              </div>
+              <div className="font-mono font-bold text-[#0B1F3B] mt-0.5">{proposal.date}</div>
             </div>
             <div>
-              <div className="text-slate-500 font-semibold">Valid Through</div>
-              <div className="font-mono font-bold text-slate-900 mt-0.5">
+              <div className="text-[#0B1F3B]/70 font-nav-thdr font-semibold uppercase tracking-wider text-[10px]">
+                Valid Through
+              </div>
+              <div className="font-mono font-bold text-[#0B1F3B] mt-0.5">
                 {proposal.validUntil || '30 Days'}
               </div>
             </div>
@@ -254,42 +301,86 @@ export const ClientProposalView: React.FC = () => {
 
           {/* Room-by-Room Scope Breakdown */}
           <div className="px-6 sm:px-8 py-6 space-y-4">
-            <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-500">
+            <h2 className="font-nav-thdr text-sm font-semibold uppercase tracking-wider text-[#0B1F3B]">
               Itemized Scope of Work
             </h2>
 
             {proposal.roomSummaries.length === 0 ? (
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-[#0B1F3B]/80">
                 General scope summary prepared by {proposal.companyName}.
               </p>
             ) : (
-              <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
+              <div className="divide-y divide-[#E6E6E6] border border-[#E6E6E6] rounded-[8px] overflow-hidden">
                 {proposal.roomSummaries.map((room, i) => (
-                  <div
-                    key={`${room.name}_${i}`}
-                    className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-slate-900">
-                          {room.name.trim() || (room.side === 'exterior' ? 'Exterior Area' : 'Interior Area')}
-                        </span>
-                        <span className="text-xs font-semibold text-slate-500 capitalize">
-                          ({room.side})
-                        </span>
+                  <div key={`${room.name}_${i}`} className="p-4 sm:p-5 space-y-3 bg-white">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-[#0B1F3B]">
+                            {room.name.trim() ||
+                              (room.side === 'exterior' ? 'Exterior Area' : 'Interior Area')}
+                          </span>
+                          <span className="text-xs font-semibold text-[#0B1F3B]/65 capitalize">
+                            ({room.side})
+                          </span>
+                        </div>
+                        {room.dimensions && (
+                          <div className="font-mono text-xs text-[#0B1F3B]/70">
+                            {room.dimensions}
+                          </div>
+                        )}
                       </div>
-                      {room.dimensions && (
-                        <div className="font-mono text-xs text-slate-500">{room.dimensions}</div>
-                      )}
-                      {room.services.length > 0 && (
-                        <div className="text-xs text-slate-700 pt-1">
+                      <div className="font-mono text-base font-bold text-[#0B1F3B] tabular-nums shrink-0">
+                        {EstimatorEngine.formatMoney(room.roomTotal, cur)}
+                      </div>
+                    </div>
+
+                    {room.serviceDetails && room.serviceDetails.length > 0 ? (
+                      <div className="space-y-2.5 pt-1">
+                        {room.serviceDetails.map((detail, sIdx) => (
+                          <div
+                            key={`${detail.serviceId || detail.serviceName}_${sIdx}`}
+                            className="rounded-[6px] border border-[#E6E6E6] border-l-[3px] border-l-[#0078FF] bg-[#F8FAFC] p-3 space-y-1.5"
+                          >
+                            <div className="flex flex-wrap items-baseline justify-between gap-2">
+                              <div className="text-xs font-bold text-[#0B1F3B]">
+                                {detail.serviceName}
+                                {detail.itemName && detail.itemName !== detail.serviceName
+                                  ? ` — ${detail.itemName}`
+                                  : ''}
+                                {detail.serviceId && (
+                                  <span className="ml-1.5 font-mono text-[10px] font-bold text-[#2A4E7D]">
+                                    [{detail.serviceId}]
+                                  </span>
+                                )}
+                              </div>
+                              <div className="font-mono text-xs font-bold text-[#0B1F3B] tabular-nums">
+                                {EstimatorEngine.formatMoney(detail.lineTotal, cur)}
+                              </div>
+                            </div>
+                            {detail.pdfDescriptionEnabled && detail.description.trim().length > 0 && (
+                              <p className="text-xs text-[#0B1F3B]/85 leading-relaxed">
+                                {detail.description}
+                              </p>
+                            )}
+                            <div className="flex flex-wrap gap-x-4 gap-y-0.5 font-mono text-[11px] text-[#0B1F3B]/70 tabular-nums">
+                              <span>
+                                Quantity: {EstimatorEngine.formatQty(detail.quantity)} {detail.unit}
+                              </span>
+                              <span>
+                                Unit Price: {EstimatorEngine.formatMoney(detail.rate, cur)}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      room.services.length > 0 && (
+                        <div className="text-xs text-[#0B1F3B]/85 pt-1">
                           {room.services.join(' · ')}
                         </div>
-                      )}
-                    </div>
-                    <div className="font-mono text-base font-bold text-slate-900 tabular-nums shrink-0">
-                      {EstimatorEngine.formatMoney(room.roomTotal, cur)}
-                    </div>
+                      )
+                    )}
                   </div>
                 ))}
               </div>
@@ -298,14 +389,14 @@ export const ClientProposalView: React.FC = () => {
             {/* Financial Summary */}
             <div className="pt-4 flex justify-end">
               <div className="w-full sm:w-80 space-y-2 text-sm">
-                <div className="flex justify-between text-slate-600">
+                <div className="flex justify-between text-[#0B1F3B]/80">
                   <span>Subtotal</span>
                   <span className="font-mono font-semibold tabular-nums">
                     {EstimatorEngine.formatMoney(proposal.subtotal, cur)}
                   </span>
                 </div>
                 {proposal.discount > 0 && (
-                  <div className="flex justify-between text-emerald-700">
+                  <div className="flex justify-between text-[#0052B8]">
                     <span>Discount</span>
                     <span className="font-mono font-semibold tabular-nums">
                       -{EstimatorEngine.formatMoney(proposal.discount, cur)}
@@ -313,24 +404,24 @@ export const ClientProposalView: React.FC = () => {
                   </div>
                 )}
                 {proposal.tax > 0 && (
-                  <div className="flex justify-between text-slate-600">
+                  <div className="flex justify-between text-[#0B1F3B]/80">
                     <span>Tax</span>
                     <span className="font-mono font-semibold tabular-nums">
                       {EstimatorEngine.formatMoney(proposal.tax, cur)}
                     </span>
                   </div>
                 )}
-                <div className="flex justify-between pt-3 border-t border-slate-200 text-base font-extrabold text-slate-900">
+                <div className="flex justify-between pt-3 border-t border-[#E6E6E6] text-base font-extrabold text-[#0B1F3B]">
                   <span>Total Investment</span>
-                  <span className="font-mono tabular-nums">
+                  <span className="font-mono tabular-nums text-[#0052B8]">
                     {EstimatorEngine.formatMoney(proposal.grandTotal, cur)}
                   </span>
                 </div>
                 {proposal.depositPercent > 0 && (
-                  <div className="pt-2 text-xs text-slate-600 space-y-1 border-t border-slate-100">
+                  <div className="pt-2 text-xs text-[#0B1F3B]/80 space-y-1 border-t border-[#E6E6E6]">
                     <div className="flex justify-between">
                       <span>Deposit to Schedule ({proposal.depositPercent}%)</span>
-                      <span className="font-mono font-bold text-slate-900 tabular-nums">
+                      <span className="font-mono font-bold text-[#0B1F3B] tabular-nums">
                         {EstimatorEngine.formatMoney(depositAmount, cur)}
                       </span>
                     </div>
@@ -347,11 +438,11 @@ export const ClientProposalView: React.FC = () => {
 
             {/* Terms */}
             {proposal.termsText && (
-              <div className="pt-6 border-t border-slate-200">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
-                  Terms & Conditions
+              <div className="pt-6 border-t border-[#E6E6E6]">
+                <h3 className="font-nav-thdr text-xs font-semibold uppercase tracking-wider text-[#0B1F3B] mb-2">
+                  Terms &amp; Conditions
                 </h3>
-                <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">
+                <p className="text-xs text-[#0B1F3B]/80 leading-relaxed whitespace-pre-line">
                   {proposal.termsText}
                 </p>
               </div>
@@ -360,41 +451,45 @@ export const ClientProposalView: React.FC = () => {
         </div>
 
         {/* Client Approval / Revision Panel */}
-        <div className="blueprint-glass-canvas border border-[#244675] rounded-2xl p-6 sm:p-8 space-y-4 print:hidden">
+        <div className="thdr-surface-card rounded-[10px] p-6 sm:p-8 space-y-4 print:hidden">
           {errorMsg && (
-            <div className="rounded-xl bg-[#EF4444]/15 border border-[#EF4444] px-4 py-3 text-xs font-semibold text-red-100">
+            <div className="rounded-[8px] bg-[#10284B] border border-[#E6E6E6]/45 px-4 py-3 text-xs font-semibold text-white">
               {errorMsg}
             </div>
           )}
 
           {proposal.clientStatus === 'approved' ? (
-            <div className="flex items-start gap-3 text-[#26B765]">
-              <CheckCircle2 className="h-6 w-6 shrink-0 mt-0.5" />
+            <div className="flex items-start gap-3 text-[#4DA3FF]">
+              <CheckCircle2 className="h-6 w-6 shrink-0 mt-0.5 text-[#0078FF]" />
               <div className="space-y-1">
-                <h3 className="text-base font-bold text-white">Proposal Approved</h3>
-                <p className="text-sm text-[#EAF2FF]/85">
+                <h3 className="font-display-thdr text-base font-bold text-white uppercase">
+                  Proposal Approved
+                </h3>
+                <p className="text-sm text-[#E6E6E6]/90">
                   This proposal has been formally approved and locked. {proposal.companyName} has
                   been notified to finalize scheduling and deposit details.
                 </p>
                 {proposal.clientResponseNote && (
-                  <p className="text-xs text-[#EAF2FF] bg-[#071329]/75 border border-[#244675] rounded-lg p-3 mt-2">
-                    Your note: "{proposal.clientResponseNote}"
+                  <p className="text-xs text-[#E6E6E6] bg-[#08172E]/85 border border-[#2A4E7D] rounded-[8px] p-3 mt-2">
+                    Your note: &quot;{proposal.clientResponseNote}&quot;
                   </p>
                 )}
               </div>
             </div>
           ) : proposal.clientStatus === 'revision_requested' ? (
-            <div className="flex items-start gap-3 text-[#FF8A24]">
-              <Clock className="h-6 w-6 shrink-0 mt-0.5" />
+            <div className="flex items-start gap-3 text-[#4DA3FF]">
+              <Clock className="h-6 w-6 shrink-0 mt-0.5 text-[#4DA3FF]" />
               <div className="space-y-1">
-                <h3 className="text-base font-bold text-white">Revision Requested</h3>
-                <p className="text-sm text-[#EAF2FF]/85">
+                <h3 className="font-display-thdr text-base font-bold text-white uppercase">
+                  Revision Requested
+                </h3>
+                <p className="text-sm text-[#E6E6E6]/90">
                   Your feedback has been sent directly to {proposal.companyName}. Once updated, the
                   revised proposal will appear at this same link.
                 </p>
                 {proposal.clientResponseNote && (
-                  <p className="text-xs text-[#EAF2FF] bg-[#071329]/75 border border-[#244675] rounded-lg p-3 mt-2">
-                    Your requested change: "{proposal.clientResponseNote}"
+                  <p className="text-xs text-[#E6E6E6] bg-[#08172E]/85 border border-[#2A4E7D] rounded-[8px] p-3 mt-2">
+                    Your requested change: &quot;{proposal.clientResponseNote}&quot;
                   </p>
                 )}
               </div>
@@ -402,10 +497,12 @@ export const ClientProposalView: React.FC = () => {
           ) : (
             <>
               <div className="flex items-center gap-2">
-                <MessageSquare className="h-4 w-4 text-[#FF8A24]" />
-                <h3 className="text-base font-bold text-white">Respond to This Proposal</h3>
+                <MessageSquare className="h-4 w-4 text-[#0078FF]" />
+                <h3 className="font-display-thdr text-base font-bold text-white uppercase">
+                  Respond to This Proposal
+                </h3>
               </div>
-              <p className="text-xs text-[#EAF2FF]/85">
+              <p className="text-xs text-[#E6E6E6]/85">
                 Add any scheduling preferences or requested scope adjustments, then approve or
                 request a revision below.
               </p>
@@ -414,14 +511,14 @@ export const ClientProposalView: React.FC = () => {
                 value={responseNote}
                 onChange={(e) => setResponseNote(e.target.value)}
                 placeholder="Optional note for your contractor (e.g., preferred start week or material finish choice)..."
-                className="w-full rounded-xl border border-[#244675] bg-[#071329]/85 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#16A8FF]"
+                className="w-full rounded-[8px] border border-[#2A4E7D] bg-[#08172E]/90 px-3.5 py-2.5 text-sm text-white placeholder-[#E6E6E6]/45 focus:outline-none focus:border-[#0078FF]"
               />
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
                   disabled={submitting}
                   onClick={() => void handleRespond('approved')}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#26B765] hover:brightness-110 disabled:opacity-60 text-white text-sm font-bold cursor-pointer transition-all"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-[8px] thdr-btn-electric disabled:opacity-60 font-nav-thdr text-sm font-semibold uppercase tracking-wider cursor-pointer"
                 >
                   <CheckCircle2 className="h-4 w-4" />
                   {submitting ? 'Submitting...' : 'Approve Proposal'}
@@ -430,7 +527,7 @@ export const ClientProposalView: React.FC = () => {
                   type="button"
                   disabled={submitting}
                   onClick={() => void handleRespond('revision_requested')}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-[#244675] bg-[#0B1F45] hover:border-[#16A8FF] disabled:opacity-60 text-white text-sm font-bold cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-[8px] thdr-btn-steel disabled:opacity-60 font-nav-thdr text-sm font-semibold uppercase tracking-wider cursor-pointer"
                 >
                   Request Revision
                 </button>

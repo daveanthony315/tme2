@@ -800,6 +800,255 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "RegistrationCommRecord": {
+      "title": "RegistrationCommRecord",
+      "description": "Registration, onboarding, licensing, and domain setup communication between Platform Owner and subscriber Contractor Admins.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderEmail": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "senderRole": {
+          "type": "string",
+          "enum": ["platform_owner", "contractor_admin"]
+        },
+        "recipientEmail": { "type": "string", "maxLength": 180 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "onboarding",
+            "registration",
+            "billing_license",
+            "domain_setup",
+            "support",
+            "announcement"
+          ]
+        },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "status": {
+          "type": "string",
+          "enum": ["open", "awaiting_subscriber", "resolved"]
+        },
+        "pinned": { "type": "boolean" },
+        "applicationId": { "type": "string", "maxLength": 128 },
+        "applicantUid": { "type": "string", "maxLength": 128 },
+        "emailDeliveryStatus": {
+          "type": "string",
+          "enum": ["sent", "logged_fallback", "not_sent"]
+        },
+        "emailRecipient": { "type": "string", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tenantId",
+        "companyName",
+        "senderUid",
+        "senderEmail",
+        "senderName",
+        "senderRole",
+        "recipientEmail",
+        "category",
+        "subject",
+        "body",
+        "status",
+        "pinned",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NotificationRecord": {
+      "title": "NotificationRecord",
+      "description": "Real-time cross-surface notification alert generated from customer website, client proposals, subscriber applications, field crew, and owner governance actions.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "sourceSurface": {
+          "type": "string",
+          "enum": [
+            "customer_website",
+            "client_proposal",
+            "potential_subscriber",
+            "field_app",
+            "subscriber_admin",
+            "system_owner"
+          ]
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "quote_lead",
+            "preliminary_estimate",
+            "proposal_response",
+            "subscription_application",
+            "subscriber_update",
+            "registration_email",
+            "crew_message",
+            "crew_checklist",
+            "time_entry",
+            "invite_claimed"
+          ]
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["normal", "high", "urgent"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["unread", "read", "resolved"]
+        },
+        "audience": {
+          "type": "string",
+          "enum": ["owner_only", "tenant_admins", "all_staff"]
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "actorEmail": { "type": "string", "maxLength": 180 },
+        "actorRole": {
+          "type": "string",
+          "enum": [
+            "public",
+            "client",
+            "applicant",
+            "contractor_field",
+            "contractor_admin",
+            "platform_owner"
+          ]
+        },
+        "applicationId": { "type": "string", "maxLength": 128 },
+        "commId": { "type": "string", "maxLength": 128 },
+        "leadId": { "type": "string", "maxLength": 128 },
+        "shareId": { "type": "string", "maxLength": 128 },
+        "checklistId": { "type": "string", "maxLength": 128 },
+        "messageId": { "type": "string", "maxLength": 128 },
+        "timeEntryId": { "type": "string", "maxLength": 128 },
+        "emailDispatched": { "type": "boolean" },
+        "emailDeliveryStatus": {
+          "type": "string",
+          "enum": ["sent", "logged_fallback", "not_sent"]
+        },
+        "emailRecipient": { "type": "string", "maxLength": 180 },
+        "targetSection": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tenantId",
+        "companyName",
+        "sourceSurface",
+        "category",
+        "priority",
+        "status",
+        "audience",
+        "title",
+        "message",
+        "actorUid",
+        "actorName",
+        "actorEmail",
+        "actorRole",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SubscriptionApplication": {
+      "title": "SubscriptionApplication",
+      "description": "Google-authenticated contractor subscription request awaiting Platform Owner approval.",
+      "type": "object",
+      "properties": {
+        "applicantUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "applicantEmail": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 180
+        },
+        "contactName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "serviceArea": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "desiredDomain": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "planTier": {
+          "type": "string",
+          "enum": ["starter", "pro", "enterprise"]
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["monthly", "annual"]
+        },
+        "requestedSeats": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "approvedTenantId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "ownerNotes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "applicantUid",
+        "applicantEmail",
+        "contactName",
+        "companyName",
+        "phone",
+        "serviceArea",
+        "desiredDomain",
+        "planTier",
+        "billingCycle",
+        "requestedSeats",
+        "notes",
+        "status",
+        "approvedTenantId",
+        "ownerNotes",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -814,6 +1063,18 @@
     "/userMemberships/{uid}": {
       "schema": { "$ref": "#/entities/UserMembershipSummary" },
       "description": "Per-user summary of assigned contractor tenants and roles."
+    },
+    "/registrationComms/{commId}": {
+      "schema": { "$ref": "#/entities/RegistrationCommRecord" },
+      "description": "Owner-to-subscriber registration, onboarding, licensing, and domain communications."
+    },
+    "/platformNotifications/{notifId}": {
+      "schema": { "$ref": "#/entities/NotificationRecord" },
+      "description": "Global live notifications feed for the Platform Owner aggregating website leads, subscriber applications, client proposals, and field crew alerts."
+    },
+    "/subscriptionApplications/{appId}": {
+      "schema": { "$ref": "#/entities/SubscriptionApplication" },
+      "description": "Google-authenticated contractor subscription applications managed and approved by the Platform Owner."
     },
     "/tenants/{tenantId}": {
       "schema": { "$ref": "#/entities/TenantRecord" },
@@ -874,6 +1135,10 @@
     "/tenants/{tenantId}/crewMessages/{messageId}": {
       "schema": { "$ref": "#/entities/CrewMessageRecord" },
       "description": "Tenant-isolated internal crew and office communication feed."
+    },
+    "/tenants/{tenantId}/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/NotificationRecord" },
+      "description": "Tenant-isolated live notification inbox for Contractor Admins and scoped Field Crew alerts."
     },
     "/sharedProposals/{shareId}": {
       "schema": { "$ref": "#/entities/SharedProposalSnapshot" },

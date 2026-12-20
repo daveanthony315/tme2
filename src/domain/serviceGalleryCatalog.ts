@@ -782,6 +782,235 @@ export function buildServiceFolders(priceBook: PriceBookItem[]): ServiceFolderDe
   return folders;
 }
 
+export type QuickCalculatorTabId =
+  | 'drywall'
+  | 'painting'
+  | 'flooring_tile'
+  | 'fencing'
+  | 'siding'
+  | 'roofing'
+  | 'trim_carpentry';
+
+export interface QuickCalculatorTabDef {
+  id: QuickCalculatorTabId;
+  label: string;
+  shortDesc: string;
+  side: GalleryPhotoSide;
+  unitLabel: string;
+  unitShort: 'SF' | 'LF';
+  minQty: number;
+  maxQty: number;
+  step: number;
+  priceBookCategories: string[];
+  estimatorCategoryId: string;
+  subcategoryHint?: string;
+  fallbackLowRate: number;
+  fallbackHighRate: number;
+}
+
+export const QUICK_CALCULATOR_TABS: QuickCalculatorTabDef[] = [
+  {
+    id: 'drywall',
+    label: 'Drywall',
+    shortDesc: 'Hang, tape, mud, skim-coat & repair',
+    side: 'interior',
+    unitLabel: 'Wall / Ceiling Area (SF)',
+    unitShort: 'SF',
+    minQty: 0,
+    maxQty: 2500,
+    step: 25,
+    priceBookCategories: ['Drywall'],
+    estimatorCategoryId: 'drywall',
+    fallbackLowRate: 3.25,
+    fallbackHighRate: 5.75,
+  },
+  {
+    id: 'painting',
+    label: 'Painting',
+    shortDesc: 'Walls, ceilings, prep & prime',
+    side: 'interior',
+    unitLabel: 'Paintable Area (SF)',
+    unitShort: 'SF',
+    minQty: 0,
+    maxQty: 3500,
+    step: 25,
+    priceBookCategories: ['Painting', 'Interior Painting'],
+    estimatorCategoryId: 'painting',
+    fallbackLowRate: 2.0,
+    fallbackHighRate: 4.25,
+  },
+  {
+    id: 'flooring_tile',
+    label: 'Flooring & Tile',
+    shortDesc: 'LVP, hardwood, laminate, floor & wall tile',
+    side: 'interior',
+    unitLabel: 'Floor / Tile Area (SF)',
+    unitShort: 'SF',
+    minQty: 0,
+    maxQty: 2000,
+    step: 25,
+    priceBookCategories: ['Flooring', 'Tile'],
+    estimatorCategoryId: 'flooring',
+    fallbackLowRate: 6.5,
+    fallbackHighRate: 14.5,
+  },
+  {
+    id: 'fencing',
+    label: 'Fencing',
+    shortDesc: 'Wood privacy, vinyl & picket runs',
+    side: 'exterior',
+    unitLabel: 'Linear Footage (LF)',
+    unitShort: 'LF',
+    minQty: 0,
+    maxQty: 400,
+    step: 10,
+    priceBookCategories: ['Fencing'],
+    estimatorCategoryId: 'fencing',
+    fallbackLowRate: 32,
+    fallbackHighRate: 68,
+  },
+  {
+    id: 'siding',
+    label: 'Siding',
+    shortDesc: 'Vinyl, fiber cement, wrap & trim',
+    side: 'exterior',
+    unitLabel: 'Exterior Wall Area (SF)',
+    unitShort: 'SF',
+    minQty: 0,
+    maxQty: 3000,
+    step: 50,
+    priceBookCategories: ['Siding'],
+    estimatorCategoryId: 'siding',
+    fallbackLowRate: 7.5,
+    fallbackHighRate: 14.5,
+  },
+  {
+    id: 'roofing',
+    label: 'Roofing',
+    shortDesc: 'Architectural shingle tear-off & replacement',
+    side: 'exterior',
+    unitLabel: 'Roof Surface Area (SF)',
+    unitShort: 'SF',
+    minQty: 0,
+    maxQty: 4000,
+    step: 50,
+    priceBookCategories: ['Roofing'],
+    estimatorCategoryId: 'roofing',
+    fallbackLowRate: 5.0,
+    fallbackHighRate: 9.5,
+  },
+  {
+    id: 'trim_carpentry',
+    label: 'Trim Carpentry / Molding',
+    shortDesc: 'Baseboard, window/door casing & crown molding',
+    side: 'interior',
+    unitLabel: 'Trim / Molding Length (LF)',
+    unitShort: 'LF',
+    minQty: 0,
+    maxQty: 600,
+    step: 10,
+    priceBookCategories: ['Trim & Millwork', 'Trim & Finish Carpentry', 'Trim', 'Millwork'],
+    estimatorCategoryId: 'windows_doors',
+    subcategoryHint: 'wd_trim_casing',
+    fallbackLowRate: 6.0,
+    fallbackHighRate: 13.5,
+  },
+];
+
+export function mapFolderIdToQuickCalcTab(folderId?: string | null): QuickCalculatorTabId {
+  switch (folderId) {
+    case 'drywall':
+      return 'drywall';
+    case 'painting':
+      return 'painting';
+    case 'flooring':
+    case 'tile':
+      return 'flooring_tile';
+    case 'fencing':
+      return 'fencing';
+    case 'siding':
+      return 'siding';
+    case 'roofing':
+      return 'roofing';
+    case 'windows-doors':
+    case 'trim':
+    case 'trim_carpentry':
+      return 'trim_carpentry';
+    default:
+      return 'drywall';
+  }
+}
+
+export function calculateQuickCalculatorRange(params: {
+  tab: QuickCalculatorTabDef;
+  qty: number;
+  finishTier: 'standard' | 'midrange' | 'custom';
+  priceBook: PriceBookItem[];
+}): { low: number; high: number; matchedItemCount: number } {
+  const { tab, qty, finishTier, priceBook } = params;
+  const terms = tab.priceBookCategories.map((c) => c.toLowerCase());
+  const matched = priceBook.filter((item) => {
+    if (item.active === false) return false;
+    const cleanCat = item.category.replace(/^\d+\s*/, '').trim().toLowerCase();
+    const matchesCat = terms.some((t) => cleanCat === t || cleanCat.includes(t));
+    return matchesCat && (item.benchmarkUnitPrice > 0 || item.lowUnitPrice > 0 || item.highUnitPrice > 0);
+  });
+
+  if (!Number.isFinite(qty) || qty <= 0) {
+    return { low: 0, high: 0, matchedItemCount: matched.length };
+  }
+
+  const tierMult = finishTier === 'standard' ? 0.88 : finishTier === 'custom' ? 1.28 : 1.0;
+
+  let lowRate = tab.fallbackLowRate;
+  let highRate = tab.fallbackHighRate;
+
+  const comparableRates = matched
+    .map((item) => {
+      const unit = (item.unit || '').trim().toUpperCase();
+      // Only pool items compatible with the tab unit (SF/SQ for area tabs, LF for linear tabs)
+      const isAreaTab = tab.unitShort === 'SF';
+      if (isAreaTab && unit !== 'SF' && unit !== 'SQFT' && unit !== 'SQ FT' && unit !== 'SQ') {
+        return null;
+      }
+      if (!isAreaTab && unit !== 'LF' && unit !== 'LIN FT') {
+        return null;
+      }
+      const divisor = unit === 'SQ' ? 100 : 1;
+      const baseBench = item.benchmarkUnitPrice > 0 ? item.benchmarkUnitPrice : 0;
+      const itemLow = (item.lowUnitPrice > 0 ? item.lowUnitPrice : baseBench * 0.85) / divisor;
+      const itemHigh = (item.highUnitPrice > 0 ? item.highUnitPrice : baseBench * 1.15) / divisor;
+      if (itemLow <= 0 && itemHigh <= 0) return null;
+      return {
+        low: Math.min(itemLow || itemHigh, itemHigh || itemLow),
+        high: Math.max(itemLow || itemHigh, itemHigh || itemLow),
+      };
+    })
+    .filter((r): r is { low: number; high: number } => r !== null);
+
+  if (comparableRates.length > 0) {
+    const avgLow = comparableRates.reduce((sum, r) => sum + r.low, 0) / comparableRates.length;
+    const avgHigh = comparableRates.reduce((sum, r) => sum + r.high, 0) / comparableRates.length;
+    lowRate = Math.min(
+      Math.max(avgLow, tab.fallbackLowRate * 0.55),
+      tab.fallbackHighRate * 1.65
+    );
+    highRate = Math.max(
+      lowRate * 1.15,
+      Math.min(Math.max(avgHigh, tab.fallbackHighRate * 0.65), tab.fallbackHighRate * 2.1)
+    );
+  }
+
+  const rawLow = Math.max(25, qty * lowRate * tierMult);
+  const rawHigh = Math.max(rawLow * 1.15, qty * highRate * tierMult);
+
+  return {
+    low: Math.round(rawLow / 25) * 25,
+    high: Math.round(rawHigh / 25) * 25,
+    matchedItemCount: matched.length,
+  };
+}
+
 /**
  * Computes a live Low-High ballpark estimate range for EZ Estimator Lite
  * using matching Price Book unit rates when present, falling back to curated ranges.
@@ -796,15 +1025,17 @@ export function calculateQuickLiteRange(params: {
 }): { low: number; high: number; matchedItemCount: number } {
   const { folder, qty, finishTier, priceBook, renovationLowPerSqFt, renovationHighPerSqFt } =
     params;
-  const safeQty = Math.max(1, qty);
-  const tierMult = finishTier === 'standard' ? 0.88 : finishTier === 'custom' ? 1.28 : 1.0;
-
   const catSet = new Set(folder.priceBookCategories.map((c) => c.toLowerCase()));
   const matched = priceBook.filter(
     (item) =>
       catSet.has(item.category.toLowerCase()) &&
       (item.benchmarkUnitPrice > 0 || item.lowUnitPrice > 0)
   );
+  if (!Number.isFinite(qty) || qty <= 0) {
+    return { low: 0, high: 0, matchedItemCount: matched.length };
+  }
+  const safeQty = qty;
+  const tierMult = finishTier === 'standard' ? 0.88 : finishTier === 'custom' ? 1.28 : 1.0;
 
   let lowRate = folder.quickCalcFallbackLowRate;
   let highRate = folder.quickCalcFallbackHighRate;
@@ -840,7 +1071,7 @@ export function calculateQuickLiteRange(params: {
     );
   }
 
-  const rawLow = Math.max(350, safeQty * lowRate * tierMult);
+  const rawLow = Math.max(25, safeQty * lowRate * tierMult);
   const rawHigh = Math.max(rawLow * 1.18, safeQty * highRate * tierMult);
 
   return {

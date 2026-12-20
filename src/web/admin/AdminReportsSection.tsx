@@ -23,13 +23,13 @@ import { ExpenseCategory } from '../../types/cloudModels';
 import { ProposalStatus } from '../../types/models';
 
 const EXPENSE_CATEGORIES: { value: ExpenseCategory; label: string; color: string }[] = [
-  { value: 'materials', label: 'Materials & Supplies', color: '#F97316' },
-  { value: 'subcontractor', label: 'Subcontractors', color: '#0F172A' },
-  { value: 'equipment', label: 'Equipment / Rental', color: '#2563EB' },
-  { value: 'permits', label: 'Permits & Inspections', color: '#16A34A' },
-  { value: 'fuel', label: 'Fuel & Fleet', color: '#D97706' },
-  { value: 'overhead', label: 'Office & Overhead', color: '#64748B' },
-  { value: 'other', label: 'Other', color: '#94A3B8' },
+  { value: 'materials', label: 'Materials & Supplies', color: '#0078FF' },
+  { value: 'subcontractor', label: 'Subcontractors', color: '#2A4E7D' },
+  { value: 'equipment', label: 'Equipment / Rental', color: '#4DA3FF' },
+  { value: 'permits', label: 'Permits & Inspections', color: '#0052B8' },
+  { value: 'fuel', label: 'Fuel & Fleet', color: '#9BB4D4' },
+  { value: 'overhead', label: 'Office & Overhead', color: '#E6E6E6' },
+  { value: 'other', label: 'Other', color: '#FFFFFF' },
 ];
 
 function monthKey(dateStr: string): string {
@@ -202,7 +202,7 @@ export const AdminReportsSection: React.FC = () => {
       {/* Top KPI Summary & Export */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <TrendingUp className="h-5 w-5 text-orange-500" />
+          <TrendingUp className="h-5 w-5 text-[#4DA3FF]" />
           <h2 className="text-base font-extrabold text-slate-900">
             Financial Performance, Expenses & Growth
           </h2>
@@ -220,7 +220,7 @@ export const AdminReportsSection: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="text-xs font-semibold text-slate-500">Approved Revenue</div>
-          <div className="font-mono text-2xl font-extrabold text-emerald-700 tabular-nums mt-1">
+          <div className="font-mono text-2xl font-extrabold text-[#4DA3FF] tabular-nums mt-1">
             {EstimatorEngine.formatMoney(totalRevenue, cur)}
           </div>
         </div>
@@ -240,7 +240,7 @@ export const AdminReportsSection: React.FC = () => {
           <div className="text-xs font-semibold text-slate-500">Net Profit</div>
           <div
             className={`font-mono text-2xl font-extrabold tabular-nums mt-1 ${
-              netProfit >= 0 ? 'text-emerald-700' : 'text-red-600'
+              netProfit >= 0 ? 'text-[#4DA3FF]' : 'text-[#E6E6E6]'
             }`}
           >
             {EstimatorEngine.formatMoney(netProfit, cur)}
@@ -257,17 +257,23 @@ export const AdminReportsSection: React.FC = () => {
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={monthlyFinanceData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748B' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(42, 78, 125, 0.45)" />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#E6E6E6' }} />
+                <YAxis tick={{ fontSize: 11, fill: '#E6E6E6' }} />
                 <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#0B1F3B',
+                    borderColor: '#2A4E7D',
+                    color: '#FFFFFF',
+                    borderRadius: 8,
+                  }}
                   formatter={(val: unknown) =>
                     EstimatorEngine.formatMoney(Number(val ?? 0), cur)
                   }
                 />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="revenue" name="Approved Revenue" fill="#16A34A" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="costs" name="Expenses + Labor" fill="#F97316" radius={[4, 4, 0, 0]} />
+                <Legend wrapperStyle={{ fontSize: 12, color: '#E6E6E6' }} />
+                <Bar dataKey="revenue" name="Approved Revenue" fill="#0078FF" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="costs" name="Expenses + Labor" fill="#E6E6E6" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -308,17 +314,24 @@ export const AdminReportsSection: React.FC = () => {
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={monthlyFinanceData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <Tooltip />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(42, 78, 125, 0.45)" />
+                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#E6E6E6' }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#E6E6E6' }} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#0B1F3B',
+                      borderColor: '#2A4E7D',
+                      color: '#FFFFFF',
+                      borderRadius: 8,
+                    }}
+                  />
                   <Line
                     type="monotone"
                     dataKey="customers"
                     name="New CRM Customers"
-                    stroke="#0F172A"
+                    stroke="#4DA3FF"
                     strokeWidth={2.5}
-                    dot={{ r: 4, fill: '#F97316' }}
+                    dot={{ r: 4, fill: '#0078FF', stroke: '#FFFFFF', strokeWidth: 1.5 }}
                   />
                 </LineChart>
               </ResponsiveContainer>
@@ -331,7 +344,7 @@ export const AdminReportsSection: React.FC = () => {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         <div className="xl:col-span-5 bg-white border border-slate-200 rounded-xl p-5 space-y-4">
           <div className="flex items-center gap-2">
-            <Receipt className="h-4 w-4 text-orange-500" />
+            <Receipt className="h-4 w-4 text-[#4DA3FF]" />
             <h3 className="text-sm font-extrabold text-slate-900">Record Project or Overhead Expense</h3>
           </div>
 
@@ -419,7 +432,7 @@ export const AdminReportsSection: React.FC = () => {
             <button
               type="submit"
               disabled={savingExp}
-              className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               {savingExp ? 'Recording...' : 'Add Expense'}
@@ -464,14 +477,14 @@ export const AdminReportsSection: React.FC = () => {
                       <td className="py-2.5 px-3 capitalize font-semibold text-slate-600">
                         {ex.category}
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono font-bold text-red-600 tabular-nums">
+                      <td className="py-2.5 px-3 text-right font-mono font-bold text-[#E6E6E6] tabular-nums">
                         -{EstimatorEngine.formatMoney(ex.amount, cur)}
                       </td>
                       <td className="py-2.5 px-4 text-right">
                         <button
                           type="button"
                           onClick={() => void deleteExpense(ex.id)}
-                          className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
+                          className="p-1 text-slate-400 hover:text-[#E6E6E6] cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5 inline" />
                         </button>
@@ -533,7 +546,7 @@ export const AdminReportsSection: React.FC = () => {
                       {EstimatorEngine.formatMoney(row.expenses, cur)}
                     </td>
                     <td className="py-3 px-4 text-right font-mono font-bold tabular-nums">
-                      <span className={row.net >= 0 ? 'text-emerald-700' : 'text-red-600'}>
+                      <span className={row.net >= 0 ? 'text-[#4DA3FF]' : 'text-[#E6E6E6]'}>
                         {EstimatorEngine.formatMoney(row.net, cur)} ({row.margin}%)
                       </span>
                     </td>

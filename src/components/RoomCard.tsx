@@ -119,15 +119,6 @@ export const RoomCard: React.FC<{ room: EstimateRoom }> = ({ room }) => {
           >
             {EstimatorEngine.formatMoney(roomTotal, settings.currencySymbol)}
           </div>
-          <button
-            type="button"
-            onClick={() => removeRoom(room.id)}
-            title={`Remove ${displayName}`}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl cursor-pointer hover:brightness-95"
-            style={{ backgroundColor: palette.dangerBg, color: palette.danger }}
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
         </div>
       </div>
 
@@ -261,14 +252,6 @@ export const RoomCard: React.FC<{ room: EstimateRoom }> = ({ room }) => {
             </div>
           </div>
 
-          {/* Room Notes */}
-          <ThdrTextField
-            label="Room / Site Notes"
-            value={room.roomNotes}
-            onChange={(v) => updateRoom(room.id, (r) => ({ ...r, roomNotes: v }))}
-            placeholder="Access notes, protection needed, observations..."
-          />
-
           {/* Active Service Categories & Adjust Toggle */}
           <div>
             <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -309,6 +292,38 @@ export const RoomCard: React.FC<{ room: EstimateRoom }> = ({ room }) => {
               ))}
             </div>
           )}
+
+          {/* Room Notes & Secondary Delete at Bottom of Card */}
+          <div
+            className="mt-1 pt-3.5 border-t flex flex-col gap-3"
+            style={{ borderColor: palette.outlineSubtle }}
+          >
+            <ThdrTextField
+              label="Room / Site Notes"
+              value={room.roomNotes}
+              onChange={(v) => updateRoom(room.id, (r) => ({ ...r, roomNotes: v }))}
+              placeholder="Access notes, protection needed, observations..."
+              multiline
+              rows={2}
+            />
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => removeRoom(room.id)}
+                title={`Remove ${displayName}`}
+                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold cursor-pointer transition-all hover:brightness-110 active:scale-[0.99]"
+                style={{
+                  backgroundColor: palette.dangerBg,
+                  borderColor: ColorHexCodec.hexWithAlpha(palette.danger, 0.4),
+                  color: palette.danger,
+                }}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Delete {isExterior ? 'Area' : 'Room'}</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
       </ThdrCard>

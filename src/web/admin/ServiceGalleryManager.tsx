@@ -107,7 +107,7 @@ export const ServiceGalleryManager: React.FC = () => {
     <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-500/15 text-orange-500 shrink-0">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0078FF]/15 text-[#4DA3FF] shrink-0">
             <FolderOpen className="h-5 w-5" />
           </div>
           <div>
@@ -125,9 +125,9 @@ export const ServiceGalleryManager: React.FC = () => {
           <button
             type="button"
             onClick={() => handleSideSwitch('interior')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-all ${
               selectedSide === 'interior'
-                ? 'bg-blue-600 border-blue-600 text-white'
+                ? 'thdr-tab-electric'
                 : 'bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200'
             }`}
           >
@@ -136,9 +136,9 @@ export const ServiceGalleryManager: React.FC = () => {
           <button
             type="button"
             onClick={() => handleSideSwitch('exterior')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-all ${
               selectedSide === 'exterior'
-                ? 'bg-blue-600 border-blue-600 text-white'
+                ? 'thdr-tab-electric'
                 : 'bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200'
             }`}
           >
@@ -223,7 +223,7 @@ export const ServiceGalleryManager: React.FC = () => {
             type="button"
             disabled={uploading}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex min-h-[40px] items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white text-xs font-extrabold cursor-pointer transition-colors"
+            className="inline-flex min-h-[40px] items-center gap-2 px-4 py-2 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] disabled:opacity-60 text-white text-xs font-extrabold cursor-pointer transition-colors"
           >
             {uploading ? <Upload className="h-4 w-4 animate-bounce" /> : <Plus className="h-4 w-4" />}
             <span>{uploading ? 'Optimizing & Uploading...' : `Upload Photo to ${activeFolder.title}`}</span>
@@ -287,7 +287,7 @@ export const ServiceGalleryManager: React.FC = () => {
                     type="button"
                     disabled={deletingId === photo.id}
                     onClick={() => void handleDelete(photo.id)}
-                    className="w-full inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg border border-red-300 text-red-600 hover:bg-red-50 disabled:opacity-50 text-[11px] font-bold cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#4DA3FF]/55 text-[#E6E6E6] hover:bg-[#10284B]/80 disabled:opacity-50 text-[11px] font-bold cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span>{deletingId === photo.id ? 'Removing...' : 'Remove'}</span>

@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
+  ArrowLeft,
   BarChart3,
+  Bell,
   BookOpen,
   ClipboardCheck,
   Clock,
   Cloud,
   FileCheck2,
-  FileSpreadsheet,
   FileText,
   Globe,
   Inbox,
@@ -15,40 +17,43 @@ import {
   LogIn,
   LogOut,
   Menu,
-  Ruler,
+  MessageSquare,
   Settings,
   Shield,
   Smartphone,
   Users,
-  Wrench,
   X,
 } from 'lucide-react';
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
 import { useEstimator } from '../../context/EstimatorContext';
+import { useBackHandler } from '../../hooks/useBackNavigation';
 import {
+  DEFAULT_BRAND_AUTH_LOADING_BG,
   DEFAULT_BRAND_BACKGROUND,
   DEFAULT_BRAND_EMBLEM,
   resolveSafeBrandAssetUrl,
 } from '../../domain/brandDefaults';
 import {
+  ConfirmActionDialog,
   PdfPreviewModal,
   SnackbarToast,
+  ThemedBackgroundLayers,
   resolveBackdropSrc,
   resolveHeaderEmblemSrc,
 } from '../../components/CommonComponents';
 import { PWAInstallButton } from '../../components/PWAInstallButton';
+import { FieldAppLoadingScreen } from '../../components/FieldAppLoadingScreen';
 import { WebAdminSection } from '../../types/cloudModels';
 import {
   ColorHexCodec,
-  DocumentType,
   HeaderEmblemChoice,
   HeroBackdropChoice,
 } from '../../types/models';
+import { getElectricTabStyle } from '../../theme/palette';
 import { AdminDashboardSection } from './AdminDashboardSection';
 import {
   AdminDocumentsTableSection,
   AdminEstimateBuilderSection,
-  AdminEstimatingHubSection,
   AdminLeadsSection,
 } from './AdminEstimatingViews';
 import {
@@ -56,10 +61,21 @@ import {
   AdminPriceBookSection,
   AdminSettingsSection,
 } from './AdminPriceBookCustomersSettings';
-import { AdminReportsSection } from './AdminReportsSection';
 import { AdminTimeManagementSection } from './AdminTimeManagementSection';
 import { AdminCrewHubSection } from './AdminCrewHubSection';
-import { GoogleWorkspaceHub } from '../../components/GoogleWorkspaceHub';
+import { RegistrationCommsPanel } from './RegistrationCommsPanel';
+import { NotificationCenterPanel } from './NotificationCenterPanel';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
+
+const AdminReportsSection = lazyWithRetry(
+  () => import('./AdminReportsSection').then((m) => ({ default: m.AdminReportsSection })),
+  'AdminReportsSection'
+);
+const GoogleWorkspaceHub = lazyWithRetry(
+  () =>
+    import('../../components/GoogleWorkspaceHub').then((m) => ({ default: m.GoogleWorkspaceHub })),
+  'GoogleWorkspaceHub'
+);
 
 interface NavGroup {
   groupLabel: string;
@@ -73,15 +89,15 @@ interface NavGroup {
 const ADMIN_NAV_GROUPS: NavGroup[] = [
   {
     groupLabel: 'Overview',
-    items: [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }],
+    items: [
+      { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+      { id: 'notifications', label: 'Notification Center', icon: Bell },
+    ],
   },
   {
     groupLabel: 'Estimating & Sales',
     items: [
-      { id: 'estimating', label: 'Estimating', icon: Wrench },
-      { id: 'estimate_builder', label: 'Estimate Builder', icon: Ruler },
-      { id: 'saved_estimates', label: 'Saved Estimates', icon: FileSpreadsheet },
-      { id: 'proposals', label: 'Proposals', icon: FileCheck2 },
+      { id: 'proposals', label: 'Estimates & Proposals', icon: FileCheck2 },
       { id: 'leads', label: 'Website Leads', icon: Inbox },
       { id: 'google_workspace', label: 'Google Forms & Docs', icon: FileText },
     ],
@@ -98,17 +114,21 @@ const ADMIN_NAV_GROUPS: NavGroup[] = [
   },
   {
     groupLabel: 'Configuration',
-    items: [{ id: 'settings', label: 'Settings', icon: Settings }],
+    items: [
+      { id: 'owner_comms', label: 'Owner Messages', icon: MessageSquare },
+      { id: 'settings', label: 'Settings', icon: Settings },
+    ],
   },
 ];
 
 const SECTION_TITLES: Record<WebAdminSection, string> = {
   dashboard: 'Dashboard',
-  estimating: 'Estimating Hub',
-  estimate_builder: 'Estimate Builder',
-  saved_estimates: 'Saved Estimates',
-  proposals: 'Proposals',
-  proposal_builder: 'Proposal Builder',
+  notifications: 'Notification Center',
+  estimating: 'Estimates & Proposals',
+  estimate_builder: 'Proposal & Estimate Builder',
+  saved_estimates: 'Estimates & Proposals',
+  proposals: 'Estimates & Proposals',
+  proposal_builder: 'Proposal & Estimate Builder',
   google_workspace: 'Google Forms & Docs',
   leads: 'Website Leads',
   price_book: 'Price Book',
@@ -116,6 +136,7 @@ const SECTION_TITLES: Record<WebAdminSection, string> = {
   time_management: 'Time Management',
   crew_hub: 'Crew Communications & Checklists',
   reports: 'Financial Reports & Expenses',
+  owner_comms: 'Platform Owner Messages',
   settings: 'Settings & Storefront',
 };
 
@@ -123,6 +144,9 @@ export const WebAdminShell: React.FC = () => {
   const {
     adminSection,
     setAdminSection,
+    goBackAdminSection,
+    canGoBackAdminSection,
+    setOwnerSection,
     setMode,
     user,
     authReady,
@@ -141,17 +165,38 @@ export const WebAdminShell: React.FC = () => {
     tenants,
     switchActiveTenant,
     launchStandaloneFieldApp,
+    launchFieldAppVariant,
+    unreadNotificationCount,
+    latestLiveAlert,
+    dismissLatestLiveAlert,
+    markNotificationStatus,
+    workflowLock,
+    canSwitchTenants,
+    navigationLockNotice,
+    clearNavigationLockNotice,
   } = useCloudPlatform();
-  const { cloudSyncState, liveSettings, palette, ensureDraftDocType } = useEstimator();
+  const { cloudSyncState, liveSettings, palette } = useEstimator();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const adminMainRef = useRef<HTMLElement | null>(null);
+
+  useBackHandler(mobileMenuOpen, () => setMobileMenuOpen(false), 80);
+  useBackHandler(canGoBackAdminSection, () => goBackAdminSection(), 30);
+
+  useEffect(() => {
+    adminMainRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+  }, [adminSection]);
 
   const sidebarEmblemSrc =
     liveSettings.headerEmblemChoice === HeaderEmblemChoice.HIDDEN
       ? null
       : liveSettings.headerEmblemChoice === HeaderEmblemChoice.CUSTOM
-        ? liveSettings.customHeaderEmblemPath || publicProfile.squareEmblemUrl || DEFAULT_BRAND_EMBLEM
+        ? resolveSafeBrandAssetUrl(
+            liveSettings.customHeaderEmblemPath || publicProfile.squareEmblemUrl,
+            DEFAULT_BRAND_EMBLEM
+          )
         : liveSettings.headerEmblemChoice === HeaderEmblemChoice.DEFAULT_EMBLEM
-          ? publicProfile.squareEmblemUrl || DEFAULT_BRAND_EMBLEM
+          ? resolveSafeBrandAssetUrl(publicProfile.squareEmblemUrl, DEFAULT_BRAND_EMBLEM)
           : resolveHeaderEmblemSrc(liveSettings);
 
   const resolvedBackdrop = resolveBackdropSrc(liveSettings);
@@ -163,9 +208,11 @@ export const WebAdminShell: React.FC = () => {
     !liveSettings.showBlueprintBackdrop ||
     liveSettings.heroBackdropChoice === HeroBackdropChoice.GRADIENT_ONLY
       ? null
-      : liveSettings.heroBackdropChoice === HeroBackdropChoice.CUSTOM
-        ? liveSettings.customBackdropPath || safeProfileHero
-        : safeProfileHero || resolvedBackdrop || DEFAULT_BRAND_BACKGROUND;
+      : liveSettings.heroBackdropChoice === HeroBackdropChoice.ARCHITECT_REDLINE
+        ? resolvedBackdrop
+        : liveSettings.heroBackdropChoice === HeroBackdropChoice.CUSTOM
+          ? liveSettings.customBackdropPath || safeProfileHero
+          : safeProfileHero || resolvedBackdrop || DEFAULT_BRAND_BACKGROUND;
   const adminBackdropOpacity = Math.max(
     0,
     Math.min(0.72, (liveSettings.backdropOpacityPct / 100) * 0.9)
@@ -187,28 +234,26 @@ export const WebAdminShell: React.FC = () => {
   // Enforce strict authentication & 3-tier RBAC before rendering Admin Portal
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[#071329] text-white flex items-center justify-center p-6">
-        <div className="rounded-2xl bg-[#142746]/78 backdrop-blur-md border border-[#244675] px-6 py-5 text-sm font-bold text-[#EAF2FF]">
-          Verifying contractor credentials...
-        </div>
-      </div>
+      <FieldAppLoadingScreen
+        variant="loading"
+        companyName={activeTenant.companyName}
+        statusLabel="Verifying contractor credentials..."
+      />
     );
   }
 
   if (!user) {
     return (
-      <div className="relative min-h-screen bg-[#071329] text-white flex items-center justify-center p-5">
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-          {adminBackdropSrc && (
-            <img
-              src={adminBackdropSrc}
-              alt=""
-              className="w-full h-full object-cover object-center opacity-60"
-            />
-          )}
-          <div className="absolute inset-0 bg-[#071329]/48 thdr-blueprint-grid" />
-        </div>
-        <div className="thdr-top-card relative z-10 w-full max-w-md rounded-3xl p-7 space-y-5 shadow-2xl">
+      <div
+        className="relative min-h-screen flex items-center justify-center p-5 transition-colors duration-200"
+        style={{ backgroundColor: palette.bg, color: palette.textPrimary }}
+      >
+        <ThemedBackgroundLayers
+          palette={palette}
+          backdropSrc={DEFAULT_BRAND_AUTH_LOADING_BG}
+          backdropOpacity={0.5}
+        />
+        <div className="thdr-top-card relative z-10 w-full max-w-md rounded-[10px] p-7 space-y-5 shadow-2xl">
           <div className="flex items-center gap-3">
             {sidebarEmblemSrc && (
               <img
@@ -218,18 +263,20 @@ export const WebAdminShell: React.FC = () => {
               />
             )}
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-widest text-[#FF8A24]">
+              <div className="font-nav-thdr text-[11px] font-semibold uppercase tracking-widest text-[#4DA3FF]">
                 Contractor Admin Portal
               </div>
-              <h1 className="text-lg font-extrabold text-white">{activeTenant.companyName}</h1>
+              <h1 className="font-display-thdr text-lg font-bold text-white uppercase">
+                {activeTenant.companyName}
+              </h1>
             </div>
           </div>
-          <p className="text-xs text-[#EAF2FF]/85 leading-relaxed">
+          <p className="text-xs text-[#E6E6E6]/88 leading-relaxed">
             Sign in with your authorized Google account to access company estimates, Price Book
             rates, customer leads, time approvals, financials, and storefront branding.
           </p>
           {authError && (
-            <div className="rounded-xl border border-[#EF4444]/50 bg-[#EF4444]/15 px-3.5 py-2.5 text-xs text-red-100 font-semibold">
+            <div className="rounded-[8px] border border-[#E6E6E6]/45 bg-[#10284B] px-3.5 py-2.5 text-xs text-white font-semibold">
               {authError}
             </div>
           )}
@@ -238,7 +285,7 @@ export const WebAdminShell: React.FC = () => {
               type="button"
               disabled={authBusy}
               onClick={() => void signIn()}
-              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF8A24] hover:bg-[#D96A16] disabled:opacity-50 text-white text-xs font-bold cursor-pointer transition-colors"
+              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[8px] thdr-btn-electric disabled:opacity-50 font-nav-thdr text-xs font-semibold uppercase tracking-wider cursor-pointer"
             >
               <LogIn className="h-4 w-4" />
               {authBusy ? 'Signing In...' : 'Contractor Google Sign-In'}
@@ -246,9 +293,16 @@ export const WebAdminShell: React.FC = () => {
             <button
               type="button"
               onClick={() => setMode('public_site')}
-              className="px-4 py-2.5 rounded-xl border border-[#244675] bg-[#0B1F45]/80 hover:border-[#16A8FF] text-[#EAF2FF] text-xs font-bold cursor-pointer transition-colors"
+              className="px-4 py-2.5 rounded-[8px] thdr-btn-steel font-nav-thdr text-xs font-semibold cursor-pointer"
             >
               Back to Website
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('subscribe')}
+              className="w-full px-4 py-2 rounded-[8px] border border-[#2A4E7D] bg-[#08172E]/85 hover:bg-[#10284B] text-[#7CC0FF] hover:text-white font-nav-thdr text-xs font-semibold cursor-pointer transition-colors"
+            >
+              New Contracting Company? Apply for a Subscription
             </button>
           </div>
         </div>
@@ -259,30 +313,30 @@ export const WebAdminShell: React.FC = () => {
   // Enforce 3-tier RBAC: Contractor Field Users cannot enter the Web Admin Portal
   if (isFieldUser) {
     return (
-      <div className="relative min-h-screen bg-[#071329] text-white flex items-center justify-center p-5">
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-          {adminBackdropSrc && (
-            <img
-              src={adminBackdropSrc}
-              alt=""
-              className="w-full h-full object-cover object-center opacity-45"
-            />
-          )}
-          <div className="absolute inset-0 bg-[#071329]/75 thdr-blueprint-grid" />
-        </div>
-        <div className="relative z-10 w-full max-w-md rounded-3xl bg-[#142746]/95 backdrop-blur-md border border-[#244675] p-7 space-y-4 shadow-2xl">
+      <div
+        className="relative min-h-screen flex items-center justify-center p-5 transition-colors duration-200"
+        style={{ backgroundColor: palette.bg, color: palette.textPrimary }}
+      >
+        <ThemedBackgroundLayers
+          palette={palette}
+          backdropSrc={DEFAULT_BRAND_AUTH_LOADING_BG}
+          backdropOpacity={0.45}
+        />
+        <div className="thdr-top-card relative z-10 w-full max-w-md rounded-[10px] p-7 space-y-4 shadow-2xl">
           <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-2xl bg-[#075BFF]/20 border border-[#16A8FF]/50 flex items-center justify-center text-[#16A8FF]">
+            <div className="h-11 w-11 rounded-[8px] bg-[#0078FF]/20 border border-[#0078FF]/55 flex items-center justify-center text-[#4DA3FF]">
               <Lock className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-widest text-[#8CCBFF]">
+              <div className="font-nav-thdr text-[11px] font-semibold uppercase tracking-widest text-[#4DA3FF]">
                 Contractor Field User Access
               </div>
-              <h1 className="text-lg font-extrabold text-white">Field App Workspace Only</h1>
+              <h1 className="font-display-thdr text-lg font-bold text-white uppercase">
+                Field App Workspace Only
+              </h1>
             </div>
           </div>
-          <p className="text-xs text-[#EAF2FF]/85 leading-relaxed">
+          <p className="text-xs text-[#E6E6E6]/88 leading-relaxed">
             Your account on <span className="font-bold text-white">{activeTenant.companyName}</span>{' '}
             is scoped to field estimates, room measurements, Crew Hub checklists &amp; messages,
             material calculators, and daily time logging. Admin pricing, financials, and storefront
@@ -292,7 +346,7 @@ export const WebAdminShell: React.FC = () => {
             <button
               type="button"
               onClick={() => launchStandaloneFieldApp()}
-              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF8A24] hover:bg-[#D96A16] text-white text-xs font-bold cursor-pointer transition-colors"
+              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[8px] thdr-btn-electric font-nav-thdr text-xs font-semibold uppercase tracking-wider cursor-pointer"
             >
               <Smartphone className="h-4 w-4" />
               Open Standalone Field App
@@ -300,7 +354,7 @@ export const WebAdminShell: React.FC = () => {
             <button
               type="button"
               onClick={() => setMode('public_site')}
-              className="px-4 py-2.5 rounded-xl border border-[#244675] bg-[#0B1F45]/80 hover:border-[#16A8FF] text-[#EAF2FF] text-xs font-bold cursor-pointer transition-colors"
+              className="px-4 py-2.5 rounded-[8px] thdr-btn-steel font-nav-thdr text-xs font-semibold cursor-pointer"
             >
               Website
             </button>
@@ -313,30 +367,30 @@ export const WebAdminShell: React.FC = () => {
   // Block signed-in Google accounts that are not invited as Contractor Admin / Platform Owner
   if (!isContractorAdmin) {
     return (
-      <div className="relative min-h-screen bg-[#071329] text-white flex items-center justify-center p-5">
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-          {adminBackdropSrc && (
-            <img
-              src={adminBackdropSrc}
-              alt=""
-              className="w-full h-full object-cover object-center opacity-45"
-            />
-          )}
-          <div className="absolute inset-0 bg-[#071329]/75 thdr-blueprint-grid" />
-        </div>
-        <div className="relative z-10 w-full max-w-md rounded-3xl bg-[#142746]/95 backdrop-blur-md border border-[#244675] p-7 space-y-4 shadow-2xl">
+      <div
+        className="relative min-h-screen flex items-center justify-center p-5 transition-colors duration-200"
+        style={{ backgroundColor: palette.bg, color: palette.textPrimary }}
+      >
+        <ThemedBackgroundLayers
+          palette={palette}
+          backdropSrc={DEFAULT_BRAND_AUTH_LOADING_BG}
+          backdropOpacity={0.45}
+        />
+        <div className="thdr-top-card relative z-10 w-full max-w-md rounded-[10px] p-7 space-y-4 shadow-2xl">
           <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-2xl bg-[#FF8A24]/20 border border-[#FF8A24]/50 flex items-center justify-center text-[#FF8A24]">
+            <div className="h-11 w-11 rounded-[8px] bg-[#0078FF]/20 border border-[#0078FF]/55 flex items-center justify-center text-[#4DA3FF]">
               <Lock className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-widest text-[#FF8A24]">
+              <div className="font-nav-thdr text-[11px] font-semibold uppercase tracking-widest text-[#4DA3FF]">
                 Admin Access Restricted
               </div>
-              <h1 className="text-lg font-extrabold text-white">Account Not Authorized</h1>
+              <h1 className="font-display-thdr text-lg font-bold text-white uppercase">
+                Account Not Authorized
+              </h1>
             </div>
           </div>
-          <p className="text-xs text-[#EAF2FF]/85 leading-relaxed">
+          <p className="text-xs text-[#E6E6E6]/88 leading-relaxed">
             Signed in as <span className="font-mono font-bold text-white">{user.email}</span>. This
             Google account is not currently assigned as a Contractor Admin for{' '}
             <span className="font-bold text-white">{activeTenant.companyName}</span>. Ask your
@@ -346,7 +400,7 @@ export const WebAdminShell: React.FC = () => {
             <button
               type="button"
               onClick={() => void signOut()}
-              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF8A24] hover:bg-[#D96A16] text-white text-xs font-bold cursor-pointer transition-colors"
+              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[8px] thdr-btn-electric font-nav-thdr text-xs font-semibold uppercase tracking-wider cursor-pointer"
             >
               <LogOut className="h-4 w-4" />
               Switch Google Account
@@ -354,7 +408,7 @@ export const WebAdminShell: React.FC = () => {
             <button
               type="button"
               onClick={() => setMode('public_site')}
-              className="px-4 py-2.5 rounded-xl border border-[#244675] bg-[#0B1F45]/80 hover:border-[#16A8FF] text-[#EAF2FF] text-xs font-bold cursor-pointer transition-colors"
+              className="px-4 py-2.5 rounded-[8px] thdr-btn-steel font-nav-thdr text-xs font-semibold cursor-pointer"
             >
               Back to Website
             </button>
@@ -364,20 +418,26 @@ export const WebAdminShell: React.FC = () => {
     );
   }
 
+  const isWorkspaceSuspended = workflowLock === 'subscriber_suspended' && !isPlatformOwner;
+
   const renderSection = () => {
     switch (adminSection) {
       case 'dashboard':
         return <AdminDashboardSection />;
+      case 'notifications':
+        return (
+          <NotificationCenterPanel
+            viewerRole="tenant_admin"
+            onNavigateAdminSection={(sec) => setAdminSection(sec)}
+          />
+        );
       case 'estimating':
-        return <AdminEstimatingHubSection />;
-      case 'estimate_builder':
-        return <AdminEstimateBuilderSection modeDocType={DocumentType.ESTIMATE} />;
       case 'saved_estimates':
-        return <AdminDocumentsTableSection docType={DocumentType.ESTIMATE} />;
       case 'proposals':
-        return <AdminDocumentsTableSection docType={DocumentType.PROPOSAL} />;
+        return <AdminDocumentsTableSection docType="ALL" />;
+      case 'estimate_builder':
       case 'proposal_builder':
-        return <AdminEstimateBuilderSection modeDocType={DocumentType.PROPOSAL} />;
+        return <AdminEstimateBuilderSection />;
       case 'google_workspace':
         return <GoogleWorkspaceHub variant="admin" />;
       case 'leads':
@@ -392,6 +452,8 @@ export const WebAdminShell: React.FC = () => {
         return <AdminCrewHubSection />;
       case 'reports':
         return <AdminReportsSection />;
+      case 'owner_comms':
+        return <RegistrationCommsPanel />;
       case 'settings':
         return <AdminSettingsSection />;
       default:
@@ -446,29 +508,25 @@ export const WebAdminShell: React.FC = () => {
                 const Icon = item.icon;
                 const active =
                   adminSection === item.id ||
-                  (item.id === 'proposals' && adminSection === 'proposal_builder');
+                  (item.id === 'proposals' &&
+                    (adminSection === 'proposal_builder' ||
+                      adminSection === 'estimate_builder' ||
+                      adminSection === 'saved_estimates' ||
+                      adminSection === 'estimating'));
                 return (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => {
-                      if (item.id === 'estimate_builder') {
-                        ensureDraftDocType(DocumentType.ESTIMATE);
-                      }
                       setAdminSection(item.id);
                       setMobileMenuOpen(false);
                     }}
-                    className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                    className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer"
                     style={
                       active
-                        ? {
-                            background: `linear-gradient(90deg, ${palette.primary} 0%, ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.92)} 100%)`,
-                            border: `1px solid ${palette.brandHighlight}`,
-                            color: '#FFFFFF',
-                            boxShadow: `0 4px 16px ${ColorHexCodec.hexWithAlpha(palette.primary, 0.4)}`,
-                          }
+                        ? getElectricTabStyle(palette)
                         : {
-                            border: '1px solid transparent',
+                            borderColor: 'transparent',
                             color: palette.textMuted,
                           }
                     }
@@ -477,6 +535,14 @@ export const WebAdminShell: React.FC = () => {
                       <Icon className="h-4 w-4 shrink-0" />
                       <span className="truncate">{item.label}</span>
                     </span>
+                    {item.id === 'notifications' && unreadNotificationCount > 0 && (
+                      <span
+                        className="font-mono text-[10px] px-1.5 py-0.5 rounded font-extrabold"
+                        style={{ backgroundColor: '#E11D48', color: '#FFFFFF' }}
+                      >
+                        {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
+                      </span>
+                    )}
                     {item.id === 'leads' && unreadLeads > 0 && (
                       <span
                         className="font-mono text-[10px] px-1.5 py-0.5 rounded font-extrabold"
@@ -517,7 +583,10 @@ export const WebAdminShell: React.FC = () => {
           >
             <button
               type="button"
-              onClick={() => setMode('platform_owner')}
+              onClick={() => {
+                setOwnerSection('overview');
+                setMode('platform_owner');
+              }}
               className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-extrabold cursor-pointer transition-opacity hover:opacity-90"
               style={{
                 backgroundColor: ColorHexCodec.hexWithAlpha(palette.accent, 0.2),
@@ -526,9 +595,9 @@ export const WebAdminShell: React.FC = () => {
               }}
             >
               <Shield className="h-4 w-4 shrink-0" style={{ color: palette.accent }} />
-              Platform Owner Console
+              Owner Opening Dashboard
             </button>
-            {tenants.length > 1 && (
+            {canSwitchTenants && tenants.length > 1 && (
               <select
                 value={activeTenantId}
                 onChange={(e) => switchActiveTenant(e.target.value)}
@@ -554,31 +623,63 @@ export const WebAdminShell: React.FC = () => {
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={() => launchStandaloneFieldApp()}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold cursor-pointer transition-opacity hover:opacity-90"
-          style={{
-            backgroundColor: ColorHexCodec.hexWithAlpha(palette.primary, palette.isDark ? 0.4 : 0.16),
-            border: `1px solid ${palette.outlineSubtle}`,
-            color: palette.textPrimary,
-          }}
-        >
-          <Smartphone className="h-4 w-4 shrink-0" style={{ color: palette.accent }} />
-          Standalone Field App
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode('public_site')}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-semibold cursor-pointer transition-opacity hover:opacity-85"
-          style={{
-            borderColor: palette.outlineSubtle,
-            color: palette.textMuted,
-          }}
-        >
-          <Globe className="h-4 w-4 shrink-0" />
-          View Public Website
-        </button>
+        {isWorkspaceSuspended ? (
+          <button
+            type="button"
+            onClick={() => {
+              setAdminSection('owner_comms');
+              setMobileMenuOpen(false);
+            }}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-amber-300/40 bg-amber-950/50 text-amber-100 text-xs font-bold cursor-pointer"
+          >
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            Contact Owner to Reactivate
+          </button>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => launchStandaloneFieldApp()}
+                className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-bold cursor-pointer transition-opacity hover:opacity-90"
+                style={{
+                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.primary, palette.isDark ? 0.4 : 0.16),
+                  border: `1px solid ${palette.outlineSubtle}`,
+                  color: palette.textPrimary,
+                }}
+                title="Launch Full Field App"
+              >
+                <Smartphone className="h-3.5 w-3.5 shrink-0" style={{ color: palette.accent }} />
+                <span className="truncate">Full Field</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => launchFieldAppVariant('employee_light')}
+                className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border text-[11px] font-semibold cursor-pointer transition-opacity hover:opacity-85"
+                style={{
+                  borderColor: palette.outlineSubtle,
+                  color: palette.textPrimary,
+                }}
+                title="Launch Employee Light App"
+              >
+                <Users className="h-3.5 w-3.5 shrink-0" style={{ color: palette.brandHighlight }} />
+                <span className="truncate">Crew Light</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMode('public_site')}
+              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-semibold cursor-pointer transition-opacity hover:opacity-85"
+              style={{
+                borderColor: palette.outlineSubtle,
+                color: palette.textMuted,
+              }}
+            >
+              <Globe className="h-4 w-4 shrink-0" />
+              View Public Website
+            </button>
+          </>
+        )}
 
         {user ? (
           <div
@@ -598,10 +699,11 @@ export const WebAdminShell: React.FC = () => {
             </div>
             <button
               type="button"
-              onClick={() => void signOut()}
+              onClick={() => setConfirmSignOut(true)}
               className="p-1.5 rounded-lg hover:opacity-80 cursor-pointer"
               style={{ color: palette.textMuted }}
               title="Sign Out"
+              aria-label="Sign Out"
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -628,30 +730,19 @@ export const WebAdminShell: React.FC = () => {
 
   return (
     <div
-      className="relative min-h-screen flex transition-colors duration-200"
+      className="relative h-dvh overflow-hidden flex transition-colors duration-200"
       style={{ backgroundColor: palette.bg, color: palette.textPrimary }}
     >
-      {/* Fixed Preferred Background visible behind scrolling Admin workspace */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        {adminBackdropSrc && (
-          <img
-            src={adminBackdropSrc}
-            alt=""
-            className="w-full h-full object-cover object-center transition-opacity duration-200"
-            style={{ opacity: adminBackdropOpacity }}
-          />
-        )}
-        <div
-          className="absolute inset-0 transition-all duration-200"
-          style={{
-            background: palette.backdropGradientCss,
-          }}
-        />
-      </div>
+      {/* Fixed Scheme-Matched Background visible behind scrolling Admin workspace */}
+      <ThemedBackgroundLayers
+        palette={palette}
+        backdropSrc={adminBackdropSrc}
+        backdropOpacity={adminBackdropOpacity}
+      />
 
-      {/* Desktop Fixed Sidebar (256px) */}
+      {/* Locked Desktop Sidebar (256px — permanently pinned full viewport height) */}
       <aside
-        className="relative z-20 hidden lg:flex w-64 shrink-0 backdrop-blur-md sticky top-0 h-screen flex-col border-r transition-colors duration-200"
+        className="relative z-20 hidden lg:flex w-64 shrink-0 h-full backdrop-blur-md flex-col border-r transition-colors duration-200"
         style={{
           backgroundColor: sidebarBg,
           borderColor: palette.outlineSubtle,
@@ -679,11 +770,11 @@ export const WebAdminShell: React.FC = () => {
         </div>
       )}
 
-      {/* Main Content Area */}
-      <div className="relative z-10 flex-1 min-w-0 flex flex-col">
-        {/* Contextual Breadcrumb Header */}
+      {/* Main Content Area (Locked Header + Independent Scrolling Cards Pane) */}
+      <div className="relative z-10 flex-1 min-w-0 flex flex-col h-full overflow-hidden">
+        {/* Locked Contextual Breadcrumb Header */}
         <header
-          className="sticky top-0 z-30 h-16 backdrop-blur-md border-b px-4 sm:px-6 flex items-center justify-between gap-4 shadow-sm transition-all duration-200"
+          className="shrink-0 z-30 h-16 backdrop-blur-md border-b px-4 sm:px-6 flex items-center justify-between gap-4 shadow-sm transition-all duration-200"
           style={{
             background: palette.headerGradientCss,
             borderColor: palette.outlineSubtle,
@@ -694,12 +785,29 @@ export const WebAdminShell: React.FC = () => {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 -ml-2 rounded-lg hover:bg-white/10 cursor-pointer"
+              className="lg:hidden p-2 -ml-2 rounded-lg hover:bg-white/10 cursor-pointer shrink-0"
               style={{ color: palette.headerText }}
               aria-label="Open Navigation"
             >
               <Menu className="h-5 w-5" />
             </button>
+            {canGoBackAdminSection && (
+              <button
+                type="button"
+                onClick={() => goBackAdminSection()}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[8px] border text-xs font-bold cursor-pointer shrink-0 transition-opacity hover:opacity-90"
+                style={{
+                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.85),
+                  borderColor: palette.outlineSubtle,
+                  color: palette.headerText,
+                }}
+                title="Go Back"
+                aria-label="Go Back"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" style={{ color: palette.brandHighlight }} />
+                <span className="hidden sm:inline">Back</span>
+              </button>
+            )}
             <div className="flex items-center gap-2 text-xs sm:text-sm min-w-0">
               <span
                 className="font-semibold hidden sm:inline"
@@ -750,25 +858,164 @@ export const WebAdminShell: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => setMode('field_app')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-opacity hover:opacity-90"
-              style={{
-                backgroundColor: ColorHexCodec.hexWithAlpha(palette.primaryDeep, 0.72),
-                border: `1px solid ${palette.outlineSubtle}`,
-                color: palette.headerText,
-              }}
+              onClick={() => setAdminSection('notifications')}
+              className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-opacity hover:opacity-90"
+              style={
+                adminSection === 'notifications'
+                  ? getElectricTabStyle(palette)
+                  : {
+                      backgroundColor: ColorHexCodec.hexWithAlpha(palette.primaryDeep, 0.72),
+                      borderColor: palette.outlineSubtle,
+                      color: palette.headerText,
+                    }
+              }
+              title="Open Notification Center"
+              aria-label="Open Notification Center"
             >
-              <Smartphone className="h-3.5 w-3.5" style={{ color: palette.accent }} />
-              Field App
+              <Bell className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Alerts</span>
+              {unreadNotificationCount > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white font-mono text-[10px] font-extrabold leading-tight">
+                  {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
+                </span>
+              )}
             </button>
+
+            {!isWorkspaceSuspended && (
+              <button
+                type="button"
+                onClick={() => setMode('field_app')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-opacity hover:opacity-90"
+                style={{
+                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.primaryDeep, 0.72),
+                  border: `1px solid ${palette.outlineSubtle}`,
+                  color: palette.headerText,
+                }}
+              >
+                <Smartphone className="h-3.5 w-3.5" style={{ color: palette.accent }} />
+                Field App
+              </button>
+            )}
           </div>
         </header>
 
-        {/* Active Admin Workspace View */}
-        <main className="admin-translucent-canvas flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
-          {renderSection()}
+        {(isWorkspaceSuspended || latestLiveAlert || navigationLockNotice) && (
+          <div className="shrink-0 z-20 px-4 sm:px-6 pt-3 space-y-2 max-w-[1440px] w-full mx-auto">
+            {isWorkspaceSuspended && (
+              <div className="rounded-xl border border-amber-300/45 bg-amber-950/75 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-100 shadow-lg">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <AlertTriangle className="h-4 w-4 text-amber-300 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-extrabold text-white">
+                      Subscription Workspace Paused ({activeTenant.companyName})
+                    </div>
+                    <p className="text-[11px] text-amber-100/85 mt-0.5">
+                      Field Crew, Website Storefront, and surface switching are temporarily locked while your license is suspended. Message the Platform Owner to reactivate.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAdminSection('owner_comms')}
+                  className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-[11px] cursor-pointer shrink-0"
+                >
+                  Message Platform Owner
+                </button>
+              </div>
+            )}
+
+            {latestLiveAlert && (
+              <div className="rounded-xl border border-[#0078FF]/65 bg-[#08172E]/95 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#0078FF] text-white shrink-0">
+                    <Bell className="h-3.5 w-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-extrabold text-white truncate">
+                      {latestLiveAlert.title}
+                    </div>
+                    <div className="text-[11px] text-sky-100/80 truncate">
+                      {latestLiveAlert.message}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void markNotificationStatus(
+                        latestLiveAlert.id,
+                        'read',
+                        'tenant',
+                        latestLiveAlert.tenantId
+                      );
+                      dismissLatestLiveAlert();
+                      setAdminSection('notifications');
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-[#0078FF] hover:bg-[#0066DB] text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    Open Alerts
+                  </button>
+                  <button
+                    type="button"
+                    onClick={dismissLatestLiveAlert}
+                    className="p-1 rounded-lg text-sky-200/70 hover:text-white cursor-pointer"
+                    aria-label="Dismiss alert"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {navigationLockNotice && (
+              <div className="rounded-xl border border-amber-300/40 bg-amber-950/60 px-3.5 py-2 flex items-center justify-between gap-2 text-xs text-amber-100">
+                <span>{navigationLockNotice}</span>
+                <button
+                  type="button"
+                  onClick={clearNavigationLockNotice}
+                  className="p-1 text-amber-200 hover:text-white cursor-pointer"
+                  aria-label="Dismiss notice"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Independent Scrolling Admin Workspace View */}
+        <main
+          ref={adminMainRef}
+          className="admin-translucent-canvas flex-1 min-h-0 overflow-y-auto overscroll-contain"
+        >
+          <div className="p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+            <Suspense
+              fallback={
+                <FieldAppLoadingScreen
+                  variant="loading"
+                  contained
+                  companyName={sidebarCompanyName}
+                  statusLabel="Loading admin section..."
+                />
+              }
+            >
+              {renderSection()}
+            </Suspense>
+          </div>
         </main>
       </div>
+
+      {confirmSignOut && (
+        <ConfirmActionDialog
+          title="Sign Out of Admin Portal?"
+          message={`You are signed in as ${user?.email || 'your account'}. Are you sure you want to sign out?`}
+          confirmText="Sign Out"
+          danger
+          onConfirm={() => void signOut()}
+          onDismiss={() => setConfirmSignOut(false)}
+        />
+      )}
 
       <PdfPreviewModal />
       <SnackbarToast />

@@ -134,7 +134,7 @@ export const FieldTimeLogScreen: React.FC = () => {
               <div className="text-[11px] font-bold text-sky-100/75">Total Hours</div>
             </div>
             <div>
-              <div className="text-2xl font-extrabold font-mono-num text-emerald-300">
+              <div className="text-2xl font-extrabold font-mono-num text-[#4DA3FF]">
                 {approvedHours.toFixed(2)}
               </div>
               <div className="text-[11px] font-bold text-sky-100/75">Approved</div>
@@ -147,7 +147,7 @@ export const FieldTimeLogScreen: React.FC = () => {
       <ThdrCard>
         <form onSubmit={(e) => void handleLogShift(e)} className="space-y-3.5">
           <div className="flex items-center gap-2 text-sm font-extrabold text-white">
-            <Clock className="h-4 w-4 text-orange-400" />
+            <Clock className="h-4 w-4 text-[#4DA3FF]" />
             <span>Log Field Shift</span>
           </div>
 
@@ -163,7 +163,7 @@ export const FieldTimeLogScreen: React.FC = () => {
                 }))}
               />
             ) : (
-              <div className="rounded-xl border border-sky-200/25 bg-[#0B1C32]/40 px-3 py-2.5 text-xs">
+              <div className="rounded-xl border border-sky-200/25 bg-[#08172E]/40 px-3 py-2.5 text-xs">
                 <div className="font-bold text-sky-100/80">Crew Member</div>
                 <div className="mt-1 font-extrabold text-white">
                   {user?.displayName || user?.email || 'Field Crew Member'}
@@ -209,12 +209,12 @@ export const FieldTimeLogScreen: React.FC = () => {
               min={0.25}
               placeholder="8"
             />
-            <label className="flex items-center gap-2.5 min-h-[42px] rounded-xl border border-sky-200/25 bg-[#0B1C32]/40 px-3 py-2 text-xs font-bold text-white cursor-pointer">
+            <label className="flex items-center gap-2.5 min-h-[42px] rounded-xl border border-sky-200/25 bg-[#08172E]/40 px-3 py-2 text-xs font-bold text-white cursor-pointer">
               <input
                 type="checkbox"
                 checked={billable}
                 onChange={(e) => setBillable(e.target.checked)}
-                className="h-4 w-4 accent-orange-500 rounded"
+                className="h-4 w-4 accent-[#0078FF] rounded"
               />
               <span>Billable Job-Site Time</span>
             </label>
@@ -281,7 +281,7 @@ export const FieldTimeLogScreen: React.FC = () => {
                   </div>
                   <div
                     className={`mt-0.5 text-[11px] font-bold inline-flex items-center gap-1 ${
-                      entry.approved ? 'text-emerald-300' : 'text-amber-300'
+                      entry.approved ? 'text-[#4DA3FF]' : 'text-[#4DA3FF]'
                     }`}
                   >
                     {entry.approved ? (

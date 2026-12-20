@@ -20,6 +20,7 @@ import { PriceBookScreen } from '../../screens/PriceBookScreen';
 import { SettingsScreen } from '../../screens/SettingsScreen';
 import { PublicProfileData } from '../../types/cloudModels';
 import { ColorHexCodec } from '../../types/models';
+import { getElectricTabStyle } from '../../theme/palette';
 import { BrandArtworkStudio } from './BrandArtworkStudio';
 import { ServiceGalleryManager } from './ServiceGalleryManager';
 import { TeamAccessPanel } from './TeamAccessPanel';
@@ -38,7 +39,7 @@ export const AdminPriceBookSection: React.FC = () => {
           </p>
         </div>
       </div>
-      <div className="bg-slate-950 rounded-2xl border border-slate-800 overflow-hidden">
+      <div className="bg-slate-950 rounded-2xl border border-slate-800 overflow-x-clip">
         <PriceBookScreen />
       </div>
     </div>
@@ -53,7 +54,7 @@ export const AdminCustomersSection: React.FC = () => {
     settings,
     saveCustomer,
     deleteCustomer,
-    startNewEstimate,
+    startNewProposal,
   } = useEstimator();
 
   const [search, setSearch] = useState('');
@@ -108,7 +109,7 @@ export const AdminCustomersSection: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowForm((v) => !v)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
         >
           <UserPlus className="h-3.5 w-3.5" />
           {showForm ? 'Cancel' : 'Add Customer'}
@@ -224,17 +225,17 @@ export const AdminCustomersSection: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => {
-                            startNewEstimate(cust);
-                            setAdminSection('estimate_builder');
+                            startNewProposal(cust);
+                            setAdminSection('proposal_builder');
                           }}
                           className="px-2.5 py-1.5 rounded bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer"
                         >
-                          New Estimate
+                          New Proposal
                         </button>
                         <button
                           type="button"
                           onClick={() => deleteCustomer(cust.id)}
-                          className="p-1.5 text-slate-400 hover:text-red-600 cursor-pointer align-middle"
+                          className="p-1.5 text-slate-400 hover:text-[#E6E6E6] cursor-pointer align-middle"
                         >
                           <Trash2 className="h-4 w-4 inline" />
                         </button>
@@ -259,7 +260,9 @@ export const AdminSettingsSection: React.FC<{
 }> = ({ hideTeamAccess = false, hideAppSettings = false }) => {
   const { publicProfile, savePublicProfile, isAdmin, activeTenant } = useCloudPlatform();
   const { settings, palette, saveSettings, refreshAppState, showSnackbar } = useEstimator();
-  const [activeTab, setActiveTab] = useState<WebsiteSettingsTab>('artwork');
+  const [activeTab, setActiveTab] = useState<WebsiteSettingsTab>(
+    hideAppSettings ? 'artwork' : 'app_settings'
+  );
   const [form, setForm] = useState<PublicProfileData>(publicProfile);
   const [savingPublic, setSavingPublic] = useState(false);
   const [refreshingPublic, setRefreshingPublic] = useState(false);
@@ -273,16 +276,17 @@ export const AdminSettingsSection: React.FC<{
       id: WebsiteSettingsTab;
       label: string;
       icon: React.ComponentType<{ className?: string }>;
-    }> = [
-      { id: 'artwork', label: 'Logos & Artwork', icon: Palette },
+    }> = [];
+    if (!hideAppSettings) {
+      tabs.push({ id: 'app_settings', label: 'Theme Studio', icon: Palette });
+    }
+    tabs.push(
+      { id: 'artwork', label: 'Website Artwork', icon: Settings },
       { id: 'galleries', label: 'Photo Galleries', icon: Images },
-      { id: 'storefront', label: 'Website Copy & Rates', icon: Globe },
-    ];
+      { id: 'storefront', label: 'Website Copy & Rates', icon: Globe }
+    );
     if (!hideTeamAccess) {
       tabs.push({ id: 'team', label: 'Team Access', icon: Users });
-    }
-    if (!hideAppSettings) {
-      tabs.push({ id: 'app_settings', label: 'App & PDF Settings', icon: Settings });
     }
     return tabs;
   }, [hideTeamAccess, hideAppSettings]);
@@ -359,9 +363,9 @@ export const AdminSettingsSection: React.FC<{
     <div className="space-y-4">
       {/* Clean Sub-Navigation Bar for Website & Branding Controls */}
       <div
-        className="rounded-2xl p-2 backdrop-blur-md"
+        className="lg:sticky lg:top-0 lg:z-20 rounded-2xl p-2 backdrop-blur-md shadow-md"
         style={{
-          backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.85),
+          backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.94),
           border: `1px solid ${palette.outlineSubtle}`,
         }}
       >
@@ -374,14 +378,16 @@ export const AdminSettingsSection: React.FC<{
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className="inline-flex items-center justify-center sm:justify-start gap-2 rounded-xl px-3.5 py-2 text-xs font-extrabold transition-all cursor-pointer"
-                style={{
-                  backgroundColor: active
-                    ? palette.primary
-                    : ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.7),
-                  color: active ? '#FFFFFF' : palette.textMuted,
-                  border: `1px solid ${active ? palette.accent : palette.outlineSubtle}`,
-                }}
+                className="inline-flex items-center justify-center sm:justify-start gap-2 rounded-xl border px-3.5 py-2 text-xs font-extrabold transition-all cursor-pointer"
+                style={
+                  active
+                    ? getElectricTabStyle(palette)
+                    : {
+                        backgroundColor: ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.7),
+                        color: palette.textMuted,
+                        borderColor: palette.outlineSubtle,
+                      }
+                }
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">{tab.label}</span>
@@ -408,7 +414,7 @@ export const AdminSettingsSection: React.FC<{
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Globe className="h-4 w-4 text-orange-500" />
+            <Globe className="h-4 w-4 text-[#4DA3FF]" />
             <h3 className="text-sm font-extrabold text-slate-900">
               Public Website Storefront Settings ({storefrontDomainLabel})
             </h3>
@@ -434,7 +440,7 @@ export const AdminSettingsSection: React.FC<{
             <button
               type="submit"
               disabled={savingPublic}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
             >
               <Save className="h-3.5 w-3.5" />
               {savingPublic ? 'Saving...' : 'Save Website Settings'}

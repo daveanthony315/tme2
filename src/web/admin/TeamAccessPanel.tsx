@@ -13,11 +13,7 @@ import {
 } from 'lucide-react';
 import { useCloudPlatform } from '../../context/CloudPlatformContext';
 import { useEstimator } from '../../context/EstimatorContext';
-import {
-  FOUNDING_APP_DOMAIN,
-  FOUNDING_TENANT_ID,
-  TenantMemberRole,
-} from '../../types/cloudModels';
+import { EmailDeliveryStatus, TenantMemberRole } from '../../types/cloudModels';
 
 interface TeamAccessPanelProps {
   /** Optional tenant override (used inside Platform Owner Console when inspecting another tenant) */
@@ -61,6 +57,13 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
   const [role, setRole] = useState<TenantMemberRole>('contractor_field');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [lastInviteResult, setLastInviteResult] = useState<{
+    email: string;
+    role: TenantMemberRole;
+    emailDeliveryStatus: EmailDeliveryStatus;
+    inviteUrl: string;
+    mailtoUrl: string;
+  } | null>(null);
 
   const pendingInvites = tenantInvites.filter((inv) => inv.status === 'pending');
   const activeSeatsCount = tenantMembers.filter((m) => m.active).length;
@@ -75,17 +78,26 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
     }
     setSubmitting(true);
     try {
-      await inviteTenantMember(targetTenantId, {
+      const res = await inviteTenantMember(targetTenantId, {
         email: cleanEmail,
         displayName: displayName.trim() || cleanEmail.split('@')[0],
         role,
       });
+      setLastInviteResult({
+        email: cleanEmail,
+        role,
+        emailDeliveryStatus: res.emailDeliveryStatus,
+        inviteUrl: res.inviteUrl,
+        mailtoUrl: res.mailtoUrl,
+      });
       setEmail('');
       setDisplayName('');
       showSnackbar(
-        `Invited ${cleanEmail} as ${
-          role === 'contractor_admin' ? 'Contractor Admin' : 'Field User'
-        }`
+        res.emailDeliveryStatus === 'sent'
+          ? `Invitation & registration email sent to ${cleanEmail}`
+          : `Invited ${cleanEmail} as ${
+              role === 'contractor_admin' ? 'Contractor Admin' : 'Employee Light Field User'
+            }`
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to send invite right now.');
@@ -113,18 +125,18 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
 
   const containerCls =
     variant === 'glass'
-      ? 'rounded-2xl bg-[#10243E]/68 backdrop-blur-md border border-sky-200/25 p-5 sm:p-6 space-y-5 text-white shadow-lg'
+      ? 'rounded-2xl bg-[#10284B]/68 backdrop-blur-md border border-sky-200/25 p-5 sm:p-6 space-y-5 text-white shadow-lg'
       : 'bg-white border border-slate-200 rounded-xl p-6 space-y-5';
 
   const inputCls =
-    'w-full rounded-xl border border-sky-200/30 bg-[#0B1C32]/55 px-3 py-2 text-xs text-white placeholder:text-sky-100/50 focus:outline-none focus:border-orange-400';
+    'w-full rounded-xl border border-sky-200/30 bg-[#08172E]/55 px-3 py-2 text-xs text-white placeholder:text-sky-100/50 focus:outline-none focus:border-[#0078FF]/55';
 
   return (
     <section className={containerCls}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-orange-400 shrink-0" />
+            <Users className="h-4 w-4 text-[#4DA3FF] shrink-0" />
             <h3 className="text-sm sm:text-base font-extrabold text-white">
               Team Access &amp; Field User Permissions
             </h3>
@@ -143,7 +155,7 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
           <button
             type="button"
             onClick={() => launchStandaloneFieldApp(targetSlug)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0078FF] hover:bg-[#0078FF] text-white text-xs font-bold cursor-pointer"
           >
             <Smartphone className="h-3.5 w-3.5" />
             Launch Standalone Field App
@@ -151,28 +163,26 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
           <button
             type="button"
             onClick={() => void handleCopyInviteLink('contractor_field')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-200/25 bg-[#0B1C32]/55 hover:bg-[#1C395B]/75 text-sky-100 text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-200/25 bg-[#08172E]/55 hover:bg-[#10284B]/75 text-sky-100 text-xs font-bold cursor-pointer"
           >
-            <Copy className="h-3.5 w-3.5 text-orange-400" />
+            <Copy className="h-3.5 w-3.5 text-[#4DA3FF]" />
             Copy Crew Install Link
           </button>
         </div>
       </div>
 
       {/* Standalone Field App Launch & Subdomain Ready Strip */}
-      <div className="rounded-xl border border-sky-200/20 bg-[#0B1C32]/50 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="rounded-xl border border-sky-200/20 bg-[#08172E]/50 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="space-y-0.5 min-w-0">
           <div className="font-extrabold text-sky-100 flex items-center gap-1.5">
-            <Smartphone className="h-3.5 w-3.5 text-orange-400 shrink-0" />
+            <Smartphone className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
             Standalone Field App Launch Ready
           </div>
           <p className="text-[11px] text-sky-100/75 leading-relaxed">
             Text the Crew Install Link to Android or iPhone devices — installing to the home screen
             or visiting{' '}
             <span className="font-mono text-white">
-              {activeTenant.id === FOUNDING_TENANT_ID
-                ? FOUNDING_APP_DOMAIN
-                : `app.${activeTenant.primaryDomain || 'thehousedrcny.com'}`}
+              tme.{(activeTenant.primaryDomain || 'thehousedrcny.com').replace(/^www\./i, '')}
             </span>{' '}
             opens directly into the Field App without showing the customer website.
           </p>
@@ -181,8 +191,8 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
 
       {/* Role Capability Legend */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-        <div className="rounded-xl border border-sky-200/20 bg-[#0B1C32]/45 p-3.5">
-          <div className="font-extrabold text-orange-300 flex items-center gap-1.5">
+        <div className="rounded-xl border border-sky-200/20 bg-[#08172E]/45 p-3.5">
+          <div className="font-extrabold text-[#4DA3FF] flex items-center gap-1.5">
             <Shield className="h-3.5 w-3.5" />
             Contractor Admin
           </div>
@@ -191,7 +201,7 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
             leads, proposals, financials, expenses, time approvals, and team invites.
           </p>
         </div>
-        <div className="rounded-xl border border-sky-200/20 bg-[#0B1C32]/45 p-3.5">
+        <div className="rounded-xl border border-sky-200/20 bg-[#08172E]/45 p-3.5">
           <div className="font-extrabold text-sky-300 flex items-center gap-1.5">
             <Clock className="h-3.5 w-3.5" />
             Contractor Field User
@@ -207,13 +217,13 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
       {canManageTeam ? (
         <form
           onSubmit={(e) => void handleInvite(e)}
-          className="rounded-xl border border-sky-200/20 bg-[#0B1C32]/40 p-4 space-y-3"
+          className="rounded-xl border border-sky-200/20 bg-[#08172E]/40 p-4 space-y-3"
         >
           <div className="text-xs font-extrabold text-white">
             Invite Team Member by Google Account Email
           </div>
           {errorMsg && (
-            <div className="rounded-lg border border-red-400/40 bg-red-950/55 px-3 py-2 text-xs text-red-200 font-semibold">
+            <div className="rounded-lg border border-[#4DA3FF]/40 bg-[#08172E]/90 px-3 py-2 text-xs text-[#E6E6E6] font-semibold">
               {errorMsg}
             </div>
           )}
@@ -243,10 +253,10 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
                 onChange={(e) => setRole(e.target.value as TenantMemberRole)}
                 className={inputCls}
               >
-                <option value="contractor_field" className="bg-[#0B1630] text-white">
+                <option value="contractor_field" className="bg-[#08172E] text-white">
                   Contractor Field User
                 </option>
-                <option value="contractor_admin" className="bg-[#0B1630] text-white">
+                <option value="contractor_admin" className="bg-[#08172E] text-white">
                   Contractor Admin
                 </option>
               </select>
@@ -255,7 +265,7 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#0078FF] hover:bg-[#0078FF] disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 {submitting ? 'Adding...' : 'Invite'}
@@ -264,11 +274,47 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
           </div>
           <p className="text-[11px] text-sky-100/65">
             When the invited user signs in with that verified Google email on your workspace link,
-            their role activates automatically under strict tenant isolation.
+            their role activates automatically and Employees stay locked to Employee Light Field App.
           </p>
+          {lastInviteResult && (
+            <div className="rounded-xl border border-emerald-400/40 bg-emerald-950/35 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="space-y-0.5 min-w-0">
+                <div className="font-extrabold text-emerald-200">
+                  {lastInviteResult.emailDeliveryStatus === 'sent'
+                    ? `Registration email delivered to ${lastInviteResult.email}`
+                    : `Invite queued & logged for ${lastInviteResult.email}`}
+                </div>
+                <div className="text-sky-100/80 font-mono truncate">
+                  {lastInviteResult.inviteUrl}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(lastInviteResult.inviteUrl);
+                    showSnackbar('Copied direct onboarding link');
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0078FF] text-white font-bold cursor-pointer"
+                >
+                  <Copy className="h-3 w-3" />
+                  Copy Link
+                </button>
+                {lastInviteResult.emailDeliveryStatus !== 'sent' && (
+                  <a
+                    href={lastInviteResult.mailtoUrl}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-sky-200/30 text-sky-100 font-bold"
+                  >
+                    <Mail className="h-3 w-3" />
+                    Email App
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
         </form>
       ) : (
-        <div className="rounded-xl border border-amber-400/30 bg-amber-950/40 p-3.5 text-xs text-amber-200 flex items-center gap-2">
+        <div className="rounded-xl border border-[#0078FF]/30 bg-[#08172E]/85 p-3.5 text-xs text-[#4DA3FF] flex items-center gap-2">
           <ShieldAlert className="h-4 w-4 shrink-0" />
           Sign in as a Contractor Admin or Platform Owner to manage team access.
         </div>
@@ -280,12 +326,12 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
           Active Workspace Members ({tenantMembers.length})
         </div>
         {tenantMembers.length === 0 ? (
-          <div className="rounded-xl border border-sky-200/20 bg-[#0B1C32]/35 p-5 text-center text-xs text-sky-100/70">
+          <div className="rounded-xl border border-sky-200/20 bg-[#08172E]/35 p-5 text-center text-xs text-sky-100/70">
             No additional contractor members have claimed access yet. Invite your first crew member
             or office admin above.
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-sky-200/20 bg-[#0B1C32]/35">
+          <div className="overflow-x-auto rounded-xl border border-sky-200/20 bg-[#08172E]/35">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-sky-200/20 text-[10px] font-bold uppercase tracking-wider text-sky-200/75">
@@ -313,12 +359,12 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
                             e.target.value as TenantMemberRole
                           )
                         }
-                        className="rounded-lg border border-sky-200/25 bg-[#0B1C32]/70 px-2.5 py-1 text-xs font-semibold text-white cursor-pointer"
+                        className="rounded-lg border border-sky-200/25 bg-[#08172E]/70 px-2.5 py-1 text-xs font-semibold text-white cursor-pointer"
                       >
-                        <option value="contractor_field" className="bg-[#0B1630]">
+                        <option value="contractor_field" className="bg-[#08172E]">
                           Field User
                         </option>
-                        <option value="contractor_admin" className="bg-[#0B1630]">
+                        <option value="contractor_admin" className="bg-[#08172E]">
                           Contractor Admin
                         </option>
                       </select>
@@ -326,7 +372,7 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
                     <td className="py-2.5 px-3">
                       <span
                         className={`text-xs font-bold ${
-                          m.active ? 'text-emerald-300' : 'text-amber-300'
+                          m.active ? 'text-[#4DA3FF]' : 'text-[#4DA3FF]'
                         }`}
                       >
                         {m.active ? 'Active' : 'Paused'}
@@ -352,7 +398,7 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
                             type="button"
                             onClick={() => void revokeTenantMember(targetTenantId, m.uid)}
                             title="Revoke access"
-                            className="p-1.5 rounded-lg text-sky-200/70 hover:text-red-300 hover:bg-red-950/40 cursor-pointer align-middle"
+                            className="p-1.5 rounded-lg text-sky-200/70 hover:text-[#E6E6E6] hover:bg-[#08172E]/90 cursor-pointer align-middle"
                           >
                             <Trash2 className="h-3.5 w-3.5 inline" />
                           </button>
@@ -373,7 +419,7 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
           <div className="text-[11px] font-bold uppercase tracking-wider text-sky-200/75">
             Invitations ({pendingInvites.length} pending)
           </div>
-          <div className="divide-y divide-sky-200/15 rounded-xl border border-sky-200/20 bg-[#0B1C32]/35">
+          <div className="divide-y divide-sky-200/15 rounded-xl border border-sky-200/20 bg-[#08172E]/35">
             {tenantInvites.map((inv) => (
               <div
                 key={inv.id}
@@ -390,11 +436,11 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
                   <div className="mt-0.5 text-[11px] text-sky-200/70">
                     {inv.role === 'contractor_admin' ? 'Contractor Admin' : 'Field User'} ·{' '}
                     {inv.status === 'claimed' ? (
-                      <span className="text-emerald-300 font-bold inline-flex items-center gap-1">
+                      <span className="text-[#4DA3FF] font-bold inline-flex items-center gap-1">
                         <CheckCircle2 className="h-3 w-3" /> Claimed
                       </span>
                     ) : (
-                      <span className="text-amber-300 font-bold">Pending Google Sign-In</span>
+                      <span className="text-[#4DA3FF] font-bold">Pending Google Sign-In</span>
                     )}
                   </div>
                 </div>
@@ -412,7 +458,7 @@ export const TeamAccessPanel: React.FC<TeamAccessPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => void cancelTenantInvite(targetTenantId, inv.id)}
-                      className="p-1.5 rounded-lg text-sky-200/70 hover:text-red-300 hover:bg-red-950/40 cursor-pointer"
+                      className="p-1.5 rounded-lg text-sky-200/70 hover:text-[#E6E6E6] hover:bg-[#08172E]/90 cursor-pointer"
                       title="Remove invite"
                     >
                       <Trash2 className="h-3.5 w-3.5" />

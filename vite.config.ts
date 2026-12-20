@@ -25,10 +25,10 @@ export default defineConfig(() => {
           short_name: 'MindlessEst',
           description:
             'Standalone contractor Field App for job-site estimating, room measurements, crew checklists, communications, and shift time logs.',
-          theme_color: '#071329',
-          background_color: '#071329',
+          theme_color: '#0B1F3B',
+          background_color: '#0B1F3B',
           display: 'standalone',
-          orientation: 'any',
+          orientation: 'portrait',
           start_url: '/?mode=field&standalone=1',
           scope: '/',
           shortcuts: [
@@ -83,10 +83,11 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+          cleanupOutdatedCaches: true,
+          maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-          globIgnores: ['assets/aistudio/**'],
-          navigateFallbackDenylist: [/^\/api\//],
+          globIgnores: ['assets/aistudio/**', 'assets/branding/field_loading.webp'],
+          navigateFallbackDenylist: [/^\/api\//, /^\/src\//, /^\/assets\//, /^\/@/, /^\/node_modules\//],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -117,12 +118,12 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /\/assets\/aistudio\/.*\.(?:gif|png|jpe?g|webp)$/i,
+              urlPattern: /\/assets\/(?:aistudio|branding)\/.*\.(?:gif|png|jpe?g|webp)$/i,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'aistudio-media-cache',
+                cacheName: 'brand-media-cache',
                 expiration: {
-                  maxEntries: 12,
+                  maxEntries: 16,
                   maxAgeSeconds: 60 * 60 * 24 * 90,
                 },
                 cacheableResponse: {
@@ -133,8 +134,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like
@@ -156,12 +156,34 @@ export default defineConfig(() => {
         },
       },
     ],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) {
+              return 'vendor-firebase';
+            }
+            if (id.includes('node_modules/recharts') || id.includes('node_modules/d3-')) {
+              return 'vendor-charts';
+            }
+            if (id.includes('node_modules/lucide-react')) {
+              return 'vendor-icons';
+            }
+            if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
+              return 'vendor-react';
+            }
+            return undefined;
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     server: {
+      allowedHosts: true,
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',

@@ -1,14 +1,6 @@
 @import "tailwindcss";
 
 @font-face {
-  font-family: 'Plus Jakarta Sans';
-  src: url('/assets/fonts/plus_jakarta_sans.ttf') format('truetype');
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
   font-family: 'JetBrains Mono';
   src: url('/assets/fonts/jetbrains_mono.ttf') format('truetype');
   font-weight: 100 800;
@@ -17,141 +9,387 @@
 }
 
 /* ==========================================================================
-   THE HOUSE DR — MASTER DESIGN SYSTEM v1.0 CSS TOKENS
-   Unified across Public Website, Contractor Web Portal & THDR EZ Estimator
+   THDR — MASTER UI/UX DESIGN SYSTEM (UNIFIED WEBSITE & APPLICATION SYSTEM)
+   Locked 4-Color Palette:
+     Midnight Navy:    #0B1F3B  (Primary backgrounds)
+     Electric Blue:    #0078FF  (Accents, active states, edge illumination)
+     Light Steel Gray: #E6E6E6  (Surfaces, panels, secondary typography)
+     White:            #FFFFFF  (Primary typography and icons)
+
+   Typography System:
+     Orbitron Bold:     Major headings, page titles, dashboard headings
+     Exo 2 SemiBold:    Buttons, navigation, section headings, controls
+     Rajdhani Medium:   Body text, measurements, estimates, financial figures
    ========================================================================== */
 :root {
-  --thdr-midnight-navy: #071329;
-  --thdr-deep-blueprint: #0B1F45;
-  --thdr-electric-blue: #075BFF;
-  --thdr-neon-blue: #16A8FF;
-  --thdr-ice-blue: #8CCBFF;
+  /* Authoritative Locked 4-Color Tokens */
+  --thdr-midnight-navy: #0B1F3B;
+  --thdr-deep-blueprint: #08172E;
+  --thdr-electric-blue: #0078FF;
+  --thdr-neon-blue: #4DA3FF;
+  --thdr-ice-blue: #9BC8FF;
+  --thdr-light-steel: #E6E6E6;
   --thdr-white: #FFFFFF;
-  --thdr-cool-white: #EAF2FF;
-  --thdr-steel-gray: #64748B;
-  --thdr-panel-slate: #142746;
-  --thdr-border-blue: #244675;
-  --thdr-orange: #FF8A24;
-  --thdr-deep-orange: #D96A16;
-  --thdr-success: #26B765;
-  --thdr-alert: #EF4444;
+  --thdr-cool-white: #E6E6E6;
+  --thdr-steel-gray: #B3C2D6;
+  --thdr-panel-slate: #10284B;
+  --thdr-panel-elevated: #16335D;
+  --thdr-border-blue: #2A4E7D;
 
-  --thdr-glow-blue: 0 0 0 1px rgba(22, 168, 255, 0.5), 0 8px 24px rgba(7, 91, 255, 0.32);
-  --thdr-glow-orange: 0 0 0 1px rgba(255, 138, 36, 0.6), 0 8px 22px rgba(217, 106, 22, 0.34);
-  --thdr-radius-card: 16px;
-  --thdr-radius-control: 12px;
+  /* Strict Legacy Aliases -> Mapped Exclusively to the 4-Color Palette */
+  --thdr-orange: #0078FF;
+  --thdr-deep-orange: #0052B8;
+  --thdr-success: #0078FF;
+  --thdr-alert: #E6E6E6;
+
+  /* Typography Variables */
+  --thdr-font-display: 'Orbitron', -apple-system, BlinkMacSystemFont, sans-serif;
+  --thdr-font-ui: 'Exo 2', -apple-system, BlinkMacSystemFont, sans-serif;
+  --thdr-font-body: 'Rajdhani', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Spacing, Geometry & Lighting Scale */
+  --thdr-space-1: 4px;
+  --thdr-space-2: 8px;
+  --thdr-space-3: 12px;
+  --thdr-space-4: 16px;
+  --thdr-space-6: 24px;
+  --thdr-space-8: 32px;
+
+  --thdr-radius-card: 10px;
+  --thdr-radius-control: 8px;
+  --thdr-border-width: 1.5px;
+
+  --thdr-glow-blue: 0 0 0 1px rgba(0, 120, 255, 0.65), 0 8px 24px rgba(0, 120, 255, 0.34);
+  --thdr-glow-orange: 0 0 0 1px rgba(0, 120, 255, 0.65), 0 8px 24px rgba(0, 120, 255, 0.34);
+  --thdr-glow-edge: inset 0 1px 0 rgba(230, 230, 230, 0.16), 0 0 0 1px rgba(0, 120, 255, 0.28), 0 12px 30px rgba(4, 12, 26, 0.48);
+  --thdr-steel-sheen: linear-gradient(135deg, rgba(230, 230, 230, 0.09) 0%, rgba(16, 40, 75, 0.90) 38%, rgba(11, 31, 59, 0.94) 100%);
 }
 
 @layer base {
   html,
   body,
   #root {
+    width: 100%;
+    max-width: 100vw;
     height: 100%;
     margin: 0;
     padding: 0;
     background-color: var(--thdr-midnight-navy);
     color: var(--thdr-white);
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: var(--thdr-font-body);
+    font-weight: 500;
+    letter-spacing: 0.015em;
     -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    overflow-x: hidden;
+    touch-action: pan-x pan-y;
+    overscroll-behavior: none;
   }
 
-  .font-mono-num {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Default desktop root scale (16px) + optional Large Field Text (+12%) */
+  html {
+    font-size: 100%;
+  }
+
+  html[data-thdr-large-text="true"] {
+    font-size: 112%;
+  }
+
+  /* Mobile Version (+30% unified scale calibrated for Samsung Galaxy S25 Ultra & touch phones) */
+  @media (max-width: 1023px), (orientation: portrait), (pointer: coarse) {
+    html {
+      font-size: 130%;
+    }
+
+    html[data-thdr-large-text="true"] {
+      font-size: 142%;
+    }
+
+    /* Prevent mobile browsers (Chrome/Android/Safari) from auto-zooming on input focus */
+    input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+    select,
+    textarea {
+      font-size: max(16px, 1em);
+    }
+  }
+
+  /* Strict Typography Hierarchy across Website, Portal & Field App */
+  h1,
+  h2 {
+    font-family: var(--thdr-font-display);
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-wrap: balance;
+  }
+
+  h3,
+  h4,
+  h5,
+  h6,
+  nav,
+  button,
+  [role='tab'],
+  th {
+    font-family: var(--thdr-font-ui);
+    font-weight: 600;
+  }
+
+  p,
+  span,
+  label,
+  input,
+  select,
+  textarea,
+  td,
+  li {
+    font-family: var(--thdr-font-body);
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--thdr-electric-blue);
+    outline-offset: 2px;
+  }
+
+  .font-mono-num,
+  .tabular-nums {
+    font-family: var(--thdr-font-body);
     font-variant-numeric: tabular-nums;
+    font-weight: 600;
   }
 }
 
-/* Custom sleek scrollbars aligned with Border Blue & Neon Blue */
+/* Unlayered +30% mobile scaling for arbitrary fixed-px micro-text utilities (overrides @layer utilities) */
+@media (max-width: 1023px), (orientation: portrait), (pointer: coarse) {
+  .text-\[9px\] {
+    font-size: 11.7px;
+  }
+  .text-\[10px\] {
+    font-size: 13px;
+  }
+  .text-\[11px\] {
+    font-size: 14.3px;
+  }
+  .text-\[12px\] {
+    font-size: 15.6px;
+  }
+  .text-\[13px\] {
+    font-size: 16.9px;
+  }
+  .text-\[15px\] {
+    font-size: 19.5px;
+  }
+}
+
+/* Custom sleek scrollbars aligned strictly with Midnight Navy, Steel & Electric Blue */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(7, 19, 41, 0.5);
+  background: rgba(8, 23, 46, 0.72);
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(36, 70, 117, 0.72);
-  border-radius: 999px;
+  background: rgba(42, 78, 125, 0.85);
+  border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(22, 168, 255, 0.75);
+  background: rgba(0, 120, 255, 0.88);
 }
 
+/* Explicit Typography Utility Classes */
 .font-display-thdr {
-  font-family: 'Montserrat', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--thdr-font-display) !important;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.font-ui-thdr,
+.font-nav-thdr {
+  font-family: var(--thdr-font-ui) !important;
+  font-weight: 600;
 }
 
 .font-body-thdr {
-  font-family: 'Manrope', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--thdr-font-body) !important;
+  font-weight: 500;
 }
 
-/* Subtle Architectural Blueprint Grid Texture (restrained, high legibility behind forms) */
+/* Precision Scheme-Matched Graph Paper / Blueprint Grid Texture */
 .thdr-blueprint-grid {
-  background-image:
-    linear-gradient(to right, rgba(22, 168, 255, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(22, 168, 255, 0.055) 1px, transparent 1px),
-    linear-gradient(to right, rgba(140, 203, 255, 0.09) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(140, 203, 255, 0.09) 1px, transparent 1px);
-  background-size: 28px 28px, 28px 28px, 140px 140px, 140px 140px;
+  background-image: var(
+    --tme-bg-pattern,
+    linear-gradient(to right, rgba(0, 120, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 120, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(to right, rgba(230, 230, 230, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(230, 230, 230, 0.09) 1px, transparent 1px)
+  );
+  background-size: var(--tme-bg-size, 28px 28px, 28px 28px, 140px 140px, 140px 140px);
+  background-repeat: repeat;
+  background-position: top left;
 }
 
-/* Shared House DR Interactive Surface & Button Primitives */
+html[data-thdr-bg-style="solid"] .thdr-blueprint-grid {
+  background-image: none !important;
+}
+
+/* Brushed Steel Architectural Panel Surfaces with Electric-Blue Edge Illumination */
 .thdr-surface-card {
-  background: linear-gradient(180deg, rgba(20, 39, 70, 0.72) 0%, rgba(11, 31, 69, 0.68) 100%);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  position: relative;
+  background: var(--tme-card-gradient, var(--thdr-steel-sheen));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border: 1.5px solid var(--thdr-border-blue);
-  box-shadow: 0 10px 28px rgba(3, 10, 24, 0.36);
-  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  border-radius: var(--thdr-radius-card);
+  box-shadow: var(--thdr-glow-edge);
+  transition: border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .thdr-top-card {
-  background: linear-gradient(180deg, rgba(20, 39, 70, 0.54) 0%, rgba(11, 31, 69, 0.48) 100%) !important;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1.5px solid rgba(36, 70, 117, 0.88);
-  box-shadow: 0 12px 30px rgba(3, 10, 24, 0.34);
-  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  position: relative;
+  background: var(
+    --tme-card-gradient,
+    linear-gradient(135deg, rgba(230, 230, 230, 0.08) 0%, rgba(16, 40, 75, 0.86) 42%, rgba(11, 31, 59, 0.90) 100%)
+  ) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(0, 120, 255, 0.42);
+  border-radius: var(--thdr-radius-card);
+  box-shadow: inset 0 1px 0 rgba(230, 230, 230, 0.16), 0 12px 30px rgba(4, 12, 26, 0.48);
+  transition: border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .thdr-surface-card-hover:hover {
-  border-color: var(--thdr-neon-blue);
-  box-shadow: 0 0 0 1px rgba(22, 168, 255, 0.45), 0 12px 28px rgba(7, 91, 255, 0.24);
+  border-color: var(--thdr-electric-blue);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 0 0 1px rgba(0, 120, 255, 0.55),
+    0 12px 28px rgba(0, 120, 255, 0.26);
 }
 
-.thdr-btn-electric {
-  background: linear-gradient(180deg, #16A8FF 0%, #075BFF 100%);
-  border: 1.5px solid #16A8FF;
-  color: #FFFFFF;
-  box-shadow: 0 6px 20px rgba(7, 91, 255, 0.35);
-  transition: filter 160ms ease, box-shadow 160ms ease, transform 120ms ease;
+/* Brushed Light Steel Gray Architectural Card (matching "Card Example" in Theme Package) */
+.thdr-steel-card {
+  background: linear-gradient(145deg, #FFFFFF 0%, #E6E6E6 58%, #D6DEE8 100%);
+  color: #0B1F3B;
+  border: 1.5px solid rgba(0, 120, 255, 0.45);
+  border-radius: var(--thdr-radius-card);
+  box-shadow: inset 0 1px 0 #FFFFFF, 0 10px 26px rgba(4, 12, 26, 0.42);
 }
 
-.thdr-btn-electric:hover {
-  filter: brightness(1.08);
-  box-shadow: 0 0 0 1px #8CCBFF, 0 8px 26px rgba(22, 168, 255, 0.42);
+/* Angular Geometric Chamfered CTA & Accent Strip */
+.thdr-chamfer-btn {
+  clip-path: polygon(10px 0%, 100% 0%, calc(100% - 10px) 100%, 0% 100%);
 }
 
-.thdr-btn-electric:active {
-  transform: scale(0.985);
-}
-
+/* Unified Primary Action Buttons — Strictly Electric Blue Illumination (#0078FF) */
+.thdr-btn-electric,
 .thdr-btn-orange {
-  background: linear-gradient(180deg, #FF8A24 0%, #D96A16 100%);
-  border: 1.5px solid #FF8A24;
-  color: #FFFFFF;
-  box-shadow: 0 6px 20px rgba(217, 106, 22, 0.36);
+  font-family: var(--thdr-font-ui) !important;
+  font-weight: 700;
+  background: linear-gradient(180deg, #268CFF 0%, #0078FF 52%, #0052B8 100%);
+  border: 1.5px solid #4DA3FF;
+  color: #FFFFFF !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 6px 20px rgba(0, 120, 255, 0.36);
   transition: filter 160ms ease, box-shadow 160ms ease, transform 120ms ease;
 }
 
+.thdr-btn-electric:hover,
 .thdr-btn-orange:hover {
-  filter: brightness(1.07);
-  box-shadow: 0 0 0 1px #FFB36B, 0 8px 26px rgba(255, 138, 36, 0.42);
+  filter: brightness(1.08);
+  border-color: #FFFFFF;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 0 0 1px #4DA3FF,
+    0 8px 26px rgba(0, 120, 255, 0.48);
 }
 
+.thdr-btn-electric:active,
 .thdr-btn-orange:active {
-  background: #D96A16;
+  background: linear-gradient(180deg, #0078FF 0%, #0052B8 100%);
   transform: scale(0.985);
+}
+
+/* Unified Highlighted Tabs — Strictly Electric Blue Illumination (#0078FF) */
+.thdr-tab-electric {
+  background-color: var(--tme-primary, #0078FF) !important;
+  background-image: var(
+    --tme-tab-electric-bg,
+    linear-gradient(180deg, #268CFF 0%, #0078FF 52%, #0052B8 100%)
+  ) !important;
+  border-color: var(--tme-tab-electric-border, #4DA3FF) !important;
+  color: var(--tme-tab-electric-text, #FFFFFF) !important;
+  box-shadow: var(
+    --tme-tab-electric-shadow,
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 4px 16px rgba(0, 120, 255, 0.38)
+  ) !important;
+}
+
+.thdr-tab-electric:hover {
+  filter: brightness(1.06);
+}
+
+/* Secondary Brushed-Steel Architectural Button */
+.thdr-btn-steel {
+  font-family: var(--thdr-font-ui) !important;
+  font-weight: 600;
+  background: linear-gradient(180deg, rgba(230, 230, 230, 0.14) 0%, rgba(16, 40, 75, 0.90) 100%);
+  border: 1.5px solid rgba(230, 230, 230, 0.32);
+  color: #FFFFFF;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+
+.thdr-btn-steel:hover {
+  border-color: #0078FF;
+  box-shadow: 0 0 16px rgba(0, 120, 255, 0.28);
+}
+
+/* Light Drafting Vellum Mode (uses dynamic scheme-matched --tme-bg-pattern) */
+html[data-thdr-theme-mode="light"] .thdr-blueprint-grid {
+  background-image: var(
+    --tme-bg-pattern,
+    linear-gradient(to right, rgba(11, 31, 59, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(11, 31, 59, 0.065) 1px, transparent 1px),
+    linear-gradient(to right, rgba(0, 120, 255, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 120, 255, 0.12) 1px, transparent 1px)
+  );
+  background-size: var(--tme-bg-size, 24px 24px, 24px 24px, 120px 120px, 120px 120px);
+}
+
+html[data-thdr-theme-mode="light"] .thdr-top-card,
+html[data-thdr-theme-mode="light"] .thdr-surface-card {
+  background: var(
+    --tme-card-gradient,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(230, 230, 230, 0.90) 100%)
+  ) !important;
+  border-color: var(--tme-outline, #8EA8C4);
+  color: var(--tme-text-primary, #0B1F3B);
+  box-shadow: 0 10px 26px rgba(11, 31, 59, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+html[data-thdr-theme-mode="light"] .thdr-surface-card-hover:hover {
+  border-color: var(--tme-accent, #0078FF);
+  box-shadow: 0 0 0 1px rgba(0, 120, 255, 0.30), 0 12px 26px rgba(11, 31, 59, 0.15);
+}
+
+html[data-thdr-theme-mode="light"] .thdr-top-card .text-white:not([data-on-dark="true"]),
+html[data-thdr-theme-mode="light"] .thdr-surface-card .text-white:not([data-on-dark="true"]) {
+  color: var(--tme-text-primary, #0B1F3B);
 }
 
 @keyframes thdr-marquee {
@@ -175,15 +413,113 @@
   }
 }
 
-/* Unified House DR Panel Slate Glass for Customer Estimator & Proposal cards + crisp inputs */
+/* ==========================================================================
+   LOCKED 4-COLOR PALETTE GUARDRAIL (All Built-in THDR Main Scheme Presets)
+   Ensures zero orange, red, green, yellow, or purple accents leak across any
+   nested dashboard, portal, table, badge, or field screen across all three
+   built-in THDR architectural presets.
+   ========================================================================== */
+:is(
+  html[data-thdr-preset="house_dr_studio"],
+  html[data-thdr-preset="architect_redline"],
+  html[data-thdr-preset="midnight_slate"]
+) :is(.bg-orange-500, .bg-orange-600, .bg-amber-500, .bg-amber-600, .bg-emerald-500, .bg-emerald-600, .bg-green-500, .bg-green-600) {
+  background-color: #0078FF;
+  color: #FFFFFF;
+}
+
+:is(
+  html[data-thdr-preset="house_dr_studio"],
+  html[data-thdr-preset="architect_redline"],
+  html[data-thdr-preset="midnight_slate"]
+) :is(.hover\:bg-orange-600:hover, .hover\:bg-orange-500:hover, .hover\:bg-emerald-600:hover, .hover\:bg-emerald-700:hover, .hover\:bg-amber-600:hover) {
+  background-color: #0052B8;
+}
+
+:is(
+  html[data-thdr-preset="house_dr_studio"],
+  html[data-thdr-preset="architect_redline"],
+  html[data-thdr-preset="midnight_slate"]
+) :is(.bg-orange-500\/15, .bg-orange-500\/20, .bg-amber-500\/15, .bg-amber-500\/20, .bg-emerald-500\/15, .bg-emerald-500\/20, .bg-green-500\/15, .bg-green-500\/20, .bg-indigo-500\/20, .bg-indigo-500\/25, .bg-purple-500\/20, .bg-orange-50, .bg-emerald-50, .bg-amber-50, .bg-green-50) {
+  background-color: rgba(0, 120, 255, 0.18);
+}
+
+:is(
+  html[data-thdr-preset="house_dr_studio"],
+  html[data-thdr-preset="architect_redline"],
+  html[data-thdr-preset="midnight_slate"]
+) :is(.bg-red-500, .bg-red-600, .bg-rose-600) {
+  background-color: #16335D;
+  border-color: #E6E6E6;
+  color: #FFFFFF;
+}
+
+:is(
+  html[data-thdr-preset="house_dr_studio"],
+  html[data-thdr-preset="architect_redline"],
+  html[data-thdr-preset="midnight_slate"]
+) :is(.bg-red-500\/15, .bg-red-500\/20, .bg-red-50, .bg-rose-500\/15) {
+  background-color: rgba(230, 230, 230, 0.12);
+}
+
+:is(
+  html[data-thdr-preset="house_dr_studio"],
+  html[data-thdr-preset="architect_redline"],
+  html[data-thdr-preset="midnight_slate"]
+) :is(.text-orange-300, .text-orange-400, .text-orange-500, .text-orange-600, .text-orange-700, .text-amber-300, .text-amber-400, .text-amber-500, .text-amber-600, .text-amber-700, .text-emerald-300, .text-emerald-400, .text-emerald-500, .text-emerald-600, .text-emerald-700, .text-green-300, .text-green-400, .text-green-600, .text-green-700, .text-indigo-200, .text-indigo-300, .text-purple-300, .text-purple-400, .text-yellow-300, .text-yellow-400) {
+  color: #4DA3FF;
+}
+
+:is(
+  html[data-thdr-preset="house_dr_studio"],
+  html[data-thdr-preset="architect_redline"],
+  html[data-thdr-preset="midnight_slate"]
+) :is(.text-red-100, .text-red-200, .text-red-300, .text-red-400, .text-red-500, .text-red-600, .text-red-700, .text-rose-300, .text-rose-400) {
+  color: #E6E6E6;
+}
+
+:is(
+  html[data-thdr-preset="house_dr_studio"],
+  html[data-thdr-preset="architect_redline"],
+  html[data-thdr-preset="midnight_slate"]
+) :is(.border-orange-300\/35, .border-orange-400\/40, .border-orange-400\/60, .border-orange-400\/70, .border-orange-500\/40, .border-amber-300\/35, .border-amber-400\/50, .border-emerald-300\/35, .border-emerald-400\/40, .border-indigo-300\/35, .border-orange-200, .border-emerald-200, .border-amber-200) {
+  border-color: rgba(0, 120, 255, 0.45);
+}
+
+:is(
+  html[data-thdr-preset="house_dr_studio"],
+  html[data-thdr-preset="architect_redline"],
+  html[data-thdr-preset="midnight_slate"]
+) :is(.border-red-300\/40, .border-red-400\/40, .border-red-500\/40, .border-red-200) {
+  border-color: rgba(230, 230, 230, 0.42);
+}
+
+:is(
+  html[data-thdr-preset="house_dr_studio"],
+  html[data-thdr-preset="architect_redline"],
+  html[data-thdr-preset="midnight_slate"]
+) :is(.hover\:border-orange-400\/70:hover, .hover\:border-orange-400:hover, .focus\:border-orange-400:focus) {
+  border-color: #0078FF;
+}
+
+:is(
+  html[data-thdr-preset="house_dr_studio"],
+  html[data-thdr-preset="architect_redline"],
+  html[data-thdr-preset="midnight_slate"]
+) .accent-orange-500 {
+  accent-color: #0078FF;
+}
+
+/* Unified Brushed-Steel Glass Canvas for Customer Estimator & Proposal cards */
 .blueprint-glass-canvas {
   background: linear-gradient(
-    180deg,
-    rgba(20, 39, 70, 0.78) 0%,
-    rgba(11, 31, 69, 0.76) 100%
+    135deg,
+    rgba(230, 230, 230, 0.08) 0%,
+    rgba(16, 40, 75, 0.88) 40%,
+    rgba(11, 31, 59, 0.92) 100%
   );
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   color: var(--thdr-white);
 }
 
@@ -196,7 +532,7 @@
 .blueprint-glass-canvas .bg-\[\#F8FAFC\],
 .blueprint-glass-canvas .bg-\[\#F8FAFC\]\/90,
 .blueprint-glass-canvas .bg-\[\#F4F9FC\] {
-  background-color: rgba(11, 31, 69, 0.60);
+  background-color: rgba(11, 31, 59, 0.72);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   color: var(--thdr-white);
@@ -204,14 +540,14 @@
 
 .blueprint-glass-canvas .bg-\[\#EFF6FC\],
 .blueprint-glass-canvas .bg-\[\#F2F7FC\] {
-  background-color: rgba(7, 91, 255, 0.2);
-  border-color: var(--thdr-neon-blue);
+  background-color: rgba(0, 120, 255, 0.20);
+  border-color: var(--thdr-electric-blue);
   backdrop-filter: blur(4px);
   color: var(--thdr-white);
 }
 
 .blueprint-glass-canvas .bg-slate-200 {
-  background-color: rgba(11, 31, 69, 0.85);
+  background-color: rgba(11, 31, 59, 0.88);
 }
 
 .blueprint-glass-canvas .border-slate-200,
@@ -230,18 +566,18 @@
 .blueprint-glass-canvas .text-slate-700,
 .blueprint-glass-canvas .text-slate-600,
 .blueprint-glass-canvas .text-slate-500 {
-  color: var(--thdr-cool-white);
+  color: var(--thdr-light-steel);
 }
 
 .blueprint-glass-canvas .text-\[\#1D4E89\],
 .blueprint-glass-canvas .text-\[\#4A7C96\] {
-  color: var(--thdr-ice-blue);
+  color: var(--thdr-neon-blue);
 }
 
 .blueprint-glass-canvas input:not([type='checkbox']):not([type='radio']),
 .blueprint-glass-canvas textarea,
 .blueprint-glass-canvas select {
-  background-color: rgba(7, 19, 41, 0.78);
+  background-color: rgba(8, 23, 46, 0.88);
   border-color: var(--thdr-border-blue);
   color: var(--thdr-white);
 }
@@ -249,13 +585,13 @@
 .blueprint-glass-canvas input:not([type='checkbox']):not([type='radio']):focus,
 .blueprint-glass-canvas textarea:focus,
 .blueprint-glass-canvas select:focus {
-  border-color: var(--thdr-neon-blue);
-  box-shadow: 0 0 0 2px rgba(22, 168, 255, 0.25);
+  border-color: var(--thdr-electric-blue);
+  box-shadow: 0 0 0 2px rgba(0, 120, 255, 0.30);
 }
 
 .blueprint-glass-canvas input::placeholder,
 .blueprint-glass-canvas textarea::placeholder {
-  color: #8BA3C4;
+  color: var(--thdr-steel-gray);
 }
 
 .blueprint-glass-canvas select option,
@@ -270,7 +606,7 @@
   background-color: #ffffff;
 }
 
-/* House DR Admin Workspace panels driven by live personalization tokens (defaulting to Master Design System v1.0) */
+/* Unified THDR Admin & Owner Workspace Panels driven by centralized CSS tokens */
 .admin-translucent-canvas {
   color: var(--tme-text-primary, #FFFFFF);
 }
@@ -278,24 +614,24 @@
 .admin-translucent-canvas .bg-white {
   background: var(
     --tme-card-gradient,
-    linear-gradient(180deg, rgba(20, 39, 70, 0.78) 0%, rgba(11, 31, 69, 0.74) 100%)
+    linear-gradient(135deg, rgba(230, 230, 230, 0.08) 0%, rgba(16, 40, 75, 0.88) 42%, rgba(11, 31, 59, 0.92) 100%)
   );
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   color: var(--tme-text-primary, #FFFFFF);
 }
 
 .admin-translucent-canvas .bg-slate-50,
 .admin-translucent-canvas .bg-slate-100,
 .admin-translucent-canvas .bg-slate-50\/80 {
-  background-color: var(--tme-subcard-bg, rgba(11, 31, 69, 0.62));
+  background-color: var(--tme-subcard-bg, rgba(8, 23, 46, 0.72));
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   color: var(--tme-text-primary, #FFFFFF);
 }
 
 .admin-translucent-canvas .bg-slate-950 {
-  background-color: var(--tme-panel-bg, rgba(7, 19, 41, 0.92));
+  background-color: var(--tme-panel-bg, rgba(11, 31, 59, 0.94));
 }
 
 .admin-translucent-canvas .border-slate-200,
@@ -303,7 +639,7 @@
 .admin-translucent-canvas .border-slate-100,
 .admin-translucent-canvas .divide-slate-100 > :not(:first-child),
 .admin-translucent-canvas .divide-slate-200 > :not(:first-child) {
-  border-color: var(--tme-outline-subtle, #244675);
+  border-color: var(--tme-outline-subtle, rgba(230, 230, 230, 0.20));
 }
 
 .admin-translucent-canvas .text-slate-900,
@@ -315,49 +651,49 @@
 .admin-translucent-canvas .text-slate-600,
 .admin-translucent-canvas .text-slate-500,
 .admin-translucent-canvas .text-slate-400 {
-  color: var(--tme-text-muted, #EAF2FF);
+  color: var(--tme-text-muted, #E6E6E6);
 }
 
 .admin-translucent-canvas input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
 .admin-translucent-canvas textarea,
 .admin-translucent-canvas select {
-  background-color: var(--tme-input-bg, rgba(7, 19, 41, 0.78));
-  border-color: var(--tme-outline-subtle, #244675);
+  background-color: var(--tme-input-bg, rgba(8, 23, 46, 0.88));
+  border-color: var(--tme-outline-subtle, rgba(230, 230, 230, 0.24));
   color: var(--tme-text-primary, #FFFFFF);
 }
 
 .admin-translucent-canvas input::placeholder,
 .admin-translucent-canvas textarea::placeholder {
-  color: var(--tme-text-muted, #64748B);
+  color: var(--tme-text-muted, #B3C2D6);
   opacity: 0.72;
 }
 
 .admin-translucent-canvas select option,
 .admin-translucent-canvas select optgroup {
-  background-color: var(--tme-bg, #071329);
+  background-color: var(--tme-bg, #0B1F3B);
   color: var(--tme-text-primary, #FFFFFF);
 }
 
 .admin-translucent-canvas .hover\:bg-slate-50:hover,
 .admin-translucent-canvas .hover\:bg-slate-100:hover {
-  background-color: var(--tme-hover-tint, rgba(22, 168, 255, 0.14));
+  background-color: var(--tme-hover-tint, rgba(0, 120, 255, 0.16));
 }
 
 .admin-translucent-canvas .bg-orange-500 {
-  background-color: var(--tme-accent, #FF8A24);
+  background-color: var(--tme-accent, #0078FF);
 }
 
 .admin-translucent-canvas .hover\:bg-orange-600:hover {
-  background-color: var(--tme-accent-secondary, #D96A16);
+  background-color: var(--tme-accent-secondary, #0052B8);
 }
 
 .admin-translucent-canvas .text-orange-500,
 .admin-translucent-canvas .text-orange-400 {
-  color: var(--tme-accent, #FF8A24);
+  color: var(--tme-brand-highlight, #4DA3FF);
 }
 
 .admin-translucent-canvas .accent-orange-500 {
-  accent-color: var(--tme-accent, #FF8A24);
+  accent-color: var(--tme-accent, #0078FF);
 }
 
 /* Safe-area insets & compact mobile landscape support */
@@ -373,9 +709,40 @@
 }
 
 .thdr-safe-bottom-nav {
-  padding-bottom: max(0.375rem, env(safe-area-inset-bottom, 0px));
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
   padding-left: max(0.375rem, env(safe-area-inset-left, 0px));
   padding-right: max(0.375rem, env(safe-area-inset-right, 0px));
+}
+
+/* Opening & Loading GIF Stage:
+   Full-bleed 100vw x 100dvh edge-to-edge on ALL phones & portrait screens (Samsung Galaxy S25 Ultra 19.5:9).
+   Only frames inside a sleek centered portrait cinema viewport on true desktop landscape monitors. */
+.thdr-opening-stage {
+  padding: 0;
+}
+
+.thdr-opening-frame {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+@media (orientation: landscape) and (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .thdr-opening-stage {
+    padding: 20px;
+  }
+
+  .thdr-opening-frame {
+    width: auto;
+    height: min(92dvh, 915px);
+    max-width: 440px;
+    aspect-ratio: 9 / 19.5;
+    border-radius: 20px;
+    border: 1.5px solid rgba(0, 120, 255, 0.55);
+    box-shadow: 0 0 48px rgba(0, 120, 255, 0.34), 0 24px 60px rgba(4, 12, 26, 0.78);
+  }
 }
 
 @media (orientation: landscape) and (max-height: 540px) {
@@ -409,13 +776,13 @@
   .blueprint-glass-canvas .bg-slate-50 {
     background: #ffffff !important;
     backdrop-filter: none !important;
-    color: #0f172a !important;
+    color: #0B1F3B !important;
   }
   .blueprint-glass-canvas .text-slate-900,
   .blueprint-glass-canvas .text-slate-800,
   .blueprint-glass-canvas .text-slate-700,
   .blueprint-glass-canvas .text-slate-600,
   .blueprint-glass-canvas .text-slate-500 {
-    color: #1e293b !important;
+    color: #0B1F3B !important;
   }
 }

@@ -18,12 +18,14 @@ import {
 } from 'lucide-react';
 import {
   AppSettings,
+  BACKGROUND_STYLE_META,
+  BackgroundStyle,
   ColorHexCodec,
   HeroMascotPosition,
   PdfLogoMode,
 } from '../types/models';
 import { PublicProfileData } from '../types/cloudModels';
-import { ThdrPalette } from '../theme/palette';
+import { getElectricTabStyle, ThdrPalette } from '../theme/palette';
 import {
   resolveBackdropSrc,
   resolveBrandLogoSrc,
@@ -87,8 +89,8 @@ const PlacementTag: React.FC<{
     onClick={onClick}
     className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide shadow-md transition-all cursor-pointer ${
       active
-        ? 'bg-orange-500 text-white ring-2 ring-white scale-105'
-        : 'bg-slate-950/90 text-sky-300 border border-sky-400/50 hover:bg-orange-500 hover:text-white'
+        ? 'bg-[#0078FF] text-white ring-2 ring-white scale-105'
+        : 'bg-slate-950/90 text-sky-300 border border-sky-400/50 hover:bg-[#0078FF] hover:text-white'
     } ${className}`}
   >
     <MapPin className="h-2.5 w-2.5 shrink-0" />
@@ -117,7 +119,7 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
 
   const companyName = draft.companyName.trim() || 'The House DR Home Improvement';
   const companyTagline = draft.companyTagline.trim() || 'HOUSE DR · INTERIOR / EXTERIOR';
-  const companyPhone = draft.companyPhone.trim() || publicProfile?.phoneDisplay || '(315) 555-0192';
+  const companyPhone = draft.companyPhone.trim() || publicProfile?.phoneDisplay || '315-794-1702';
 
   const websiteHeroBanner = resolveSafeBrandAssetUrl(
     publicProfile?.wideLogoUrl,
@@ -141,7 +143,7 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
   const ringStyle = (slot: PreviewHighlightSlot): React.CSSProperties =>
     isSlot(slot)
       ? {
-          outline: '2px solid #FF8A24',
+          outline: '2px solid #0078FF',
           outlineOffset: '2px',
           boxShadow: '0 0 0 4px rgba(255, 138, 36, 0.28)',
         }
@@ -262,14 +264,16 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
                 key={item.id}
                 type="button"
                 onClick={() => onChangeSurface(item.id)}
-                className="flex items-center justify-center gap-1.5 rounded-xl py-1.5 px-2 text-[11px] font-extrabold transition-all cursor-pointer"
-                style={{
-                  backgroundColor: active
-                    ? palette.primary
-                    : ColorHexCodec.hexWithAlpha(palette.surface, 0.7),
-                  color: active ? '#FFFFFF' : palette.textMuted,
-                  border: `1px solid ${active ? palette.brandHighlight : palette.outlineSubtle}`,
-                }}
+                className="flex items-center justify-center gap-1.5 rounded-xl border py-1.5 px-2 text-[11px] font-extrabold transition-all cursor-pointer"
+                style={
+                  active
+                    ? getElectricTabStyle(palette)
+                    : {
+                        backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.7),
+                        color: palette.textMuted,
+                        borderColor: palette.outlineSubtle,
+                      }
+                }
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
                 <span>{item.label}</span>
@@ -285,31 +289,39 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
             <div
               className="relative overflow-hidden rounded-xl border shadow-inner"
               style={{
-                background: palette.backdropGradientCss,
+                backgroundColor: palette.bg,
                 borderColor: isSlot('theme_colors') || isSlot('backdrop')
-                  ? '#FF8A24'
+                  ? '#0078FF'
                   : palette.outline,
                 ...ringStyle('backdrop'),
               }}
             >
-              {/* Live Blueprint / Photo Backdrop */}
-              {draft.showBlueprintBackdrop && backdropSrc && (
-                <img
-                  src={backdropSrc}
-                  alt="Backdrop preview"
-                  className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-                  style={{ opacity: Math.min(0.95, Math.max(0.05, draft.backdropOpacityPct / 100)) }}
-                />
-              )}
+              {/* Live Blueprint / Photo Backdrop (Blueprint style only) */}
+              {palette.backgroundStyle === BackgroundStyle.BLUEPRINT &&
+                draft.showBlueprintBackdrop &&
+                backdropSrc && (
+                  <img
+                    src={backdropSrc}
+                    alt="Backdrop preview"
+                    className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                    style={{ opacity: Math.min(0.95, Math.max(0.05, draft.backdropOpacityPct / 100)) }}
+                  />
+                )}
               <div
                 className="pointer-events-none absolute inset-0"
-                style={{
-                  background: `linear-gradient(180deg, ${ColorHexCodec.hexWithAlpha(
-                    palette.bg,
-                    0.5
-                  )} 0%, ${ColorHexCodec.hexWithAlpha(palette.bg, 0.72)} 100%)`,
-                }}
+                style={{ background: palette.backdropGradientCss }}
               />
+              {palette.backgroundStyle !== BackgroundStyle.SOLID &&
+                palette.bgPatternCss !== 'none' && (
+                  <div
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      backgroundImage: palette.bgPatternCss,
+                      backgroundSize: palette.bgPatternSize,
+                      backgroundRepeat: 'repeat',
+                    }}
+                  />
+                )}
 
               <div className="relative z-10">
                 {/* Simulated App Top Header Bar */}
@@ -364,7 +376,7 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
                       onClick={() => onSelectCallout?.('header_emblem')}
                     />
                     <PlacementTag
-                      label={`4. Backdrop (${draft.showBlueprintBackdrop ? `${draft.backdropOpacityPct}%` : 'Hidden'})`}
+                      label={`4. ${BACKGROUND_STYLE_META[palette.backgroundStyle].label}`}
                       active={isSlot('backdrop')}
                       onClick={() => onSelectCallout?.('backdrop')}
                     />
@@ -559,27 +571,46 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
               </div>
 
               {/* Simulated Website Hero */}
-              <div className="relative overflow-hidden p-3">
-                <img
-                  src={websiteBackdrop}
-                  alt="Website Hero Backdrop"
-                  className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55"
+              <div
+                className="relative overflow-hidden p-3"
+                style={{ backgroundColor: palette.bg }}
+              >
+                {palette.backgroundStyle === BackgroundStyle.BLUEPRINT && (
+                  <img
+                    src={websiteBackdrop}
+                    alt="Website Hero Backdrop"
+                    className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55"
+                  />
+                )}
+                <div
+                  className="pointer-events-none absolute inset-0"
+                  style={{ background: palette.backdropGradientCss }}
                 />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#071329]/70 via-[#071329]/55 to-[#071329]/90" />
+                {palette.backgroundStyle !== BackgroundStyle.SOLID &&
+                  palette.bgPatternCss !== 'none' && (
+                    <div
+                      className="pointer-events-none absolute inset-0"
+                      style={{
+                        backgroundImage: palette.bgPatternCss,
+                        backgroundSize: palette.bgPatternSize,
+                        backgroundRepeat: 'repeat',
+                      }}
+                    />
+                  )}
 
                 <div className="relative z-10 space-y-2">
                   <div
-                    className="overflow-hidden rounded-lg border border-sky-400/35 bg-[#071329]/70"
+                    className="overflow-hidden rounded-lg border border-sky-400/35 bg-[#08172E]/70"
                     style={ringStyle('brand_logo')}
                   >
                     <img
                       src={websiteHeroBanner}
                       alt="Website Hero Graphic"
-                      className="block w-full h-24 object-contain bg-[#071329]"
+                      className="block w-full h-24 object-contain bg-[#08172E]"
                     />
                   </div>
 
-                  <div className="rounded-lg border border-white/15 bg-[#0B1F45]/75 p-2.5 backdrop-blur-sm">
+                  <div className="rounded-lg border border-white/15 bg-[#0B1F3B]/75 p-2.5 backdrop-blur-sm">
                     <div className="text-[11px] font-black leading-snug text-white">
                       {publicProfile?.heroHeadline || 'The Right Prescription for Your Home'}
                     </div>
@@ -656,9 +687,9 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
               {/* PDF Header Banner */}
               {draft.pdfShowBrandBadge && draft.pdfLogoMode !== PdfLogoMode.HIDDEN ? (
                 <div
-                  className="relative mb-2 overflow-hidden rounded-lg border bg-[#071329]"
+                  className="relative mb-2 overflow-hidden rounded-lg border bg-[#08172E]"
                   style={{
-                    borderColor: '#244675',
+                    borderColor: '#2A4E7D',
                     borderBottomWidth: 3,
                     borderBottomColor: pdfPal.accentHex,
                     ...ringStyle('pdf_header'),
@@ -668,7 +699,7 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
                     src={pdfHeaderImage}
                     alt="PDF Header Preview"
                     referrerPolicy="no-referrer"
-                    className="block w-full h-24 object-contain object-center bg-[#071329]"
+                    className="block w-full h-24 object-contain object-center bg-[#08172E]"
                   />
                   {showLabels && (
                     <div className="absolute top-1.5 left-1.5">
@@ -692,7 +723,7 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
                 style={{ borderColor: pdfPal.steelHex }}
               >
                 <div className="min-w-0">
-                  <div className="truncate text-[10px] font-black uppercase text-[#0B1F45]">
+                  <div className="truncate text-[10px] font-black uppercase text-[#0B1F3B]">
                     {draft.pdfCompanyTitleOverride.trim() || companyName}
                   </div>
                   <div className="text-[10px] font-extrabold" style={{ color: pdfPal.primaryHex }}>
@@ -704,7 +735,7 @@ export const LiveSettingsPreviewCard: React.FC<LiveSettingsPreviewCardProps> = (
                     className="ml-auto mb-1 h-1 w-9 rounded"
                     style={{ backgroundColor: pdfPal.accentHex }}
                   />
-                  <div className="font-bold text-[#0B1F45]">
+                  <div className="font-bold text-[#0B1F3B]">
                     {(draft.pdfDocNumberPrefix || 'THDR').toUpperCase()}-2026-001
                   </div>
                 </div>

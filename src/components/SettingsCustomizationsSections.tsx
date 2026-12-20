@@ -14,7 +14,9 @@ import {
 } from './CommonComponents';
 import {
   AppSettings,
+  BACKGROUND_STYLE_META,
   BRAND_LOGO_LABELS,
+  BackgroundStyle,
   BrandLogoChoice,
   BrandingSlot,
   HEADER_EMBLEM_LABELS,
@@ -30,6 +32,7 @@ import {
   PdfColorTheme,
   PdfLogoMode,
 } from '../types/models';
+import { resolveEffectiveBackgroundStyle } from '../theme/palette';
 import { compressImageFileToDataUrl } from '../domain/codec';
 import { resolvePdfPalette } from '../domain/printHelper';
 import { DEFAULT_BRAND_PDF_HEADER } from '../domain/brandDefaults';
@@ -173,7 +176,7 @@ export const BrandingImagesStudioSection: React.FC<{
             className="cursor-pointer"
           >
             <div className="flex items-center gap-2 mb-1.5">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-orange-500/20 text-[10px] font-black text-orange-400">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#0078FF]/20 text-[10px] font-black text-[#4DA3FF]">
                 1
               </span>
               <div className="text-xs font-extrabold">Top Header Emblem</div>
@@ -231,7 +234,7 @@ export const BrandingImagesStudioSection: React.FC<{
             className="cursor-pointer"
           >
             <div className="flex items-center gap-2 mb-1.5">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-orange-500/20 text-[10px] font-black text-orange-400">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#0078FF]/20 text-[10px] font-black text-[#4DA3FF]">
                 2
               </span>
               <div className="text-xs font-extrabold">Home Hero Brand Logo</div>
@@ -289,7 +292,7 @@ export const BrandingImagesStudioSection: React.FC<{
             className="cursor-pointer"
           >
             <div className="flex items-center gap-2 mb-1.5">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-orange-500/20 text-[10px] font-black text-orange-400">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#0078FF]/20 text-[10px] font-black text-[#4DA3FF]">
                 3
               </span>
               <div className="text-xs font-extrabold">Mascot Artwork &amp; Placement</div>
@@ -339,59 +342,91 @@ export const BrandingImagesStudioSection: React.FC<{
           </div>
         </ThdrSubCard>
 
-        {/* 4. Backdrop Art & Opacity */}
+        {/* 4. Background Style & Blueprint Scene */}
         <ThdrSubCard>
           <div
             onClick={() => onHighlightSlot?.('backdrop')}
             className="cursor-pointer"
           >
             <div className="flex items-center gap-2 mb-1.5">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-orange-500/20 text-[10px] font-black text-orange-400">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#0078FF]/20 text-[10px] font-black text-[#4DA3FF]">
                 4
               </span>
-              <div className="text-xs font-extrabold">Blueprint / Background Scene</div>
+              <div className="text-xs font-extrabold">Background Style &amp; Scene</div>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {Object.values(HeroBackdropChoice).map((c) => (
+            <div className="mb-2.5 flex flex-wrap gap-1.5">
+              {(
+                [
+                  BackgroundStyle.GRAPH_PAPER,
+                  BackgroundStyle.BLUEPRINT,
+                  BackgroundStyle.SOLID,
+                ] as const
+              ).map((styleOpt) => (
                 <SelectablePill
-                  key={c}
-                  text={HERO_BACKDROP_LABELS[c]}
-                  selected={draft.heroBackdropChoice === c}
+                  key={styleOpt}
+                  text={BACKGROUND_STYLE_META[styleOpt].label}
+                  selected={resolveEffectiveBackgroundStyle(draft) === styleOpt}
+                  accentWhenSelected
                   onClick={() => {
                     onHighlightSlot?.('backdrop');
-                    onChange({ heroBackdropChoice: c });
+                    onChange({ backgroundStyle: styleOpt });
                   }}
                 />
               ))}
             </div>
-            <div className="mt-2.5 flex flex-wrap gap-2">
-              <ThdrSecondaryButton
-                className="!min-h-[36px] !px-3 !text-xs"
-                onClick={() => {
-                  onHighlightSlot?.('backdrop');
-                  triggerUpload(BrandingSlot.HERO_BACKDROP);
-                }}
+            {resolveEffectiveBackgroundStyle(draft) === BackgroundStyle.BLUEPRINT ? (
+              <>
+                <div className="flex flex-wrap gap-1.5">
+                  {Object.values(HeroBackdropChoice).map((c) => (
+                    <SelectablePill
+                      key={c}
+                      text={HERO_BACKDROP_LABELS[c]}
+                      selected={draft.heroBackdropChoice === c}
+                      onClick={() => {
+                        onHighlightSlot?.('backdrop');
+                        onChange({ heroBackdropChoice: c });
+                      }}
+                    />
+                  ))}
+                </div>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  <ThdrSecondaryButton
+                    className="!min-h-[36px] !px-3 !text-xs"
+                    onClick={() => {
+                      onHighlightSlot?.('backdrop');
+                      triggerUpload(BrandingSlot.HERO_BACKDROP);
+                    }}
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>Upload Backdrop Photo</span>
+                  </ThdrSecondaryButton>
+                </div>
+                <div className="mt-3 text-xs">
+                  <div className="font-bold">
+                    Backdrop Artwork Opacity: {draft.backdropOpacityPct}%
+                  </div>
+                  <input
+                    type="range"
+                    min={5}
+                    max={90}
+                    value={draft.backdropOpacityPct}
+                    onChange={(e) => {
+                      onHighlightSlot?.('backdrop');
+                      onChange({ backdropOpacityPct: Number(e.target.value) });
+                    }}
+                    className="mt-1 w-full accent-[#0078FF] touch-pan-x"
+                  />
+                </div>
+              </>
+            ) : (
+              <div
+                className="rounded-lg px-2.5 py-2 text-[11px] leading-snug"
+                style={{ color: palette.textMuted }}
               >
-                <Upload className="h-3.5 w-3.5" />
-                <span>Upload Backdrop Photo</span>
-              </ThdrSecondaryButton>
-            </div>
-            <div className="mt-3 text-xs">
-              <div className="font-bold">
-                Backdrop Artwork Opacity: {draft.backdropOpacityPct}%
+                {BACKGROUND_STYLE_META[resolveEffectiveBackgroundStyle(draft)].description} —
+                re-colored automatically for every color scheme across all platforms.
               </div>
-              <input
-                type="range"
-                min={5}
-                max={90}
-                value={draft.backdropOpacityPct}
-                onChange={(e) => {
-                  onHighlightSlot?.('backdrop');
-                  onChange({ backdropOpacityPct: Number(e.target.value) });
-                }}
-                className="mt-1 w-full accent-orange-500 touch-pan-x"
-              />
-            </div>
+            )}
             <div className="mt-2">
               <ThdrSwitchRow
                 label="Show Home Hero Banner"
@@ -470,9 +505,9 @@ export const PdfCustomizerSection: React.FC<{
       >
         {draft.pdfShowBrandBadge && draft.pdfLogoMode !== PdfLogoMode.HIDDEN && (
           <div
-            className="mb-2 overflow-hidden rounded-lg border bg-[#071329]"
+            className="mb-2 overflow-hidden rounded-lg border bg-[#08172E]"
             style={{
-              borderColor: '#244675',
+              borderColor: '#2A4E7D',
               borderBottomWidth: 3,
               borderBottomColor: pdfPal.accentHex,
             }}
@@ -485,13 +520,13 @@ export const PdfCustomizerSection: React.FC<{
               }
               alt="PDF Header Preview"
               referrerPolicy="no-referrer"
-              className="block w-full h-32 sm:h-36 object-contain object-center bg-[#071329]"
+              className="block w-full h-32 sm:h-36 object-contain object-center bg-[#08172E]"
             />
           </div>
         )}
         <div className="flex items-center justify-between gap-2 rounded-lg border bg-white px-2.5 py-2" style={{ borderColor: pdfPal.steelHex }}>
           <div>
-            <div className="text-[11px] font-black uppercase text-[#0B1F45]">
+            <div className="text-[11px] font-black uppercase text-[#0B1F3B]">
               {draft.pdfCompanyTitleOverride.trim() || draft.companyName || 'The House DR Home Improvement'}
             </div>
             <div className="text-[11px] font-bold" style={{ color: pdfPal.primaryHex }}>
@@ -503,7 +538,7 @@ export const PdfCustomizerSection: React.FC<{
               className="ml-auto mb-1 h-1 w-10 rounded"
               style={{ backgroundColor: pdfPal.accentHex }}
             />
-            <div className="font-bold text-[#0B1F45]">
+            <div className="font-bold text-[#0B1F3B]">
               {(draft.pdfDocNumberPrefix || 'THDR').toUpperCase()}-EST-2026-001
             </div>
           </div>

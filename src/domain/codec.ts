@@ -4,6 +4,7 @@ import {
   AppAccentColor,
   AppSettings,
   AppThemePreset,
+  BackgroundStyle,
   BrandLogoChoice,
   CategoryMeta,
   ColorHexCodec,
@@ -26,6 +27,10 @@ import {
   proposalStatusFromKey,
 } from '../types/models';
 import { EstimatorEngine } from './estimatorEngine';
+import {
+  extractCategoryId,
+  linkMasterDescriptionsToPriceBook,
+} from './serviceDescriptionRegistry';
 
 const CATEGORY_ORDER_PREFIX = /^(\d+)\s*/;
 
@@ -78,10 +83,35 @@ function parsePriceBookRow(raw: Record<string, unknown>, id: number): PriceBookI
       ? marketSectionRaw
       : EstimatorEngine.inferMarketSection(item, category);
 
+  const serviceId = asStr(raw.service_id ?? raw.serviceId, '').trim();
+  const categoryId =
+    asStr(raw.category_id ?? raw.categoryId, '').trim() || extractCategoryId(category);
+  const subcategoryId =
+    asStr(raw.subcategory_id ?? raw.subcategoryId, '').trim() || serviceId;
+  const description = asStr(raw.description, '').trim();
+  const pdfDescriptionEnabled =
+    raw.pdf_description_enabled !== undefined
+      ? asBool(raw.pdf_description_enabled, true)
+      : raw.pdfDescriptionEnabled !== undefined
+        ? asBool(raw.pdfDescriptionEnabled, true)
+        : true;
+  const active = raw.active !== undefined ? asBool(raw.active, true) : true;
+  const updatedAt = asStr(raw.updated_at ?? raw.updatedAt, '').trim();
+  const descriptionStatus = asStr(raw.description_status ?? raw.descriptionStatus, '').trim();
+
   return {
     id,
+    serviceId,
+    categoryId,
+    subcategoryId,
     category,
     item,
+    description,
+    pdfDescriptionEnabled,
+    active,
+    updatedAt,
+    descriptionStatus,
+    unmatchedFlag: asBool(raw.unmatchedFlag, false),
     unit,
     measurementBasis: asStr(raw.measurement_basis ?? raw.measurementBasis, 'auto') || 'auto',
     marketSection,
@@ -126,7 +156,8 @@ export function loadSeedPriceBook(): {
   const arr = Array.isArray(pricebookSeedRaw)
     ? (pricebookSeedRaw as Record<string, unknown>[])
     : [];
-  const items = arr.map((row, idx) => parsePriceBookRow(row, idx + 1));
+  const rawItems = arr.map((row, idx) => parsePriceBookRow(row, idx + 1));
+  const { items } = linkMasterDescriptionsToPriceBook(rawItems);
   const catNames = sortCategoryNames(Array.from(new Set(items.map((it) => it.category))));
   const categories: CategoryMeta[] = catNames.map((name) => ({ name, description: '' }));
   return { items, categories };
@@ -158,8 +189,16 @@ export function encodePriceBookBackupJson(
     savedAt: new Date().toISOString(),
     categories: categories.map((c) => ({ name: c.name, description: c.description })),
     items: items.map((it) => ({
+      service_id: it.serviceId ?? '',
+      category_id: it.categoryId ?? extractCategoryId(it.category),
+      subcategory_id: it.subcategoryId ?? it.serviceId ?? '',
       category: it.category,
       item: it.item,
+      description: it.description ?? '',
+      pdf_description_enabled: it.pdfDescriptionEnabled !== false,
+      active: it.active !== false,
+      updated_at: it.updatedAt ?? new Date().toISOString(),
+      description_status: it.descriptionStatus ?? '',
       unit: it.unit,
       measurement_basis: it.measurementBasis,
       market_section: it.marketSection,
@@ -217,7 +256,10 @@ export function decodePriceBookBackupJson(jsonStr: string): {
     throw new Error('Backup file contains no Price Book items.');
   }
 
-  const items = rawItems.map((row, idx) => parsePriceBookRow(row, idx + 1));
+  const parsedItems = rawItems.map((row, idx) => parsePriceBookRow(row, idx + 1));
+  const { items } = linkMasterDescriptionsToPriceBook(parsedItems, undefined, {
+    preserveOwnerEdits: true,
+  });
 
   const catMap = new Map<string, string>();
   if (Array.isArray(parsed?.categories)) {
@@ -307,6 +349,12 @@ export function decodeEstimateDraftJson(jsonStr: string): EstimateDraft {
         : {},
     discountText: asStr(raw.discountText, '0'),
     taxText: asStr(raw.taxText, '0'),
+    revisionNotes: asStr(raw.revisionNotes, ''),
+    shareToken: asStr(raw.shareToken, ''),
+    generatedPdfId: asStr(raw.generatedPdfId, ''),
+    generatedPdfUrl: asStr(raw.generatedPdfUrl, ''),
+    generatedPdfRef: asStr(raw.generatedPdfRef, ''),
+    generatedPdfAt: asStr(raw.generatedPdfAt, ''),
   };
 }
 
@@ -319,28 +367,28 @@ export function sanitizeCustomColorScheme(
     id: asStr(raw.id, '').trim() || fallbackId || `scheme_${Date.now()}`,
     name: asStr(raw.name, '').trim() || 'Custom Scheme',
     isDark,
-    primaryHex: ColorHexCodec.normalizeHex(asStr(raw.primaryHex, '#2F5D8A'), '#2F5D8A'),
-    secondaryHex: ColorHexCodec.normalizeHex(asStr(raw.secondaryHex, '#5E8FB9'), '#5E8FB9'),
-    accentHex: ColorHexCodec.normalizeHex(asStr(raw.accentHex, '#F5832B'), '#F5832B'),
+    primaryHex: ColorHexCodec.normalizeHex(asStr(raw.primaryHex, '#0078FF'), '#0078FF'),
+    secondaryHex: ColorHexCodec.normalizeHex(asStr(raw.secondaryHex, '#4DA3FF'), '#4DA3FF'),
+    accentHex: ColorHexCodec.normalizeHex(asStr(raw.accentHex, '#0078FF'), '#0078FF'),
     backgroundHex: ColorHexCodec.normalizeHex(
-      asStr(raw.backgroundHex, isDark ? '#1B334D' : '#E6E7EA'),
-      isDark ? '#1B334D' : '#E6E7EA'
+      asStr(raw.backgroundHex, isDark ? '#0B1F3B' : '#E6E6E6'),
+      isDark ? '#0B1F3B' : '#E6E6E6'
     ),
     surfaceHex: ColorHexCodec.normalizeHex(
-      asStr(raw.surfaceHex, isDark ? '#233F5E' : '#FFFFFF'),
-      isDark ? '#233F5E' : '#FFFFFF'
+      asStr(raw.surfaceHex, isDark ? '#10284B' : '#FFFFFF'),
+      isDark ? '#10284B' : '#FFFFFF'
     ),
     textPrimaryHex: ColorHexCodec.normalizeHex(
-      asStr(raw.textPrimaryHex, isDark ? '#FFFFFF' : '#1D2B3A'),
-      isDark ? '#FFFFFF' : '#1D2B3A'
+      asStr(raw.textPrimaryHex, isDark ? '#FFFFFF' : '#0B1F3B'),
+      isDark ? '#FFFFFF' : '#0B1F3B'
     ),
     textMutedHex: ColorHexCodec.normalizeHex(
-      asStr(raw.textMutedHex, isDark ? '#CDE3F5' : '#4A4A4A'),
-      isDark ? '#CDE3F5' : '#4A4A4A'
+      asStr(raw.textMutedHex, isDark ? '#E6E6E6' : '#2A4E7D'),
+      isDark ? '#E6E6E6' : '#2A4E7D'
     ),
-    outlineHex: ColorHexCodec.normalizeHex(asStr(raw.outlineHex, '#5E8FB9'), '#5E8FB9'),
-    cardOpacityPct: Math.max(55, Math.min(100, Math.round(asNum(raw.cardOpacityPct, 78)))),
-    navOpacityPct: Math.max(55, Math.min(100, Math.round(asNum(raw.navOpacityPct, 85)))),
+    outlineHex: ColorHexCodec.normalizeHex(asStr(raw.outlineHex, '#2A4E7D'), '#2A4E7D'),
+    cardOpacityPct: Math.max(55, Math.min(100, Math.round(asNum(raw.cardOpacityPct, 86)))),
+    navOpacityPct: Math.max(55, Math.min(100, Math.round(asNum(raw.navOpacityPct, 96)))),
   };
 }
 
@@ -349,53 +397,108 @@ export function mergeLoadedSettings(raw: Partial<AppSettings>): AppSettings {
     raw.companyName?.trim().toUpperCase() === 'EZ ESTIMATOR'
       ? DEFAULT_APP_SETTINGS.companyName
       : raw.companyName;
+
+  // One-time visual schema migration (v1 -> v2) upgrades legacy saved sessions
+  // (e.g., old redline/orange themes or mascot hero settings) to the authoritative
+  // THDR Main 4-Color Scheme while preserving all business, pricing & company settings.
+  const isLegacyThemeSession = asNum(raw.themeSchemaVersion, 0) < 2;
+
+  const rawPresetStr = String(raw.themePreset ?? '');
+  const parsedPreset: AppThemePreset = Object.values(AppThemePreset).includes(
+    rawPresetStr as AppThemePreset
+  )
+    ? (rawPresetStr as AppThemePreset)
+    : rawPresetStr === 'workshop_pine'
+      ? AppThemePreset.MIDNIGHT_SLATE
+      : DEFAULT_APP_SETTINGS.themePreset;
+
+  const migratedPreset: AppThemePreset = isLegacyThemeSession
+    ? DEFAULT_APP_SETTINGS.themePreset
+    : parsedPreset;
+
+  const resolvedAccentRaw = Object.values(AppAccentColor).includes(raw.accentColor as AppAccentColor)
+    ? (raw.accentColor as AppAccentColor)
+    : DEFAULT_APP_SETTINGS.accentColor;
+  const migratedAccent = isLegacyThemeSession
+    ? DEFAULT_APP_SETTINGS.accentColor
+    : migratedPreset === AppThemePreset.HOUSE_DR_STUDIO &&
+        resolvedAccentRaw === AppAccentColor.COPPER_ORANGE
+      ? AppAccentColor.ELECTRIC_CYAN
+      : resolvedAccentRaw;
+
+  const resolvedMascotRaw = Object.values(MascotSlotChoice).includes(
+    raw.mascotChoice as MascotSlotChoice
+  )
+    ? (raw.mascotChoice as MascotSlotChoice)
+    : DEFAULT_APP_SETTINGS.mascotChoice;
+  const migratedMascot = isLegacyThemeSession
+    ? MascotSlotChoice.HIDDEN
+    : migratedPreset === AppThemePreset.HOUSE_DR_STUDIO &&
+        resolvedMascotRaw === MascotSlotChoice.STANDING_MASCOT
+      ? MascotSlotChoice.HIDDEN
+      : resolvedMascotRaw;
+
   const merged: AppSettings = {
     ...DEFAULT_APP_SETTINGS,
     ...raw,
+    themeSchemaVersion: 2,
     companyName: migratedCompanyName ?? DEFAULT_APP_SETTINGS.companyName,
-    themePreset: Object.values(AppThemePreset).includes(raw.themePreset as AppThemePreset)
-      ? (raw.themePreset as AppThemePreset)
-      : DEFAULT_APP_SETTINGS.themePreset,
-    accentColor: Object.values(AppAccentColor).includes(raw.accentColor as AppAccentColor)
-      ? (raw.accentColor as AppAccentColor)
-      : DEFAULT_APP_SETTINGS.accentColor,
-    headerEmblemChoice: Object.values(HeaderEmblemChoice).includes(
-      raw.headerEmblemChoice as HeaderEmblemChoice
-    )
-      ? (raw.headerEmblemChoice as HeaderEmblemChoice)
-      : DEFAULT_APP_SETTINGS.headerEmblemChoice,
-    brandLogoChoice: Object.values(BrandLogoChoice).includes(
-      raw.brandLogoChoice as BrandLogoChoice
-    )
-      ? (raw.brandLogoChoice as BrandLogoChoice)
-      : DEFAULT_APP_SETTINGS.brandLogoChoice,
-    heroBackdropChoice: Object.values(HeroBackdropChoice).includes(
-      raw.heroBackdropChoice as HeroBackdropChoice
-    )
-      ? (raw.heroBackdropChoice as HeroBackdropChoice)
-      : DEFAULT_APP_SETTINGS.heroBackdropChoice,
-    mascotChoice: Object.values(MascotSlotChoice).includes(
-      raw.mascotChoice as MascotSlotChoice
-    )
-      ? (raw.mascotChoice as MascotSlotChoice)
-      : DEFAULT_APP_SETTINGS.mascotChoice,
-    homeMascotPosition: Object.values(HeroMascotPosition).includes(
-      raw.homeMascotPosition as HeroMascotPosition
-    )
-      ? (raw.homeMascotPosition as HeroMascotPosition)
-      : DEFAULT_APP_SETTINGS.homeMascotPosition,
-    pdfColorTheme: Object.values(PdfColorTheme).includes(raw.pdfColorTheme as PdfColorTheme)
-      ? (raw.pdfColorTheme as PdfColorTheme)
-      : DEFAULT_APP_SETTINGS.pdfColorTheme,
+    themePreset: migratedPreset,
+    accentColor: migratedAccent,
+    activeCustomSchemeId: isLegacyThemeSession ? '' : asStr(raw.activeCustomSchemeId, ''),
+    showBlueprintBackdrop: isLegacyThemeSession
+      ? true
+      : asBool(raw.showBlueprintBackdrop, DEFAULT_APP_SETTINGS.showBlueprintBackdrop),
+    headerEmblemChoice: isLegacyThemeSession
+      ? DEFAULT_APP_SETTINGS.headerEmblemChoice
+      : Object.values(HeaderEmblemChoice).includes(raw.headerEmblemChoice as HeaderEmblemChoice)
+        ? (raw.headerEmblemChoice as HeaderEmblemChoice)
+        : DEFAULT_APP_SETTINGS.headerEmblemChoice,
+    brandLogoChoice: isLegacyThemeSession
+      ? DEFAULT_APP_SETTINGS.brandLogoChoice
+      : Object.values(BrandLogoChoice).includes(raw.brandLogoChoice as BrandLogoChoice)
+        ? (raw.brandLogoChoice as BrandLogoChoice)
+        : DEFAULT_APP_SETTINGS.brandLogoChoice,
+    heroBackdropChoice: isLegacyThemeSession
+      ? DEFAULT_APP_SETTINGS.heroBackdropChoice
+      : Object.values(HeroBackdropChoice).includes(raw.heroBackdropChoice as HeroBackdropChoice)
+        ? (raw.heroBackdropChoice as HeroBackdropChoice)
+        : DEFAULT_APP_SETTINGS.heroBackdropChoice,
+    mascotChoice: migratedMascot,
+    homeMascotPosition: isLegacyThemeSession
+      ? HeroMascotPosition.HIDDEN
+      : Object.values(HeroMascotPosition).includes(raw.homeMascotPosition as HeroMascotPosition)
+        ? (raw.homeMascotPosition as HeroMascotPosition)
+        : DEFAULT_APP_SETTINGS.homeMascotPosition,
+    backdropOpacityPct: isLegacyThemeSession
+      ? DEFAULT_APP_SETTINGS.backdropOpacityPct
+      : Math.max(0, Math.min(100, Math.round(asNum(raw.backdropOpacityPct, DEFAULT_APP_SETTINGS.backdropOpacityPct)))),
+    backgroundStyle: Object.values(BackgroundStyle).includes(raw.backgroundStyle as BackgroundStyle)
+      ? (raw.backgroundStyle as BackgroundStyle)
+      : raw.showBlueprintBackdrop === false
+        ? BackgroundStyle.SOLID
+        : DEFAULT_APP_SETTINGS.backgroundStyle,
+    pdfColorTheme: isLegacyThemeSession
+      ? DEFAULT_APP_SETTINGS.pdfColorTheme
+      : Object.values(PdfColorTheme).includes(raw.pdfColorTheme as PdfColorTheme)
+        ? (raw.pdfColorTheme as PdfColorTheme)
+        : DEFAULT_APP_SETTINGS.pdfColorTheme,
     pdfLogoMode: Object.values(PdfLogoMode).includes(raw.pdfLogoMode as PdfLogoMode)
       ? (raw.pdfLogoMode as PdfLogoMode)
       : DEFAULT_APP_SETTINGS.pdfLogoMode,
     defaultEstimateSide: estimateSideFromKey(raw.defaultEstimateSide),
     customColorSchemes: Array.isArray(raw.customColorSchemes)
-      ? raw.customColorSchemes.map((s, idx) =>
-          sanitizeCustomColorScheme(s, `scheme_loaded_${idx}`)
-        )
+      ? raw.customColorSchemes.map((s, idx) => ({
+          ...sanitizeCustomColorScheme(s, `scheme_loaded_${idx}`),
+          uploadedBackdropPath:
+            typeof s?.uploadedBackdropPath === 'string' ? s.uploadedBackdropPath : undefined,
+        }))
       : [],
+    themeOverrides: isLegacyThemeSession
+      ? {}
+      : raw.themeOverrides && typeof raw.themeOverrides === 'object'
+        ? { ...raw.themeOverrides }
+        : {},
     renovationLowPerSqFt: Math.max(
       0,
       asNum(raw.renovationLowPerSqFt, DEFAULT_APP_SETTINGS.renovationLowPerSqFt)

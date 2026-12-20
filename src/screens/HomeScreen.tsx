@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   BarChart3,
+  Bell,
   BookOpen,
   Calculator,
   ClipboardCheck,
@@ -25,24 +26,57 @@ import {
 } from 'lucide-react';
 import { useCloudPlatform } from '../context/CloudPlatformContext';
 import { useEstimator } from '../context/EstimatorContext';
+import { useBackHandler } from '../hooks/useBackNavigation';
 import {
   ThdrCard,
   ThdrPrimaryButton,
 } from '../components/CommonComponents';
 import {
+  AppThemePreset,
   ColorHexCodec,
   DocumentType,
   ProposalStatus,
   documentTypeTitle,
 } from '../types/models';
-import { DEFAULT_BRAND_HERO_HEADER } from '../domain/brandDefaults';
+import {
+  ARCHITECT_REDLINE_BACKDROP,
+  DEFAULT_BRAND_HERO_HEADER,
+} from '../domain/brandDefaults';
 import { EstimatorEngine } from '../domain/estimatorEngine';
-import { CustomersScreen } from './CustomersScreen';
-import { TeamAccessPanel } from '../web/admin/TeamAccessPanel';
-import { AdminTimeManagementSection } from '../web/admin/AdminTimeManagementSection';
-import { AdminSettingsSection } from '../web/admin/AdminPriceBookCustomersSettings';
-import { AdminLeadsSection } from '../web/admin/AdminEstimatingViews';
-import { AdminReportsSection } from '../web/admin/AdminReportsSection';
+import { getElectricTabStyle } from '../theme/palette';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+
+const CustomersScreen = lazyWithRetry(
+  () => import('./CustomersScreen').then((m) => ({ default: m.CustomersScreen })),
+  'CustomersScreen'
+);
+const TeamAccessPanel = lazyWithRetry(
+  () => import('../web/admin/TeamAccessPanel').then((m) => ({ default: m.TeamAccessPanel })),
+  'TeamAccessPanel'
+);
+const AdminTimeManagementSection = lazyWithRetry(
+  () =>
+    import('../web/admin/AdminTimeManagementSection').then((m) => ({
+      default: m.AdminTimeManagementSection,
+    })),
+  'AdminTimeManagementSection'
+);
+const AdminSettingsSection = lazyWithRetry(
+  () =>
+    import('../web/admin/AdminPriceBookCustomersSettings').then((m) => ({
+      default: m.AdminSettingsSection,
+    })),
+  'AdminSettingsSection'
+);
+const AdminLeadsSection = lazyWithRetry(
+  () => import('../web/admin/AdminEstimatingViews').then((m) => ({ default: m.AdminLeadsSection })),
+  'AdminLeadsSection'
+);
+const AdminReportsSection = lazyWithRetry(
+  () =>
+    import('../web/admin/AdminReportsSection').then((m) => ({ default: m.AdminReportsSection })),
+  'AdminReportsSection'
+);
 
 type FieldDashboardView =
   | 'tiles'
@@ -83,6 +117,8 @@ export const HomeScreen: React.FC = () => {
   const {
     user,
     isFieldUser,
+    fieldAppVariant,
+    fieldViewportMode,
     employees,
     tenantMembers,
     timeEntries,
@@ -92,10 +128,17 @@ export const HomeScreen: React.FC = () => {
     crewChecklists,
     crewMessages,
     galleryPhotos,
+    notifications,
+    unreadNotificationCount,
   } = useCloudPlatform();
+
+  const isCrewLight = isFieldUser || fieldAppVariant === 'employee_light';
+  const isMobileViewport = fieldViewportMode === 'mobile';
 
   const [activeView, setActiveView] = useState<FieldDashboardView>('tiles');
   const [businessSubView, setBusinessSubView] = useState<'leads' | 'reports'>('leads');
+
+  useBackHandler(activeView !== 'tiles', () => setActiveView('tiles'), 60);
 
   const cur = settings.currencySymbol || '$';
 
@@ -162,7 +205,7 @@ export const HomeScreen: React.FC = () => {
     label: string;
     icon: React.FC<{ className?: string }>;
     count?: number;
-  }[] = isFieldUser
+  }[] = isCrewLight
     ? [
         { id: 'tiles', label: 'Dashboard', icon: LayoutGrid },
         { id: 'overview', label: 'Overview', icon: TrendingUp },
@@ -188,7 +231,7 @@ export const HomeScreen: React.FC = () => {
       ];
 
   const effectiveView: FieldDashboardView =
-    isFieldUser &&
+    isCrewLight &&
     activeView !== 'tiles' &&
     activeView !== 'overview' &&
     activeView !== 'customers'
@@ -274,6 +317,17 @@ export const HomeScreen: React.FC = () => {
       action: () => setRoute('crew_hub'),
     },
     {
+      id: 'notifications',
+      title: 'Notifications',
+      subtitle:
+        unreadNotificationCount > 0
+          ? `${unreadNotificationCount} unread alerts`
+          : `${notifications.length} live updates`,
+      icon: Bell,
+      accent: 'orange',
+      action: () => setRoute('notifications'),
+    },
+    {
       id: 'materials',
       title: 'Materials',
       subtitle: '9 trade calculators',
@@ -319,6 +373,17 @@ export const HomeScreen: React.FC = () => {
       action: () => setRoute('crew_hub'),
     },
     {
+      id: 'notifications',
+      title: 'Notifications',
+      subtitle:
+        unreadNotificationCount > 0
+          ? `${unreadNotificationCount} unread alerts`
+          : `${notifications.length} crew updates`,
+      icon: Bell,
+      accent: 'orange',
+      action: () => setRoute('notifications'),
+    },
+    {
       id: 'time_log',
       title: 'Time Log',
       subtitle: `${metrics.totalHours.toFixed(1)} hrs logged`,
@@ -352,46 +417,119 @@ export const HomeScreen: React.FC = () => {
     },
   ];
 
-  const tiles = isFieldUser ? fieldCrewTiles : adminTiles;
+  const tiles = isCrewLight ? fieldCrewTiles : adminTiles;
+
+  const isArchitectRedlineTheme =
+    !settings.activeCustomSchemeId && settings.themePreset === AppThemePreset.ARCHITECT_REDLINE;
 
   const getAccentHex = (accent?: DashboardTileItem['accent']) => {
+    if (!palette.isDark) {
+      switch (accent) {
+        case 'orange':
+          return palette.primary;
+        case 'emerald':
+          return palette.brandHighlight;
+        case 'cyan':
+          return '#0B1F3B';
+        default:
+          return '#0052B8';
+      }
+    }
     switch (accent) {
       case 'orange':
-        return '#FF8A24';
+        return '#0078FF';
       case 'emerald':
-        return '#26B765';
+        return '#4DA3FF';
       case 'cyan':
-        return '#16A8FF';
+        return '#4DA3FF';
       default:
-        return '#8CCBFF';
+        return '#E6E6E6';
     }
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-3.5 px-3 py-3.5 sm:px-5 pb-24 md:pb-8">
-      {/* Uncropped House DR Framed Hero Banner (Shown on Main Dashboard Landing) */}
+    <div
+      className={
+        isMobileViewport
+          ? 'mx-auto flex w-full flex-col gap-3 px-3 py-3 pb-6'
+          : 'mx-auto flex w-full max-w-6xl flex-col gap-4 px-5 py-4 pb-10'
+      }
+    >
+      {/* Unified THDR Architectural Blueprint Hero Banner (Dark Midnight Navy & Light Steel variants) */}
       {effectiveView === 'tiles' && settings.showHomeHeroBanner && (
-        <div
-          className="thdr-top-card relative overflow-hidden rounded-2xl shadow-xl"
-          style={{
-            border: `1.5px solid ${palette.outline}`,
-            boxShadow: `0 0 0 1px ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.25)}, 0 14px 32px rgba(3, 10, 24, 0.45)`,
-          }}
-        >
-          <div className="relative w-full bg-[#071329]/70">
-            <img
-              src={DEFAULT_BRAND_HERO_HEADER}
-              alt={`${settings.companyName.trim() || 'The House DR Home Improvement'} Hero`}
-              className="block w-full h-auto object-contain"
-            />
+        <div className="space-y-3">
+          <div
+            className="thdr-top-card relative overflow-hidden rounded-[10px] shadow-xl"
+            style={{
+              border: `1.5px solid ${palette.outline}`,
+              boxShadow: palette.isDark
+                ? `0 0 0 1px ${ColorHexCodec.hexWithAlpha(palette.primary, 0.32)}, 0 14px 32px rgba(6, 17, 36, 0.52)`
+                : '0 12px 28px rgba(11, 31, 59, 0.14)',
+            }}
+          >
+            <div className="relative w-full" style={{ backgroundColor: palette.bg }}>
+              <img
+                src={isArchitectRedlineTheme ? ARCHITECT_REDLINE_BACKDROP : DEFAULT_BRAND_HERO_HEADER}
+                alt={`${settings.companyName.trim() || 'The House DR Home Improvement'} Architectural Blueprint`}
+                className={`block w-full object-cover object-right ${
+                  isMobileViewport ? 'h-36' : 'h-48 sm:h-56'
+                }`}
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background: isArchitectRedlineTheme
+                    ? 'linear-gradient(90deg, rgba(11,31,59,0.92) 0%, rgba(11,31,59,0.62) 52%, rgba(230,230,230,0.12) 100%)'
+                    : 'linear-gradient(90deg, rgba(11,31,59,0.92) 0%, rgba(11,31,59,0.58) 52%, rgba(11,31,59,0.12) 100%)',
+                }}
+              />
+              <div
+                className={`absolute inset-0 flex flex-col justify-center ${
+                  isMobileViewport ? 'p-3.5' : 'p-5 sm:p-6'
+                }`}
+              >
+                <div
+                  className="font-nav-thdr text-[10px] font-semibold uppercase tracking-[0.2em] text-[#4DA3FF]"
+                  data-on-dark="true"
+                >
+                  {isCrewLight ? 'Field Crew Edition' : 'THDR Command Workspace'}
+                </div>
+                <h2
+                  className={`font-display-thdr font-bold uppercase tracking-tight text-white leading-tight mt-0.5 max-w-[78%] ${
+                    isMobileViewport ? 'text-base' : 'text-xl sm:text-2xl'
+                  }`}
+                  data-on-dark="true"
+                >
+                  {settings.companyName.trim() || 'The House DR Home Improvement'}
+                </h2>
+                <p
+                  className="text-[11px] sm:text-xs text-[#E6E6E6]/90 mt-1 max-w-md line-clamp-2"
+                  data-on-dark="true"
+                >
+                  {settings.companyTagline.trim() || 'The Right Prescription for Your Home.'}
+                </p>
+              </div>
+            </div>
           </div>
+
+          {/* Primary Illuminated Estimate CTA matching THDR Mobile Rendition */}
+          <button
+            type="button"
+            onClick={() => openEstimateWorkspace()}
+            className="w-full min-h-[48px] rounded-[8px] thdr-btn-electric px-4 py-3 flex items-center justify-center gap-2.5 font-display-thdr text-xs sm:text-sm font-bold uppercase tracking-[0.12em] cursor-pointer"
+          >
+            <Ruler className="h-4 w-4 shrink-0" />
+            <span>{hasActiveDraft ? 'Resume Active Estimate' : 'Get an Estimate'}</span>
+            <ArrowRight className="h-4 w-4 shrink-0" />
+          </button>
         </div>
       )}
 
-      {/* Sub-Page Navigation Tabs — Shown ONLY when inside a section, never duplicated on homepage */}
+      {/* Sub-Page Navigation Tabs — Scrolls cleanly so it never covers cards on mobile */}
       {effectiveView !== 'tiles' && (
         <div
-          className="thdr-top-card rounded-2xl p-1.5 flex items-center gap-1.5 overflow-x-auto"
+          className="thdr-top-card rounded-[10px] p-1.5 flex items-center gap-1.5 overflow-x-auto shadow-[0_8px_22px_rgba(6,17,36,0.45)]"
           role="tablist"
           aria-label="Field App Section Navigation"
         >
@@ -405,34 +543,28 @@ export const HomeScreen: React.FC = () => {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveView(tab.id)}
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-extrabold whitespace-nowrap shrink-0 transition-all cursor-pointer"
-                style={{
-                  background: active
-                    ? `linear-gradient(90deg, ${palette.primary} 0%, ${ColorHexCodec.hexWithAlpha(palette.brandHighlight, 0.92)} 100%)`
-                    : tab.id === 'tiles'
-                      ? ColorHexCodec.hexWithAlpha(palette.bg, 0.65)
-                      : 'transparent',
-                  border: `1.5px solid ${
-                    active
-                      ? palette.brandHighlight
-                      : tab.id === 'tiles'
-                        ? palette.outline
-                        : 'transparent'
-                  }`,
-                  boxShadow: active
-                    ? `0 4px 14px ${ColorHexCodec.hexWithAlpha(palette.primary, 0.4)}`
-                    : undefined,
-                  color: active || tab.id === 'tiles' ? '#FFFFFF' : palette.textMuted,
-                }}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-[8px] border-[1.5px] px-3.5 py-2 font-nav-thdr text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer"
+                style={
+                  active
+                    ? getElectricTabStyle(palette)
+                    : {
+                        backgroundColor:
+                          tab.id === 'tiles'
+                            ? ColorHexCodec.hexWithAlpha(palette.bg, 0.65)
+                            : 'transparent',
+                        borderColor: tab.id === 'tiles' ? palette.outline : 'transparent',
+                        color: tab.id === 'tiles' ? '#FFFFFF' : palette.textMuted,
+                      }
+                }
               >
                 <Icon
-                  className={`h-4 w-4 shrink-0 ${tab.id === 'tiles' ? 'text-[#16A8FF]' : ''}`}
+                  className={`h-4 w-4 shrink-0 ${tab.id === 'tiles' ? 'text-[#4DA3FF]' : ''}`}
                 />
                 <span>{tab.label}</span>
                 {typeof tab.count === 'number' && tab.count > 0 && (
                   <span
                     className="font-mono-num text-[11px] font-bold opacity-85"
-                    style={{ color: active ? '#FFFFFF' : palette.accent }}
+                    style={{ color: active ? '#FFFFFF' : palette.brandHighlight }}
                   >
                     · {tab.count}
                   </span>
@@ -443,9 +575,15 @@ export const HomeScreen: React.FC = () => {
         </div>
       )}
 
-      {/* VIEW 1: PURE SYMMETRICAL 2-COLUMN TILE DASHBOARD (NO CLUTTER, HALF-WIDTH MOBILE TILES) */}
+      {/* VIEW 1: PURE SYMMETRICAL TILE DASHBOARD (2-COLUMN IN PHONE VIEW, FULL MULTI-COLUMN IN DESKTOP VIEW) */}
       {effectiveView === 'tiles' && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div
+          className={
+            isMobileViewport
+              ? 'grid grid-cols-2 gap-3'
+              : 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4'
+          }
+        >
           {tiles.map((tile) => {
             const Icon = tile.icon;
             const accentColor = getAccentHex(tile.accent);
@@ -454,24 +592,35 @@ export const HomeScreen: React.FC = () => {
                 key={tile.id}
                 type="button"
                 onClick={tile.action}
-                className="group thdr-top-card thdr-surface-card-hover rounded-2xl p-4 sm:p-5 min-h-[124px] sm:min-h-[138px] flex flex-col items-center justify-center text-center gap-2.5 active:scale-[0.98] transition-all cursor-pointer"
+                className={`group thdr-top-card thdr-surface-card-hover rounded-[10px] flex flex-col items-center justify-center text-center active:scale-[0.98] transition-all cursor-pointer ${
+                  isMobileViewport
+                    ? 'p-3.5 min-h-[112px] gap-2'
+                    : 'p-4 sm:p-5 min-h-[128px] gap-2.5'
+                }`}
               >
                 <div
-                  className="flex h-12 w-12 items-center justify-center rounded-2xl border transition-transform duration-200 group-hover:scale-105"
+                  className={`flex items-center justify-center rounded-[8px] border transition-transform duration-200 group-hover:scale-105 shrink-0 ${
+                    isMobileViewport ? 'h-11 w-11' : 'h-12 w-12'
+                  }`}
                   style={{
                     backgroundColor: ColorHexCodec.hexWithAlpha(accentColor, 0.16),
-                    borderColor: ColorHexCodec.hexWithAlpha(accentColor, 0.45),
-                    color: accentColor,
+                    borderColor: ColorHexCodec.hexWithAlpha(accentColor, 0.48),
+                    color: palette.isDark ? '#FFFFFF' : accentColor,
                   }}
                 >
-                  <Icon className="h-6 w-6" />
+                  <Icon className={isMobileViewport ? 'h-5 w-5' : 'h-6 w-6'} />
                 </div>
-                <div className="w-full space-y-0.5">
-                  <div className="font-display-thdr text-xs sm:text-sm font-extrabold text-white leading-tight truncate">
+                <div className="w-full space-y-1 px-0.5">
+                  <div
+                    className={`font-nav-thdr font-semibold uppercase tracking-wide leading-snug line-clamp-2 ${
+                      isMobileViewport ? 'text-[12px]' : 'text-xs sm:text-sm'
+                    }`}
+                    style={{ color: palette.textPrimary }}
+                  >
                     {tile.title}
                   </div>
                   <div
-                    className="text-[11px] font-medium leading-snug truncate"
+                    className="text-[11px] font-medium leading-snug line-clamp-2"
                     style={{ color: palette.textMuted }}
                   >
                     {tile.subtitle}
@@ -486,38 +635,44 @@ export const HomeScreen: React.FC = () => {
       {/* VIEW 2: DEDICATED BUSINESS OVERVIEW PAGE (KPIs, Active Draft, Recent Docs & Leads) */}
       {effectiveView === 'overview' && (
         <div className="flex flex-col gap-4">
-          {!isFieldUser ? (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-              <div className="thdr-top-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+          {!isCrewLight ? (
+            <div
+              className={
+                isMobileViewport
+                  ? 'grid grid-cols-2 gap-2.5'
+                  : 'grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4'
+              }
+            >
+              <div className="thdr-top-card rounded-[10px] p-3.5 sm:p-5 flex flex-col justify-between">
                 <div
-                  className="flex items-center justify-between text-xs font-bold"
+                  className="flex items-center justify-between font-nav-thdr text-xs font-semibold uppercase tracking-wider"
                   style={{ color: palette.textMuted }}
                 >
                   <span>Approved</span>
-                  <DollarSign className="h-4 w-4 text-[#26B765]" />
+                  <DollarSign className="h-4 w-4 text-[#4DA3FF]" />
                 </div>
-                <div className="font-mono-num text-lg sm:text-2xl font-extrabold text-white mt-2">
+                <div className="font-mono-num text-lg sm:text-2xl font-bold text-white mt-2">
                   {EstimatorEngine.formatMoney(metrics.approvedRevenue, cur)}
                 </div>
                 <div className="mt-1.5 text-[11px]" style={{ color: palette.textMuted }}>
                   Win rate{' '}
-                  <span className="font-mono-num font-bold text-[#26B765]">
+                  <span className="font-mono-num font-bold text-[#4DA3FF]">
                     {metrics.winRate}%
                   </span>
                 </div>
               </div>
 
-              <div className="thdr-top-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+              <div className="thdr-top-card rounded-[10px] p-4 sm:p-5 flex flex-col justify-between">
                 <div
-                  className="flex items-center justify-between text-xs font-bold"
+                  className="flex items-center justify-between font-nav-thdr text-xs font-semibold uppercase tracking-wider"
                   style={{ color: palette.textMuted }}
                 >
                   <span>Net Profit</span>
-                  <TrendingUp className="h-4 w-4 text-[#FF8A24]" />
+                  <TrendingUp className="h-4 w-4 text-[#4DA3FF]" />
                 </div>
                 <div
-                  className={`font-mono-num text-lg sm:text-2xl font-extrabold mt-2 ${
-                    metrics.netProfit >= 0 ? 'text-[#26B765]' : 'text-[#EF4444]'
+                  className={`font-mono-num text-lg sm:text-2xl font-bold mt-2 ${
+                    metrics.netProfit >= 0 ? 'text-[#4DA3FF]' : 'text-[#E6E6E6]'
                   }`}
                 >
                   {EstimatorEngine.formatMoney(metrics.netProfit, cur)}
@@ -527,15 +682,15 @@ export const HomeScreen: React.FC = () => {
                 </div>
               </div>
 
-              <div className="thdr-top-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+              <div className="thdr-top-card rounded-[10px] p-4 sm:p-5 flex flex-col justify-between">
                 <div
-                  className="flex items-center justify-between text-xs font-bold"
+                  className="flex items-center justify-between font-nav-thdr text-xs font-semibold uppercase tracking-wider"
                   style={{ color: palette.textMuted }}
                 >
                   <span>Pipeline</span>
-                  <FileCheck2 className="h-4 w-4 text-[#16A8FF]" />
+                  <FileCheck2 className="h-4 w-4 text-[#4DA3FF]" />
                 </div>
-                <div className="font-mono-num text-lg sm:text-2xl font-extrabold text-white mt-2">
+                <div className="font-mono-num text-lg sm:text-2xl font-bold text-white mt-2">
                   {EstimatorEngine.formatMoney(metrics.openPipeline, cur)}
                 </div>
                 <div className="mt-1.5 text-[11px]" style={{ color: palette.textMuted }}>
@@ -543,19 +698,19 @@ export const HomeScreen: React.FC = () => {
                 </div>
               </div>
 
-              <div className="thdr-top-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+              <div className="thdr-top-card rounded-[10px] p-4 sm:p-5 flex flex-col justify-between">
                 <div
-                  className="flex items-center justify-between text-xs font-bold"
+                  className="flex items-center justify-between font-nav-thdr text-xs font-semibold uppercase tracking-wider"
                   style={{ color: palette.textMuted }}
                 >
                   <span>Hours &amp; Leads</span>
-                  <Clock className="h-4 w-4 text-[#8CCBFF]" />
+                  <Clock className="h-4 w-4 text-[#4DA3FF]" />
                 </div>
-                <div className="font-mono-num text-lg sm:text-2xl font-extrabold text-white mt-2">
+                <div className="font-mono-num text-lg sm:text-2xl font-bold text-white mt-2">
                   {metrics.totalHours.toFixed(1)} hrs
                 </div>
                 <div className="mt-1.5 text-[11px]" style={{ color: palette.textMuted }}>
-                  <span className="font-mono-num font-bold text-[#FF8A24]">
+                  <span className="font-mono-num font-bold text-[#4DA3FF]">
                     {metrics.newLeadsCount} new
                   </span>{' '}
                   · {metrics.activeEmployeesCount} crew
@@ -563,28 +718,36 @@ export const HomeScreen: React.FC = () => {
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              <div className="thdr-top-card rounded-2xl p-4">
-                <div className="text-xs font-bold" style={{ color: palette.textMuted }}>
+            <div
+              className={
+                isMobileViewport ? 'grid grid-cols-2 gap-2.5' : 'grid grid-cols-2 sm:grid-cols-3 gap-3'
+              }
+            >
+              <div className="thdr-top-card rounded-[10px] p-4">
+                <div className="font-nav-thdr text-xs font-semibold uppercase" style={{ color: palette.textMuted }}>
                   Shift Hours
                 </div>
-                <div className="font-mono-num text-xl font-extrabold text-white mt-1.5">
+                <div className="font-mono-num text-xl font-bold text-white mt-1.5">
                   {metrics.totalHours.toFixed(1)} hrs
                 </div>
               </div>
-              <div className="thdr-top-card rounded-2xl p-4">
-                <div className="text-xs font-bold" style={{ color: palette.textMuted }}>
+              <div className="thdr-top-card rounded-[10px] p-4">
+                <div className="font-nav-thdr text-xs font-semibold uppercase" style={{ color: palette.textMuted }}>
                   Open Checklists
                 </div>
-                <div className="font-mono-num text-xl font-extrabold text-white mt-1.5">
+                <div className="font-mono-num text-xl font-bold text-white mt-1.5">
                   {openChecklistsCount}
                 </div>
               </div>
-              <div className="thdr-top-card rounded-2xl p-4 col-span-2 sm:col-span-1">
-                <div className="text-xs font-bold" style={{ color: palette.textMuted }}>
+              <div
+                className={`thdr-top-card rounded-[10px] p-4 ${
+                  isMobileViewport ? 'col-span-2' : 'col-span-2 sm:col-span-1'
+                }`}
+              >
+                <div className="font-nav-thdr text-xs font-semibold uppercase" style={{ color: palette.textMuted }}>
                   Field Estimates
                 </div>
-                <div className="font-mono-num text-xl font-extrabold text-white mt-1.5">
+                <div className="font-mono-num text-xl font-bold text-white mt-1.5">
                   {savedEstimatesCount}
                 </div>
               </div>
@@ -592,29 +755,36 @@ export const HomeScreen: React.FC = () => {
           )}
 
           {/* Quick Actions */}
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5">
-            <ThdrPrimaryButton orangeAccent onClick={() => startNewEstimate(null)}>
-              <Plus className="h-4 w-4" />
-              <span>New Estimate</span>
-            </ThdrPrimaryButton>
-            {!isFieldUser && (
-              <ThdrPrimaryButton onClick={() => startNewProposal(null)}>
+          <div
+            className={
+              isMobileViewport
+                ? 'grid grid-cols-1 gap-2.5'
+                : 'flex flex-wrap items-center gap-2.5'
+            }
+          >
+            {isCrewLight ? (
+              <ThdrPrimaryButton orangeAccent onClick={() => startNewEstimate(null)}>
+                <Plus className="h-4 w-4" />
+                <span>New Estimate</span>
+              </ThdrPrimaryButton>
+            ) : (
+              <ThdrPrimaryButton orangeAccent onClick={() => startNewProposal(null)}>
                 <FileCheck2 className="h-4 w-4" />
                 <span>New Proposal</span>
               </ThdrPrimaryButton>
             )}
-            {user && !isFieldUser && (
+            {user && !isCrewLight && (
               <button
                 type="button"
                 onClick={() => void syncLocalDataToCloud()}
-                className="col-span-2 sm:col-span-1 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-bold whitespace-nowrap transition-colors hover:border-[#16A8FF] cursor-pointer"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[8px] border px-4 py-2 font-nav-thdr text-xs font-semibold whitespace-nowrap transition-colors hover:border-[#0078FF] cursor-pointer"
                 style={{
-                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.65),
+                  backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.72),
                   borderColor: palette.outline,
                   color: palette.textPrimary,
                 }}
               >
-                <Cloud className="h-4 w-4 text-[#26B765]" />
+                <Cloud className="h-4 w-4 text-[#4DA3FF]" />
                 <span>
                   {cloudSyncState === 'syncing' ? 'Syncing Cloud...' : 'Push Local to Cloud'}
                 </span>
@@ -624,15 +794,21 @@ export const HomeScreen: React.FC = () => {
 
           {hasActiveDraft && (
             <ThdrCard accentBorder>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div
+                className={
+                  isMobileViewport
+                    ? 'flex flex-col gap-3'
+                    : 'flex flex-col sm:flex-row sm:items-center justify-between gap-3'
+                }
+              >
                 <div className="min-w-0">
                   <div
-                    className="text-xs font-extrabold tracking-wide"
+                    className="font-nav-thdr text-xs font-semibold uppercase tracking-wide"
                     style={{ color: palette.brandHighlight }}
                   >
                     Active {documentTypeTitle(draft.docType)} Draft
                   </div>
-                  <div className="mt-0.5 truncate text-base font-extrabold text-white">
+                  <div className="mt-0.5 truncate text-base font-bold text-white">
                     {draft.project.trim() || 'Untitled Project'}
                     {draft.customer.trim() ? ` — ${draft.customer.trim()}` : ''}
                   </div>
@@ -641,12 +817,15 @@ export const HomeScreen: React.FC = () => {
                     style={{ color: palette.textMuted }}
                   >
                     {draft.rooms.length} room{draft.rooms.length === 1 ? '' : 's'} · Total{' '}
-                    <span className="font-extrabold" style={{ color: palette.accent }}>
+                    <span className="font-bold text-[#4DA3FF]">
                       {EstimatorEngine.formatMoney(takeoff.grandTotal, cur)}
                     </span>
                   </div>
                 </div>
-                <ThdrPrimaryButton orangeAccent onClick={() => setRoute('estimator')}>
+                <ThdrPrimaryButton
+                  orangeAccent
+                  onClick={() => setRoute(isCrewLight ? 'estimator' : 'proposal_builder')}
+                >
                   <span>Resume {documentTypeTitle(draft.docType)}</span>
                   <ArrowRight className="h-4 w-4" />
                 </ThdrPrimaryButton>
@@ -655,14 +834,22 @@ export const HomeScreen: React.FC = () => {
           )}
 
           {/* Recent Estimates & Proposals + Leads */}
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-            <ThdrCard className="xl:col-span-8 p-0! overflow-hidden flex flex-col">
+          <div
+            className={
+              isMobileViewport ? 'grid grid-cols-1 gap-3.5' : 'grid grid-cols-1 xl:grid-cols-12 gap-4'
+            }
+          >
+            <ThdrCard
+              className={`${
+                isMobileViewport ? '' : 'xl:col-span-8'
+              } p-0! overflow-hidden flex flex-col`}
+            >
               <div
                 className="px-5 py-4 border-b flex items-center justify-between gap-3"
                 style={{ borderColor: palette.outlineSubtle }}
               >
                 <div>
-                  <h3 className="text-sm sm:text-base font-extrabold text-white font-display-thdr">
+                  <h3 className="text-sm sm:text-base font-bold text-white font-display-thdr uppercase">
                     Recent Estimates &amp; Proposals
                   </h3>
                   <p className="text-xs mt-0.5" style={{ color: palette.textMuted }}>
@@ -671,9 +858,8 @@ export const HomeScreen: React.FC = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setRoute('saved_estimates')}
-                  className="inline-flex items-center gap-1 text-xs font-extrabold whitespace-nowrap hover:underline cursor-pointer"
-                  style={{ color: palette.accent }}
+                  onClick={() => setRoute(isCrewLight ? 'saved_estimates' : 'proposals')}
+                  className="inline-flex items-center gap-1 font-nav-thdr text-xs font-semibold whitespace-nowrap hover:underline cursor-pointer text-[#4DA3FF]"
                 >
                   <span>View All</span>
                   <ArrowUpRight className="h-3.5 w-3.5" />
@@ -686,11 +872,16 @@ export const HomeScreen: React.FC = () => {
                     className="h-8 w-8 mx-auto opacity-65"
                     style={{ color: palette.brandHighlight }}
                   />
-                  <div className="text-sm font-extrabold text-white">No estimates saved yet</div>
+                  <div className="text-sm font-bold text-white">No proposals or estimates saved yet</div>
                   <div className="pt-1">
-                    <ThdrPrimaryButton orangeAccent onClick={() => startNewEstimate(null)}>
+                    <ThdrPrimaryButton
+                      orangeAccent
+                      onClick={() =>
+                        isCrewLight ? startNewEstimate(null) : startNewProposal(null)
+                      }
+                    >
                       <FilePlus2 className="h-4 w-4" />
-                      <span>Create First Estimate</span>
+                      <span>{isCrewLight ? 'Create First Estimate' : 'Create First Proposal'}</span>
                     </ThdrPrimaryButton>
                   </div>
                 </div>
@@ -699,7 +890,7 @@ export const HomeScreen: React.FC = () => {
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr
-                        className="border-b font-bold"
+                        className="border-b font-semibold"
                         style={{
                           borderColor: palette.outlineSubtle,
                           backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.45),
@@ -716,16 +907,16 @@ export const HomeScreen: React.FC = () => {
                       {recentDocs.map((doc) => {
                         const statusColor =
                           doc.status === ProposalStatus.APPROVED
-                            ? '#26B765'
+                            ? '#4DA3FF'
                             : doc.status === ProposalStatus.SENT
-                              ? '#FF8A24'
+                              ? '#FFFFFF'
                               : doc.status === ProposalStatus.DECLINED
-                                ? '#EF4444'
-                                : '#8CCBFF';
+                                ? '#9BB4D4'
+                                : '#E6E6E6';
                         return (
                           <tr
                             key={doc.id}
-                            className="transition-colors hover:bg-[#16A8FF]/10"
+                            className="transition-colors hover:bg-[#0078FF]/12"
                             style={{ borderColor: palette.outlineSubtle }}
                           >
                             <td className="py-3 px-4">
@@ -735,27 +926,26 @@ export const HomeScreen: React.FC = () => {
                               </div>
                             </td>
                             <td
-                              className="py-3 px-3 font-bold capitalize"
+                              className="py-3 px-3 font-nav-thdr font-semibold capitalize"
                               style={{ color: statusColor }}
                             >
                               {doc.status}
                             </td>
-                            <td className="py-3 px-3 text-right font-mono-num font-extrabold text-white">
+                            <td className="py-3 px-3 text-right font-mono-num font-bold text-white">
                               {EstimatorEngine.formatMoney(doc.total, cur)}
                             </td>
                             <td className="py-3 px-4 text-right whitespace-nowrap space-x-3">
                               <button
                                 type="button"
                                 onClick={() => loadSavedProposal(doc, true)}
-                                className="font-extrabold hover:underline cursor-pointer"
-                                style={{ color: palette.accent }}
+                                className="font-nav-thdr font-semibold hover:underline cursor-pointer text-[#4DA3FF]"
                               >
                                 Open
                               </button>
                               <button
                                 type="button"
                                 onClick={() => printSavedProposal(doc)}
-                                className="font-bold text-[#8CCBFF] hover:text-white cursor-pointer"
+                                className="font-nav-thdr font-semibold text-[#E6E6E6] hover:text-white cursor-pointer"
                               >
                                 PDF
                               </button>
@@ -769,15 +959,19 @@ export const HomeScreen: React.FC = () => {
               )}
             </ThdrCard>
 
-            {!isFieldUser && (
-              <ThdrCard className="xl:col-span-4 p-0! overflow-hidden flex flex-col">
+            {!isCrewLight && (
+              <ThdrCard
+                className={`${
+                  isMobileViewport ? '' : 'xl:col-span-4'
+                } p-0! overflow-hidden flex flex-col`}
+              >
                 <div
                   className="px-5 py-4 border-b flex items-center justify-between gap-2"
                   style={{ borderColor: palette.outlineSubtle }}
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <Inbox className="h-4 w-4 text-[#FF8A24] shrink-0" />
-                    <h3 className="text-sm sm:text-base font-extrabold text-white font-display-thdr truncate">
+                    <Inbox className="h-4 w-4 text-[#4DA3FF] shrink-0" />
+                    <h3 className="text-sm sm:text-base font-bold text-white font-display-thdr uppercase truncate">
                       Website Quote Leads
                     </h3>
                   </div>
@@ -787,8 +981,7 @@ export const HomeScreen: React.FC = () => {
                       setBusinessSubView('leads');
                       setActiveView('leads_reports');
                     }}
-                    className="text-xs font-extrabold whitespace-nowrap hover:underline cursor-pointer"
-                    style={{ color: palette.accent }}
+                    className="font-nav-thdr text-xs font-semibold whitespace-nowrap hover:underline cursor-pointer text-[#4DA3FF]"
                   >
                     Manage
                   </button>
@@ -811,17 +1004,17 @@ export const HomeScreen: React.FC = () => {
                           setBusinessSubView('leads');
                           setActiveView('leads_reports');
                         }}
-                        className="w-full text-left p-4 space-y-1 transition-colors hover:bg-[#16A8FF]/10 cursor-pointer"
+                        className="w-full text-left p-4 space-y-1 transition-colors hover:bg-[#0078FF]/12 cursor-pointer"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-extrabold text-white truncate">
+                          <span className="text-xs font-bold text-white truncate">
                             {lead.name}
                           </span>
-                          <span className="text-[11px] font-bold capitalize text-[#FF8A24] shrink-0">
+                          <span className="font-nav-thdr text-[11px] font-semibold capitalize text-[#4DA3FF] shrink-0">
                             {lead.status}
                           </span>
                         </div>
-                        <div className="text-xs font-semibold text-[#8CCBFF]">
+                        <div className="text-xs font-medium text-[#E6E6E6]/85">
                           {lead.serviceType}
                         </div>
                       </button>
@@ -839,11 +1032,7 @@ export const HomeScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openPdfPreview()}
-                    className="w-full min-h-[40px] rounded-xl border px-3 py-2 text-xs font-extrabold text-white hover:border-[#16A8FF] transition-colors cursor-pointer"
-                    style={{
-                      backgroundColor: ColorHexCodec.hexWithAlpha(palette.surfaceVariant, 0.72),
-                      borderColor: palette.outline,
-                    }}
+                    className="w-full min-h-[40px] rounded-[8px] thdr-btn-steel px-3 py-2 font-nav-thdr text-xs font-semibold text-white cursor-pointer"
                   >
                     Preview Active Draft PDF
                   </button>
@@ -854,42 +1043,54 @@ export const HomeScreen: React.FC = () => {
         </div>
       )}
 
-      {/* VIEW 3: EMPLOYEES, TEAM ACCESS & SHIFT TIME MANAGEMENT */}
-      {effectiveView === 'employees' && !isFieldUser && (
-        <div className="admin-translucent-canvas flex flex-col gap-5">
-          <TeamAccessPanel variant="glass" />
-          <AdminTimeManagementSection />
-        </div>
-      )}
+      <Suspense
+        fallback={
+          <div className="p-6 text-center text-xs font-bold text-[#4DA3FF]">
+            Loading section...
+          </div>
+        }
+      >
+        {/* VIEW 3: EMPLOYEES, TEAM ACCESS & SHIFT TIME MANAGEMENT */}
+        {effectiveView === 'employees' && !isCrewLight && (
+          <div className="admin-translucent-canvas flex flex-col gap-5">
+            <TeamAccessPanel variant="glass" />
+            <AdminTimeManagementSection />
+          </div>
+        )}
 
-      {/* VIEW 4: CUSTOMERS DIRECTORY */}
-      {effectiveView === 'customers' && <CustomersScreen embedded />}
+        {/* VIEW 4: CUSTOMERS DIRECTORY */}
+        {effectiveView === 'customers' && <CustomersScreen embedded />}
 
-      {/* VIEW 5: WEBSITE SETTINGS, BRAND STUDIO & SERVICE GALLERY FOLDERS */}
-      {effectiveView === 'website_settings' && !isFieldUser && (
-        <div className="admin-translucent-canvas flex flex-col gap-5">
-          <AdminSettingsSection hideTeamAccess hideAppSettings />
-        </div>
-      )}
+        {/* VIEW 5: WEBSITE SETTINGS, BRAND STUDIO & SERVICE GALLERY FOLDERS */}
+        {effectiveView === 'website_settings' && !isCrewLight && (
+          <div className="admin-translucent-canvas flex flex-col gap-5">
+            <AdminSettingsSection hideTeamAccess hideAppSettings />
+          </div>
+        )}
 
-      {/* VIEW 6: WEBSITE LEADS & FINANCIAL REPORTS */}
-      {effectiveView === 'leads_reports' && !isFieldUser && (
-        <div className="admin-translucent-canvas flex flex-col gap-4">
-          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
+        {/* VIEW 6: WEBSITE LEADS & FINANCIAL REPORTS */}
+        {effectiveView === 'leads_reports' && !isCrewLight && (
+          <div className="admin-translucent-canvas flex flex-col gap-4">
+            <div
+              className={
+                isMobileViewport
+                  ? 'grid grid-cols-2 gap-2'
+                  : 'grid grid-cols-2 sm:flex sm:items-center gap-2'
+              }
+            >
               <button
                 type="button"
                 onClick={() => setBusinessSubView('leads')}
-                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold cursor-pointer transition-all"
-                style={{
-                  background:
-                    businessSubView === 'leads'
-                      ? palette.primary
-                      : ColorHexCodec.hexWithAlpha(palette.surface, 0.72),
-                  border: `1.5px solid ${
-                    businessSubView === 'leads' ? palette.brandHighlight : palette.outline
-                  }`,
-                  color: '#FFFFFF',
-                }}
+                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border-[1.5px] px-4 py-2 text-xs font-extrabold cursor-pointer transition-all"
+                style={
+                  businessSubView === 'leads'
+                    ? getElectricTabStyle(palette)
+                    : {
+                        backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.72),
+                        borderColor: palette.outline,
+                        color: '#FFFFFF',
+                      }
+                }
               >
                 <Inbox className="h-4 w-4" />
                 <span>Leads ({quoteRequests.length})</span>
@@ -897,30 +1098,30 @@ export const HomeScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setBusinessSubView('reports')}
-                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold cursor-pointer transition-all"
-                style={{
-                  background:
-                    businessSubView === 'reports'
-                      ? palette.primary
-                      : ColorHexCodec.hexWithAlpha(palette.surface, 0.72),
-                  border: `1.5px solid ${
-                    businessSubView === 'reports' ? palette.brandHighlight : palette.outline
-                  }`,
-                  color: '#FFFFFF',
-                }}
+                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border-[1.5px] px-4 py-2 text-xs font-extrabold cursor-pointer transition-all"
+                style={
+                  businessSubView === 'reports'
+                    ? getElectricTabStyle(palette)
+                    : {
+                        backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.72),
+                        borderColor: palette.outline,
+                        color: '#FFFFFF',
+                      }
+                }
               >
                 <BarChart3 className="h-4 w-4" />
                 <span>Reports &amp; Expenses</span>
               </button>
             </div>
 
-          {businessSubView === 'leads' ? (
-            <AdminLeadsSection onConvertNavigate={() => setRoute('estimator')} />
-          ) : (
-            <AdminReportsSection />
-          )}
-        </div>
-      )}
+            {businessSubView === 'leads' ? (
+              <AdminLeadsSection onConvertNavigate={() => setRoute('estimator')} />
+            ) : (
+              <AdminReportsSection />
+            )}
+          </div>
+        )}
+      </Suspense>
     </div>
   );
 };

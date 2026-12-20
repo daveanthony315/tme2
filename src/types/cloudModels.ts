@@ -4,7 +4,8 @@ export type WorkspaceMode =
   | 'field_app'
   | 'client_proposal'
   | 'platform_owner'
-  | 'privacy_policy';
+  | 'privacy_policy'
+  | 'subscribe';
 
 export type PlatformRole =
   | 'platform_owner'
@@ -16,17 +17,286 @@ export type TenantMemberRole = 'contractor_admin' | 'contractor_field';
 
 export type LicensePlanTier = 'founder' | 'starter' | 'pro' | 'enterprise';
 
+export type SubscriptionPlanTier = Exclude<LicensePlanTier, 'founder'>;
+
 export type LicenseStatus = 'active' | 'trial' | 'suspended';
 
+export type SubscriptionApplicationStatus = 'pending' | 'approved' | 'rejected';
+
+export type SubscriptionBillingCycle = 'monthly' | 'annual';
+
+export interface SubscriptionApplicationRecord {
+  id: string;
+  applicantUid: string;
+  applicantEmail: string;
+  contactName: string;
+  companyName: string;
+  phone: string;
+  serviceArea: string;
+  desiredDomain: string;
+  planTier: SubscriptionPlanTier;
+  billingCycle: SubscriptionBillingCycle;
+  requestedSeats: number;
+  notes: string;
+  status: SubscriptionApplicationStatus;
+  approvedTenantId: string;
+  ownerNotes: string;
+  createdAtLabel?: string;
+  createdAtMs?: number;
+}
+
+export interface SubscriptionPlanOption {
+  tier: SubscriptionPlanTier;
+  name: string;
+  tagline: string;
+  monthlyPrice: number;
+  annualMonthlyPrice: number;
+  includedSeats: number;
+  recommended?: boolean;
+  highlights: string[];
+}
+
+export const SUBSCRIPTION_PLAN_CATALOG: SubscriptionPlanOption[] = [
+  {
+    tier: 'starter',
+    name: 'Starter Contractor',
+    tagline: 'Solo remodelers & small crews ready to digitize estimating and client proposals.',
+    monthlyPrice: 99,
+    annualMonthlyPrice: 79,
+    includedSeats: 3,
+    highlights: [
+      'Up to 3 verified Google team seats (Admin + Field)',
+      'Dedicated Contractor Website & Customer Self-Estimator',
+      'Full Mobile Field Estimator + Printable Proposals',
+      'Custom Price Book, Customers & Lead Inbox',
+    ],
+  },
+  {
+    tier: 'pro',
+    name: 'Pro Remodeler',
+    tagline: 'Growing contracting teams running active job sites, crews, and branded proposals.',
+    monthlyPrice: 199,
+    annualMonthlyPrice: 159,
+    includedSeats: 10,
+    recommended: true,
+    highlights: [
+      'Up to 10 verified Google team seats (Admins + Field Crew)',
+      'Employee Light Crew App (Time Logs, Checklists & Messaging)',
+      'Custom Domain White-Label Website & Project Galleries',
+      'Job Costing, Expenses, Profit Reports & Google Workspace Sync',
+    ],
+  },
+  {
+    tier: 'enterprise',
+    name: 'Enterprise Fleet',
+    tagline: 'Multi-crew contracting operations requiring high seat capacity and priority onboarding.',
+    monthlyPrice: 349,
+    annualMonthlyPrice: 279,
+    includedSeats: 35,
+    highlights: [
+      'Up to 35 verified Google team seats with role-based access',
+      'Full White-Label Brand Templates & Priority Domain Setup',
+      'Unlimited Estimates, Shared Proposals & Client Approvals',
+      'Direct Owner Support Channel & Dedicated Onboarding',
+    ],
+  },
+];
+
 export type PlatformOwnerSection =
+  | 'overview'
+  | 'notifications'
+  | 'live_website'
+  | 'field_full'
+  | 'field_light'
+  | 'ops_dashboard'
+  | 'ops_estimating'
+  | 'ops_estimate_builder'
+  | 'ops_saved_estimates'
+  | 'ops_proposals'
+  | 'ops_proposal_builder'
+  | 'ops_leads'
+  | 'ops_price_book'
+  | 'ops_customers'
+  | 'ops_time_management'
+  | 'ops_crew_hub'
+  | 'ops_reports'
+  | 'ops_google_workspace'
+  | 'ops_settings'
   | 'contractors'
+  | 'analysis'
+  | 'communications'
+  | 'users'
   | 'domains'
   | 'templates'
-  | 'users'
   | 'infrastructure';
+
+export type FieldAppLaunchVariant = 'full' | 'employee_light';
+export type FieldViewportMode = 'mobile' | 'desktop';
+
+export type RegistrationCommCategory =
+  | 'onboarding'
+  | 'registration'
+  | 'billing_license'
+  | 'domain_setup'
+  | 'support'
+  | 'announcement';
+
+export type RegistrationCommStatus = 'open' | 'awaiting_subscriber' | 'resolved';
+
+export type EmailDeliveryStatus = 'sent' | 'logged_fallback' | 'not_sent';
+
+export interface RegistrationCommRecord {
+  id: string;
+  tenantId: string;
+  companyName: string;
+  senderUid: string;
+  senderEmail: string;
+  senderName: string;
+  senderRole: 'platform_owner' | 'contractor_admin';
+  recipientEmail: string;
+  category: RegistrationCommCategory;
+  subject: string;
+  body: string;
+  status: RegistrationCommStatus;
+  pinned: boolean;
+  applicationId?: string;
+  applicantUid?: string;
+  emailDeliveryStatus?: EmailDeliveryStatus;
+  emailRecipient?: string;
+  createdAtLabel?: string;
+  createdAtMs?: number;
+}
+
+export type NotificationSourceSurface =
+  | 'customer_website'
+  | 'client_proposal'
+  | 'potential_subscriber'
+  | 'field_app'
+  | 'subscriber_admin'
+  | 'system_owner';
+
+export type NotificationCategory =
+  | 'quote_lead'
+  | 'preliminary_estimate'
+  | 'proposal_response'
+  | 'subscription_application'
+  | 'subscriber_update'
+  | 'registration_email'
+  | 'crew_message'
+  | 'crew_checklist'
+  | 'time_entry'
+  | 'invite_claimed';
+
+export type NotificationPriority = 'normal' | 'high' | 'urgent';
+export type NotificationStatus = 'unread' | 'read' | 'resolved';
+export type NotificationAudience = 'owner_only' | 'tenant_admins' | 'all_staff';
+export type NotificationActorRole =
+  | 'public'
+  | 'client'
+  | 'applicant'
+  | 'contractor_field'
+  | 'contractor_admin'
+  | 'platform_owner';
+
+export interface PlatformNotificationRecord {
+  id: string;
+  tenantId: string;
+  companyName: string;
+  sourceSurface: NotificationSourceSurface;
+  category: NotificationCategory;
+  priority: NotificationPriority;
+  status: NotificationStatus;
+  audience: NotificationAudience;
+  title: string;
+  message: string;
+  actorUid: string;
+  actorName: string;
+  actorEmail: string;
+  actorRole: NotificationActorRole;
+  applicationId?: string;
+  commId?: string;
+  leadId?: string;
+  shareId?: string;
+  checklistId?: string;
+  messageId?: string;
+  timeEntryId?: string;
+  emailDispatched?: boolean;
+  emailDeliveryStatus?: EmailDeliveryStatus;
+  emailRecipient?: string;
+  targetSection?: string;
+  createdAtLabel?: string;
+  createdAtMs?: number;
+}
+
+export type UserWorkflowLockState =
+  | 'platform_owner'
+  | 'contractor_admin_active'
+  | 'subscriber_pending'
+  | 'subscriber_rejected'
+  | 'subscriber_suspended'
+  | 'employee_field_locked'
+  | 'public_visitor';
+
+export type PendingOnboardingTenantSentinel = 'pending_onboarding';
+export const PENDING_ONBOARDING_TENANT_ID: PendingOnboardingTenantSentinel = 'pending_onboarding';
+
+export type RegistrationLayerHealth = 'healthy' | 'warning' | 'critical';
+
+export interface RegistrationLayerMetric {
+  id: string;
+  layerNumber: number;
+  title: string;
+  subtitle: string;
+  health: RegistrationLayerHealth;
+  score: number;
+  summary: string;
+  findings: string[];
+}
+
+export interface TenantRegistrationAuditRow {
+  tenantId: string;
+  companyName: string;
+  slug: string;
+  licenseStatus: LicenseStatus;
+  planTier: LicensePlanTier;
+  ownerEmail: string;
+  primaryDomain: string;
+  boundDomainsCount: number;
+  storefrontReady: boolean;
+  activeMembers: number;
+  pausedMembers: number;
+  adminCount: number;
+  fieldCrewCount: number;
+  seatLimit: number;
+  pendingInvites: number;
+  claimedInvites: number;
+  openComms: number;
+  readinessScore: number;
+  issues: string[];
+}
+
+export interface RegistrationLayerReport {
+  analyzedAt: string;
+  overallScore: number;
+  totalTenants: number;
+  activeTenants: number;
+  trialTenants: number;
+  suspendedTenants: number;
+  totalActiveSeats: number;
+  totalSeatCapacity: number;
+  totalPendingInvites: number;
+  totalClaimedInvites: number;
+  inviteClaimRatePct: number;
+  totalUserMemberships: number;
+  boundDomainsCount: number;
+  orphanDomainsCount: number;
+  layers: RegistrationLayerMetric[];
+  tenantAudits: TenantRegistrationAuditRow[];
+}
 
 export type WebAdminSection =
   | 'dashboard'
+  | 'notifications'
   | 'estimating'
   | 'estimate_builder'
   | 'saved_estimates'
@@ -39,6 +309,7 @@ export type WebAdminSection =
   | 'time_management'
   | 'crew_hub'
   | 'reports'
+  | 'owner_comms'
   | 'settings';
 
 export const PLATFORM_OWNER_EMAIL = 'daveanthony315@gmail.com';
@@ -119,12 +390,12 @@ export interface MasterBrandingTemplate {
 export const DEFAULT_MASTER_TEMPLATES: MasterBrandingTemplate[] = [
   {
     id: 'blueprint_nightfall',
-    name: 'Blueprint Nightfall Glass',
-    description: 'Smoked translucent navy glass over architectural photography with warm amber CTAs.',
-    accentHex: '#F5832B',
-    surfaceHex: '#1C395B',
-    bgHex: '#0B1630',
-    glassOpacity: 64,
+    name: 'THDR Blueprint Master',
+    description: 'Midnight Navy architectural blueprint surfaces, brushed-steel panels, and Electric Blue illumination.',
+    accentHex: '#0078FF',
+    surfaceHex: '#10284B',
+    bgHex: '#0B1F3B',
+    glassOpacity: 82,
     headerLogoMode: 'emblem_and_text',
     footerLogoMode: 'wide_logo',
     heroBackdropMode: 'photo',
@@ -132,12 +403,12 @@ export const DEFAULT_MASTER_TEMPLATES: MasterBrandingTemplate[] = [
   },
   {
     id: 'slate_workshop',
-    name: 'Slate Workshop Steel',
-    description: 'Deep charcoal slate panels with cool steel accents for commercial and exterior trades.',
-    accentHex: '#38BDF8',
-    surfaceHex: '#1E293B',
-    bgHex: '#0F172A',
-    glassOpacity: 68,
+    name: 'THDR Deep Steel Drafting',
+    description: 'Deep recessed Midnight Navy panels with high-contrast Electric Blue drafting accents.',
+    accentHex: '#4DA3FF',
+    surfaceHex: '#162E52',
+    bgHex: '#08172E',
+    glassOpacity: 86,
     headerLogoMode: 'wide_logo',
     footerLogoMode: 'wide_logo',
     heroBackdropMode: 'photo',
@@ -145,12 +416,12 @@ export const DEFAULT_MASTER_TEMPLATES: MasterBrandingTemplate[] = [
   },
   {
     id: 'craftsman_pine',
-    name: 'Craftsman Timber & Pine',
-    description: 'Forest slate glass paired with warm copper actions for residential remodelers.',
-    accentHex: '#EA580C',
-    surfaceHex: '#17332A',
-    bgHex: '#0C1F1A',
-    glassOpacity: 66,
+    name: 'THDR Brushed Steel Studio',
+    description: 'High-contrast Light Steel Gray accents paired with Midnight Navy brushed-steel surfaces.',
+    accentHex: '#0052B8',
+    surfaceHex: '#1C3B66',
+    bgHex: '#0B1F3B',
+    glassOpacity: 80,
     headerLogoMode: 'emblem_and_text',
     footerLogoMode: 'emblem_and_text',
     heroBackdropMode: 'photo',
@@ -353,11 +624,24 @@ export const CREW_CHECKLIST_TEMPLATES: {
   },
 ];
 
+export interface SharedProposalServiceDetail {
+  serviceId: string;
+  serviceName: string;
+  itemName: string;
+  description: string;
+  pdfDescriptionEnabled: boolean;
+  quantity: number;
+  unit: string;
+  rate: number;
+  lineTotal: number;
+}
+
 export interface SharedProposalRoomSummary {
   name: string;
   side: 'interior' | 'exterior';
   dimensions: string;
   services: string[];
+  serviceDetails?: SharedProposalServiceDetail[];
   roomTotal: number;
 }
 
@@ -434,8 +718,8 @@ export interface GalleryPhotoRecord {
 export const DEFAULT_PUBLIC_PROFILE: PublicProfileData = {
   companyName: 'The House DR CNY',
   tagline: 'Residential Remodeling & Precision Contracting',
-  serviceArea: 'Syracuse & Central New York',
-  phoneDisplay: '(315) 555-0194',
+  serviceArea: 'Utica, New York and surrounding areas',
+  phoneDisplay: '315-794-1702',
   emailDisplay: 'estimates@thehousedrcny.com',
   heroHeadline: 'Transparent home remodeling backed by room-by-room estimates.',
   heroSubheadline:

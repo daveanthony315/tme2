@@ -168,6 +168,7 @@ export interface CustomerSubcategoryDef {
   secondaryTrimHighRate?: number;
   secondaryDoorLowRate?: number;
   secondaryDoorHighRate?: number;
+  serviceId?: string;
 }
 
 export interface CustomerCategoryDef {
@@ -820,6 +821,7 @@ export function buildUnifiedCustomerCategories(
         ),
         fallbackLowRate: ConstructionMaterialCalculator.round2(lowRate),
         fallbackHighRate: ConstructionMaterialCalculator.round2(highRate),
+        serviceId: (item.serviceId ?? '').trim() || undefined,
       });
     }
 
@@ -867,6 +869,34 @@ export interface CustomerEstimateResult {
   // Strict High-to-Low Range ONLY (never a single price)
   lowEstimate: number;
   highEstimate: number;
+  // Linked customer-facing Master Price Book service metadata (resolved by service_id)
+  matchedServiceId?: string;
+  serviceDescription?: string;
+  pdfDescriptionEnabled?: boolean;
+}
+
+function resolveMatchedCustomerPriceBookItem(
+  sub: CustomerSubcategoryDef,
+  priceBook: PriceBookItem[]
+): PriceBookItem | null {
+  if (sub.serviceId) {
+    const byId = priceBook.find(
+      (it) => (it.serviceId ?? '').trim() === sub.serviceId && it.active !== false
+    );
+    if (byId) return byId;
+  }
+  const cleanTerms = sub.priceBookTerms.map((t) => t.toLowerCase());
+  const inCat = priceBook.filter((item) => {
+    if (item.active === false) return false;
+    const cleanCat = item.category.replace(/^\d+\s*/, '').toLowerCase();
+    return cleanTerms.some((t) => cleanCat === t || cleanCat.includes(t));
+  });
+  if (inCat.length === 0) return null;
+  if (sub.priceBookItemPattern) {
+    const matched = inCat.find((it) => sub.priceBookItemPattern!.test(it.item));
+    if (matched) return matched;
+  }
+  return inCat[0] ?? null;
 }
 
 function resolvePriceBookRange(
@@ -1363,7 +1393,7 @@ export function computeCustomerEstimate(
     }
 
     case 'unit_count': {
-      const qty = Math.max(0, input.unitCount ?? 1);
+      const qty = Math.max(0, input.unitCount ?? 0);
       totalOpeningsCount = qty;
       if (qty > 0) {
         summaryParts.push(`Quantity: ${qtyFormatter.format(qty)} EA`);
@@ -1387,6 +1417,8 @@ export function computeCustomerEstimate(
     totalSidingSquares > 0 ||
     totalOpeningsCount > 0;
 
+  const matchedPbItem = resolveMatchedCustomerPriceBookItem(sub, priceBook);
+
   return {
     categoryLabel: category.label,
     subcategoryLabel: sub.label,
@@ -1403,6 +1435,9 @@ export function computeCustomerEstimate(
       summaryParts.length > 0 ? summaryParts.join(' · ') : 'No measurements entered yet',
     lowEstimate: ConstructionMaterialCalculator.round2(lowEstimate),
     highEstimate: ConstructionMaterialCalculator.round2(Math.max(lowEstimate, highEstimate)),
+    matchedServiceId: matchedPbItem?.serviceId ?? undefined,
+    serviceDescription: matchedPbItem?.description?.trim() || undefined,
+    pdfDescriptionEnabled: matchedPbItem ? matchedPbItem.pdfDescriptionEnabled !== false : false,
   };
 }
 
@@ -1643,7 +1678,16 @@ export const EstimatorEngine = {
         continue;
       }
       const current = updated[service] ?? createRoomServiceSelection(service);
-      const chosen = items.find((it) => it.item === current.selectedPbItemName) ?? items[0];
+      const currentSid = (current.selectedServiceId ?? '').trim();
+      const chosenById = currentSid
+        ? items.find((it) => (it.serviceId ?? '').trim() === currentSid) ??
+          priceBook.find((it) => (it.serviceId ?? '').trim() === currentSid)
+        : undefined;
+      const chosen =
+        chosenById ??
+        items.find((it) => it.item === current.selectedPbItemName) ??
+        items.find((it) => it.active !== false) ??
+        items[0];
       const effectiveUnit = getEffectiveUnit(current, chosen.unit);
       const basis = this.effectiveBasisForSelection(current, chosen, effectiveUnit);
       const rate = current.rateInitialized
@@ -1652,9 +1696,34 @@ export const EstimatorEngine = {
       const qty = current.quantityManual
         ? Math.max(0, current.quantity)
         : this.defaultQty(effectiveUnit, d, room, service, basis, current);
+
+      const nextServiceId = (chosen.serviceId ?? '').trim();
+      const serviceChanged =
+        Boolean(currentSid && nextServiceId && currentSid !== nextServiceId) ||
+        Boolean(current.selectedPbItemName && current.selectedPbItemName !== chosen.item);
+      const keepLockedSnapshot =
+        Boolean(current.descriptionSnapshotLocked) &&
+        !serviceChanged &&
+        Boolean((current.serviceDescriptionSnapshot ?? '').trim());
+
+      const resolvedDescription = keepLockedSnapshot
+        ? current.serviceDescriptionSnapshot ?? ''
+        : (chosen.description ?? '').trim();
+      const resolvedPdfEnabled = keepLockedSnapshot
+        ? current.pdfDescriptionEnabledSnapshot !== false
+        : chosen.pdfDescriptionEnabled !== false;
+
       updated[service] = {
         ...current,
+        selectedServiceId: nextServiceId,
         selectedPbItemName: chosen.item,
+        serviceDescriptionSnapshot: resolvedDescription,
+        pdfDescriptionEnabledSnapshot: resolvedPdfEnabled,
+        descriptionSnapshotAt: keepLockedSnapshot
+          ? current.descriptionSnapshotAt
+          : current.descriptionSnapshotAt || new Date().toISOString(),
+        descriptionSnapshotLocked: keepLockedSnapshot ? true : Boolean(current.descriptionSnapshotLocked),
+        missingDescriptionFlag: !resolvedDescription || !nextServiceId,
         rate,
         rateInitialized: true,
         quantity: qty,
@@ -1688,7 +1757,14 @@ export const EstimatorEngine = {
         const items = this.pbItemsForService(service, priceBook);
         if (items.length === 0) continue;
         const sel = room.serviceSelections[service] ?? createRoomServiceSelection(service);
-        const chosen = items.find((it) => it.item === sel.selectedPbItemName) ?? items[0];
+        const selSid = (sel.selectedServiceId ?? '').trim();
+        const chosen =
+          (selSid
+            ? items.find((it) => (it.serviceId ?? '').trim() === selSid) ??
+              priceBook.find((it) => (it.serviceId ?? '').trim() === selSid)
+            : undefined) ??
+          items.find((it) => it.item === sel.selectedPbItemName) ??
+          items[0];
         const effectiveUnit = getEffectiveUnit(sel, chosen.unit);
         const basis = this.effectiveBasisForSelection(sel, chosen, effectiveUnit);
         const autoQty = this.defaultQty(effectiveUnit, d, room, service, basis, sel);

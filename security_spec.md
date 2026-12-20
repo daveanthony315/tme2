@@ -7,6 +7,7 @@
 4. **Published Proposal Privacy**: `sharedProposals` allows unauthenticated `get` strictly by valid document ID (`isValidId(shareId)`), forbids public `list`, excludes internal contractor cost/margin fields, and permits only a single client state transition from `pending` to `approved` or `revision_requested` via `affectedKeys().hasOnly(['clientStatus', 'clientResponseNote', 'updatedAt'])`. Once `approved`, non-admin clients cannot mutate the proposal again (Terminal State Lock).
 5. **Temporal Integrity & Immortality**: `createdAt == request.time` on create; `updatedAt == request.time` on create and update; `ownerId` and `createdAt` are immutable on update.
 6. **Zero-Cost List Guards**: Every `allow list` validates `resource.data` directly without `get()` or `exists()` lookups.
+7. **Notification & Registration Comms Isolation**: `/platformNotifications` is readable, listable, updatable, and deletable strictly by `isPlatformOwner()`, while validated creates are restricted by authenticated role/identity or public website/proposal actions tied to an existing tenant. `/tenants/{tenantId}/notifications` enforces strict tenant Admin reads or `audience == 'all_staff'` reads for verified active crew, and restricts mutations to `status` and `updatedAt`. Pre-approval `/registrationComms` threads (`tenantId == 'pending_onboarding'`) isolate access strictly to `applicantUid == request.auth.uid` and `isPlatformOwner()`.
 
 ## 2. The "Dirty Dozen" Adversarial Payloads (All Must Return PERMISSION_DENIED)
 1. **Identity Spoofing on Estimate Create**: Authenticated user A writes `/estimates/est_1` with `ownerId: "user_B"`.
@@ -21,3 +22,6 @@
 10. **Lead Status Tampering at Create**: Public visitor submits `/quoteRequests/req_1` with `status: "converted"` instead of `"new"`.
 11. **Oversized String DoS**: Public visitor submits `/quoteRequests/req_2` with a 50,000-character `scopeDescription`.
 12. **Self-Assigned Admin Escalation**: Authenticated user writes `/admins/{uid}` to grant themselves admin rights.
+13. **Cross-Tenant Notification Snooping**: Contractor Admin or Field User on Tenant A attempts `list` or `get` on `/platformNotifications` or `/tenants/tenantB/notifications`.
+14. **Notification Privilege Spoofing**: Field user attempts to create `/platformNotifications/{id}` with `sourceSurface: 'system_owner'` or `actorUid: 'someone_else'`.
+
