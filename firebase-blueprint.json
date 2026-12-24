@@ -314,6 +314,7 @@
         "estimatedHours": { "type": "number" },
         "rooms": { "type": "array", "description": "Bounded list of up to 50 EstimateRoom maps." },
         "manualMaterials": { "type": "object" },
+        "includeMaterials": { "type": "boolean" },
         "revisionNotes": { "type": "string", "maxLength": 2000 },
         "shareToken": { "type": "string", "maxLength": 128 },
         "savedAt": { "type": "string", "maxLength": 64 },

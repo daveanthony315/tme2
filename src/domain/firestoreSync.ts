@@ -87,6 +87,8 @@ export function firestoreDocToSavedProposal(data: Record<string, unknown>): Save
     detailsVisible: false,
     rooms,
     manualMaterials,
+    includeMaterials:
+      typeof data.includeMaterials === 'boolean' ? data.includeMaterials : undefined,
     discountText: String(data.discountText ?? '0'),
     taxText: String(data.taxText ?? '0'),
     revisionNotes: String(data.revisionNotes ?? ''),
@@ -145,6 +147,9 @@ export async function upsertEstimateToCloud(
     estimatedHours: clampNum(record.estimatedHours ?? 0, 0, 100000),
     rooms: stripUndefined(draft.rooms.slice(0, 50)),
     manualMaterials: stripUndefined(draft.manualMaterials),
+    ...(typeof draft.includeMaterials === 'boolean'
+      ? { includeMaterials: draft.includeMaterials }
+      : {}),
     revisionNotes: clampStr(draft.revisionNotes ?? record.revisionNotes ?? '', 2000),
     shareToken: clampStr(draft.shareToken ?? record.shareToken ?? '', 128),
     savedAt: clampStr(record.savedAt, 64),

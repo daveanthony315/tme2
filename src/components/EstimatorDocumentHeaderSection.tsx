@@ -1,9 +1,10 @@
 import React from 'react';
-import { ChevronDown, ChevronUp, FileCheck2, FolderOpen } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, ChevronUp, FileCheck2, FolderOpen } from 'lucide-react';
 import { useEstimator } from '../context/EstimatorContext';
 import {
   ThdrCard,
   ThdrDropdownField,
+  ThdrPrimaryButton,
   ThdrSecondaryButton,
   ThdrSubCard,
   ThdrTextField,
@@ -14,6 +15,7 @@ import {
   PROPOSAL_STATUS_LABELS,
   ProposalStatus,
   documentTypeTitle,
+  shouldIncludeMaterialsInDocument,
 } from '../types/models';
 import { getElectricTabStyle } from '../theme/palette';
 
@@ -21,11 +23,13 @@ export const EstimatorDocumentHeaderSection: React.FC<{
   modeDocType?: DocumentType;
   restrictToEstimate?: boolean;
   onOpenSavedList?: () => void;
-}> = ({ modeDocType, restrictToEstimate = false, onOpenSavedList }) => {
+  onContinueToScope?: () => void;
+}> = ({ modeDocType, restrictToEstimate = false, onOpenSavedList, onContinueToScope }) => {
   const {
     draft,
     customers,
     savedProposals,
+    settings,
     palette,
     setDraftDocType,
     setDraftField,
@@ -42,6 +46,8 @@ export const EstimatorDocumentHeaderSection: React.FC<{
   const savedCount = restrictToEstimate
     ? savedProposals.filter((p) => p.docType === DocumentType.ESTIMATE).length
     : savedProposals.length;
+  const hasCoreDetails = Boolean(draft.customer.trim() || draft.project.trim());
+  const materialsIncluded = shouldIncludeMaterialsInDocument(draft, settings);
 
   const handleOpenSaved = () => {
     if (onOpenSavedList) {
@@ -57,6 +63,11 @@ export const EstimatorDocumentHeaderSection: React.FC<{
     } else {
       startNewProposal(null);
     }
+  };
+
+  const handleDoneDetails = () => {
+    setDraftField({ detailsVisible: false });
+    onContinueToScope?.();
   };
 
   return (
@@ -80,7 +91,7 @@ export const EstimatorDocumentHeaderSection: React.FC<{
           <button
             type="button"
             onClick={handleOpenSaved}
-            className="flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer hover:brightness-95"
+            className="flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer hover:brightness-95 whitespace-nowrap shrink-0"
             style={{
               backgroundColor: ColorHexCodec.hexWithAlpha(palette.surface, 0.72),
               borderColor: palette.outlineSubtle,
@@ -93,7 +104,7 @@ export const EstimatorDocumentHeaderSection: React.FC<{
           <button
             type="button"
             onClick={handleNewDocument}
-            className="flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer hover:brightness-95"
+            className="flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer hover:brightness-95 whitespace-nowrap shrink-0"
             style={{
               backgroundColor: ColorHexCodec.hexWithAlpha(palette.accent, 0.16),
               borderColor: palette.accent,
@@ -109,22 +120,49 @@ export const EstimatorDocumentHeaderSection: React.FC<{
       {/* Collapsible Customer & Proposal/Estimate Details */}
       <ThdrSubCard className="mt-4">
         <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="text-sm font-extrabold">
-              {documentTypeTitle(effectiveDocType)} Details &amp; Customer
+          <button
+            type="button"
+            onClick={() => setDraftField({ detailsVisible: !draft.detailsVisible })}
+            className="min-w-0 flex-1 flex items-center gap-2.5 text-left cursor-pointer"
+          >
+            <span
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
+              style={{
+                backgroundColor: hasCoreDetails
+                  ? ColorHexCodec.hexWithAlpha(palette.accent, 0.2)
+                  : ColorHexCodec.hexWithAlpha(palette.primary, 0.16),
+                color: hasCoreDetails ? palette.accent : palette.brandHighlight,
+              }}
+            >
+              {hasCoreDetails && !draft.detailsVisible ? (
+                <Check className="h-3.5 w-3.5" />
+              ) : draft.detailsVisible ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <div className="text-sm font-extrabold">
+                {documentTypeTitle(effectiveDocType)} Details &amp; Customer
+              </div>
+              <div className="truncate text-xs" style={{ color: palette.textMuted }}>
+                {draft.customer.trim() || 'No customer selected'} ·{' '}
+                {draft.project.trim() || 'Untitled project'} · {draft.date || 'No date'}
+                {!restrictToEstimate && isProposal
+                  ? ` · ${PROPOSAL_STATUS_LABELS[draft.proposalStatus]}`
+                  : ''}
+                {` · ${materialsIncluded ? 'Materials Included' : 'Materials Excluded'}`}
+              </div>
             </div>
-            <div className="truncate text-xs" style={{ color: palette.textMuted }}>
-              {draft.customer.trim() || 'No customer selected'} ·{' '}
-              {draft.project.trim() || 'Untitled project'} · {draft.date || 'No date'}
-            </div>
-          </div>
+          </button>
           <ThdrSecondaryButton
             onClick={() => setDraftField({ detailsVisible: !draft.detailsVisible })}
-            className="!min-h-[36px] !px-3 !py-1.5 !text-xs"
+            className="!min-h-[36px] !px-3 !py-1.5 !text-xs shrink-0"
           >
             {draft.detailsVisible ? (
               <>
-                <span>Hide Details</span>
+                <span>Collapse</span>
                 <ChevronUp className="h-4 w-4" />
               </>
             ) : (
@@ -260,6 +298,55 @@ export const EstimatorDocumentHeaderSection: React.FC<{
                 />
               </>
             )}
+
+            <div
+              className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t"
+              style={{ borderColor: palette.outlineSubtle }}
+            >
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="text-xs font-bold" style={{ color: palette.textMuted }}>
+                  Materials Takeoff
+                </span>
+                <div
+                  className="inline-grid grid-cols-2 rounded-xl border p-1 gap-1"
+                  style={{
+                    backgroundColor: ColorHexCodec.hexWithAlpha(palette.bg, 0.72),
+                    borderColor: palette.outlineSubtle,
+                  }}
+                >
+                  {[
+                    { value: true, label: 'Include' },
+                    { value: false, label: 'Exclude' },
+                  ].map((opt) => {
+                    const active = materialsIncluded === opt.value;
+                    return (
+                      <button
+                        key={String(opt.value)}
+                        type="button"
+                        onClick={() => setDraftField({ includeMaterials: opt.value })}
+                        className="rounded-lg border px-3 py-1 text-xs font-extrabold transition-all cursor-pointer"
+                        style={
+                          active
+                            ? getElectricTabStyle(palette)
+                            : {
+                                backgroundColor: 'transparent',
+                                borderColor: 'transparent',
+                                color: palette.textMuted,
+                              }
+                        }
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <ThdrPrimaryButton orangeAccent={isProposal} onClick={handleDoneDetails}>
+                <span>Continue to Scope</span>
+                <ArrowRight className="h-4 w-4" />
+              </ThdrPrimaryButton>
+            </div>
           </div>
         )}
       </ThdrSubCard>

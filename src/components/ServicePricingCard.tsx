@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronUp, RotateCcw, Trash2 } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, ChevronUp, RotateCcw, Trash2 } from 'lucide-react';
 import { useEstimator } from '../context/EstimatorContext';
 import {
   SelectablePill,
   ThdrDropdownField,
   ThdrNumberField,
+  ThdrPrimaryButton,
   ThdrSecondaryButton,
   ThdrSubCard,
   ThdrTextField,
@@ -33,7 +34,18 @@ import {
 export const ServicePricingCard: React.FC<{
   room: EstimateRoom;
   service: string;
-}> = ({ room, service }) => {
+  expanded?: boolean;
+  onToggleExpand?: () => void;
+  onDoneAdvance?: () => void;
+  doneButtonLabel?: string;
+}> = ({
+  room,
+  service,
+  expanded: controlledExpanded,
+  onToggleExpand,
+  onDoneAdvance,
+  doneButtonLabel = 'Done Pricing',
+}) => {
   const {
     draft,
     priceBook,
@@ -44,7 +56,18 @@ export const ServicePricingCard: React.FC<{
     resetRoomServiceQty,
   } = useEstimator();
 
+  const [internalExpanded, setInternalExpanded] = useState(true);
   const [scopeOpen, setScopeOpen] = useState(false);
+
+  const isExpanded =
+    controlledExpanded !== undefined ? controlledExpanded : internalExpanded;
+  const handleToggle = () => {
+    if (onToggleExpand) {
+      onToggleExpand();
+    } else {
+      setInternalExpanded((prev) => !prev);
+    }
+  };
 
   const pbItems = EstimatorEngine.pbItemsForService(service, priceBook);
   const sel = room.serviceSelections[service] ?? createRoomServiceSelection(service);
@@ -149,33 +172,57 @@ export const ServicePricingCard: React.FC<{
     });
   };
 
+  const hasPriceReady = lineTotal > 0;
+
   return (
-    <ThdrSubCard className="border-l-4" >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-extrabold">{service}</span>
-            <span
-              className="rounded-full px-2 py-0.5 text-[11px] font-bold font-mono-num"
-              style={{
-                backgroundColor: ColorHexCodec.hexWithAlpha(palette.primary, 0.16),
-                color: palette.brandHighlight,
-              }}
-            >
-              {EstimatorEngine.formatQty(sel.quantity)} {effectiveUnit} ×{' '}
-              {EstimatorEngine.formatMoney(sel.rate, settings.currencySymbol)}
-            </span>
+    <ThdrSubCard
+      className={`transition-colors ${isExpanded ? 'ring-1 ring-[#0078FF]/55' : ''}`}
+    >
+      <button
+        type="button"
+        onClick={handleToggle}
+        className="flex w-full items-center justify-between gap-2 text-left cursor-pointer"
+      >
+        <div className="flex items-start gap-2.5 min-w-0 flex-1">
+          <span
+            className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
+            style={{
+              backgroundColor: hasPriceReady && !isExpanded
+                ? ColorHexCodec.hexWithAlpha(palette.accent, 0.2)
+                : ColorHexCodec.hexWithAlpha(palette.primary, 0.16),
+              color: hasPriceReady && !isExpanded ? palette.accent : palette.brandHighlight,
+            }}
+          >
+            {hasPriceReady && !isExpanded ? (
+              <Check className="h-3.5 w-3.5" />
+            ) : isExpanded ? (
+              <ChevronUp className="h-4 w-4" />
+            ) : (
+              <ChevronDown className="h-4 w-4" />
+            )}
+          </span>
+
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="text-sm font-extrabold">{service}</span>
+              <span
+                className="text-xs font-mono-num font-bold"
+                style={{ color: palette.brandHighlight }}
+              >
+                {EstimatorEngine.formatQty(sel.quantity)} {effectiveUnit} ×{' '}
+                {EstimatorEngine.formatMoney(sel.rate, settings.currencySymbol)}
+              </span>
+            </div>
+            {(chosen || sel.selectedSubcategories.length > 0) && (
+              <div className="mt-0.5 text-xs truncate" style={{ color: palette.textMuted }}>
+                {chosen ? chosen.item : ''}
+                {chosen && sel.selectedSubcategories.length > 0 ? ' · ' : ''}
+                {sel.selectedSubcategories.length > 0
+                  ? `Scope: ${sel.selectedSubcategories.join(', ')}`
+                  : ''}
+              </div>
+            )}
           </div>
-          {chosen && (
-            <div className="mt-0.5 text-xs truncate" style={{ color: palette.textMuted }}>
-              {chosen.item}
-            </div>
-          )}
-          {sel.selectedSubcategories.length > 0 && (
-            <div className="mt-1 text-xs font-semibold" style={{ color: palette.accent }}>
-              Subcategories: {sel.selectedSubcategories.join(', ')}
-            </div>
-          )}
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -186,22 +233,24 @@ export const ServicePricingCard: React.FC<{
             {EstimatorEngine.formatMoney(lineTotal, settings.currencySymbol)}
           </div>
         </div>
-      </div>
+      </button>
 
-      {/* Price Book Item Picker */}
-      {pbItems.length > 0 ? (
-        <div className="mt-3">
-          <ThdrDropdownField
-            label="Price Book Rate Item"
-            value={chosen?.serviceId || chosen?.item || ''}
-            options={pbItems.map((it) => ({
-              value: it.serviceId || it.item,
-              label: `${it.serviceId ? `[${it.serviceId}] ` : ''}${it.item} (${EstimatorEngine.formatMoney(it.benchmarkUnitPrice, settings.currencySymbol)} / ${it.unit})`,
-            }))}
-            onChange={handleSelectPbItem}
-          />
-        </div>
-      ) : (
+      {isExpanded && (
+        <>
+          {/* Price Book Item Picker */}
+          {pbItems.length > 0 ? (
+            <div className="mt-3">
+              <ThdrDropdownField
+                label="Price Book Rate Item"
+                value={chosen?.serviceId || chosen?.item || ''}
+                options={pbItems.map((it) => ({
+                  value: it.serviceId || it.item,
+                  label: `${it.serviceId ? `[${it.serviceId}] ` : ''}${it.item} (${EstimatorEngine.formatMoney(it.benchmarkUnitPrice, settings.currencySymbol)} / ${it.unit})`,
+                }))}
+                onChange={handleSelectPbItem}
+              />
+            </div>
+          ) : (
         <div
           className="mt-2 rounded-lg p-2 text-xs"
           style={{
@@ -499,7 +548,7 @@ export const ServicePricingCard: React.FC<{
           rows={2}
         />
 
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => toggleRoomService(room.id, service)}
@@ -514,8 +563,24 @@ export const ServicePricingCard: React.FC<{
             <Trash2 className="h-3.5 w-3.5" />
             <span>Remove {service}</span>
           </button>
+
+          <ThdrPrimaryButton
+            onClick={() => {
+              if (onDoneAdvance) {
+                onDoneAdvance();
+              } else {
+                handleToggle();
+              }
+            }}
+            className="!min-h-[36px] !px-3.5 !py-1.5 !text-xs"
+          >
+            <span>{doneButtonLabel}</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </ThdrPrimaryButton>
         </div>
       </div>
+        </>
+      )}
     </ThdrSubCard>
   );
 };

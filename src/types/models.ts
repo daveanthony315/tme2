@@ -404,6 +404,7 @@ export interface EstimateDraft {
   detailsVisible: boolean;
   rooms: EstimateRoom[];
   manualMaterials: Record<string, number>;
+  includeMaterials?: boolean;
   discountText: string;
   taxText: string;
   revisionNotes?: string;
@@ -412,6 +413,16 @@ export interface EstimateDraft {
   generatedPdfUrl?: string;
   generatedPdfRef?: string;
   generatedPdfAt?: string;
+}
+
+export function shouldIncludeMaterialsInDocument(
+  draft: Pick<EstimateDraft, 'includeMaterials'> | null | undefined,
+  settings: Pick<AppSettings, 'pdfShowMaterialsTable'> | null | undefined
+): boolean {
+  if (typeof draft?.includeMaterials === 'boolean') {
+    return draft.includeMaterials;
+  }
+  return settings?.pdfShowMaterialsTable ?? true;
 }
 
 export interface SavedProposal {

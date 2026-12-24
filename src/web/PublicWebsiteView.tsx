@@ -1,20 +1,30 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Building2,
   Calculator,
   CalendarCheck,
   Check,
   CheckCircle2,
+  ChevronDown,
   ClipboardCheck,
+  ExternalLink,
   FolderOpen,
   Hammer,
+  HardHat,
   Home,
+  Layers,
+  LayoutGrid,
+  LogIn,
+  LogOut,
   Mail,
   MapPin,
   Menu,
   Phone,
   Ruler,
+  Shield,
   ShieldCheck,
+  Smartphone,
   Trees,
   UserCheck,
   X,
@@ -32,6 +42,7 @@ import { useEstimator } from '../context/EstimatorContext';
 import { useBackHandler } from '../hooks/useBackNavigation';
 import { EstimatorEngine } from '../domain/estimatorEngine';
 import { GalleryPhotoSide } from '../types/cloudModels';
+import { resolveFieldAppOrigin } from '../utils/hostRouting';
 import {
   DIVISION_COVERS,
   buildServiceFolders,
@@ -101,12 +112,30 @@ type WebsiteView =
 
 type TopNavId = 'home' | 'services' | 'estimator' | 'gallery' | 'contact';
 
+type PortalLinkTarget = 'field_full' | 'field_light' | 'web_admin' | 'platform_owner' | 'subscribe';
+
+const FACEBOOK_PAGE_URL = 'https://www.facebook.com/thehousedrhomeimprovement';
+
 export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const {
     publicProfile,
     galleryPhotos,
     setMode,
     submitPublicQuoteRequest,
+    user,
+    authBusy,
+    isPlatformOwner,
+    isContractorAdmin,
+    isFieldUser,
+    isLockedPublicStorefrontHost,
+    signIn,
+    signOut,
+    launchFieldAppVariant,
+    setOwnerSection,
+    buildStandaloneFieldUrl,
+    buildEmployeeFieldUrl,
+    buildContractorAdminUrl,
+    buildSubscribeMarketingUrl,
   } = useCloudPlatform();
   const { priceBook, settings, liveSettings, palette } = useEstimator();
 
@@ -121,7 +150,9 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
   );
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const portalsMenuRef = useRef<HTMLDivElement | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [portalsMenuOpen, setPortalsMenuOpen] = useState(false);
   const [view, setView] = useState<WebsiteView>({ page: 'home' });
   const [activeNav, setActiveNav] = useState<TopNavId>('home');
   const [externalCategoryTrigger, setExternalCategoryTrigger] = useState<string | null>(null);
@@ -203,6 +234,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
 
   const navigateHomeAndScroll = (sectionId?: string, navId: TopNavId = 'home') => {
     setMobileMenuOpen(false);
+    setPortalsMenuOpen(false);
     setActiveNav(navId);
     const alreadyHome = view.page === 'home';
     setView({ page: 'home' });
@@ -223,6 +255,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
 
   const openDivisionPage = (side: GalleryPhotoSide) => {
     setMobileMenuOpen(false);
+    setPortalsMenuOpen(false);
     setActiveNav('services');
     setView({ page: 'division', side });
     scrollToTop('auto');
@@ -230,6 +263,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
 
   const openFolderPage = (folderId: string) => {
     setMobileMenuOpen(false);
+    setPortalsMenuOpen(false);
     setActiveNav(view.page === 'gallery' ? 'gallery' : 'services');
     setView({ page: 'folder', folderId });
     scrollToTop('auto');
@@ -237,6 +271,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
 
   const openGalleryDirectory = () => {
     setMobileMenuOpen(false);
+    setPortalsMenuOpen(false);
     setActiveNav('gallery');
     setView({ page: 'gallery' });
     scrollToTop('auto');
@@ -244,6 +279,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
 
   const openContactPage = (preselectedService?: string) => {
     setMobileMenuOpen(false);
+    setPortalsMenuOpen(false);
     if (preselectedService) {
       setLeadService(preselectedService);
     }
@@ -252,8 +288,30 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
     scrollToTop('auto');
   };
 
-  // Intercept phone Back button for mobile menu drawer and website sub-pages
+  // Close desktop All Links & Portals dropdown on outside click or Escape
+  useEffect(() => {
+    if (!portalsMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (portalsMenuRef.current && !portalsMenuRef.current.contains(event.target as Node)) {
+        setPortalsMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setPortalsMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [portalsMenuOpen]);
+
+  // Intercept phone Back button for mobile menu drawer, portals dropdown, and website sub-pages
   useBackHandler(mobileMenuOpen, () => setMobileMenuOpen(false), 80);
+  useBackHandler(portalsMenuOpen, () => setPortalsMenuOpen(false), 75);
   useBackHandler(
     view.page !== 'home',
     () => {
@@ -276,15 +334,74 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
 
   const openQuickCalculator = (folderId?: string | null) => {
     setMobileMenuOpen(false);
+    setPortalsMenuOpen(false);
     setEstimatorStep1Trigger({ tab: 'quick', folderId: folderId ?? null, nonce: Date.now() });
     navigateHomeAndScroll('self-estimator', 'estimator');
   };
 
   const openAiEstimator = () => {
     setMobileMenuOpen(false);
+    setPortalsMenuOpen(false);
     setEstimatorStep1Trigger({ tab: 'ai', folderId: null, nonce: Date.now() });
     navigateHomeAndScroll('self-estimator', 'estimator');
   };
+
+  const launchPortal = (target: PortalLinkTarget) => {
+    setMobileMenuOpen(false);
+    setPortalsMenuOpen(false);
+    if (isLockedPublicStorefrontHost) {
+      if (target === 'field_full') {
+        window.location.assign(buildStandaloneFieldUrl());
+      } else if (target === 'field_light') {
+        window.location.assign(buildEmployeeFieldUrl());
+      } else if (target === 'web_admin') {
+        window.location.assign(buildContractorAdminUrl());
+      } else if (target === 'subscribe') {
+        window.location.assign(buildSubscribeMarketingUrl());
+      } else {
+        window.location.assign(`${resolveFieldAppOrigin()}/?mode=owner`);
+      }
+      return;
+    }
+
+    if (target === 'field_full') {
+      launchFieldAppVariant('full');
+    } else if (target === 'field_light') {
+      launchFieldAppVariant('employee_light');
+    } else if (target === 'web_admin') {
+      setMode('web_admin');
+    } else if (target === 'subscribe') {
+      setMode('subscribe');
+    } else if (embedded) {
+      setOwnerSection('overview');
+    } else {
+      setMode('platform_owner');
+    }
+  };
+
+  const handleLoginAction = () => {
+    setMobileMenuOpen(false);
+    setPortalsMenuOpen(false);
+    if (isLockedPublicStorefrontHost) {
+      window.location.assign(buildContractorAdminUrl());
+      return;
+    }
+    void signIn();
+  };
+
+  const handleSignOutAction = () => {
+    setMobileMenuOpen(false);
+    setPortalsMenuOpen(false);
+    void signOut();
+  };
+
+  const activeWorkspaceAction = isPlatformOwner
+    ? { label: 'Owner Console', target: 'platform_owner' as PortalLinkTarget }
+    : isContractorAdmin
+      ? { label: 'Admin Portal', target: 'web_admin' as PortalLinkTarget }
+      : isFieldUser
+        ? { label: 'Field App', target: 'field_light' as PortalLinkTarget }
+        : { label: 'Contractor Plans', target: 'subscribe' as PortalLinkTarget };
 
   const launchServiceInFullEstimator = (estimatorCategoryId: string) => {
     setExternalCategoryTrigger(null);
@@ -768,7 +885,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
           borderBottom: `1.5px solid ${ColorHexCodec.hexWithAlpha(palette.primary, 0.60)}`,
         }}
       >
-          <div className="max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8 h-16 md:h-20 flex items-center justify-between gap-3 lg:gap-8">
+          <div className="max-w-[1360px] mx-auto px-4 sm:px-6 md:px-8 h-16 md:h-20 flex items-center justify-between gap-3 lg:gap-6">
             {/* Official House DR Logo */}
             <button
               type="button"
@@ -779,7 +896,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                 <img
                   src={resolvedWideLogoUrl}
                   alt={publicProfile.companyName}
-                  className="h-9 sm:h-11 md:h-12 w-auto max-w-[140px] sm:max-w-[200px] object-contain bg-transparent drop-shadow-[0_0_10px_rgba(77,163,255,0.42)]"
+                  className="h-9 sm:h-11 md:h-12 w-auto max-w-[136px] sm:max-w-[190px] object-contain bg-transparent drop-shadow-[0_0_10px_rgba(77,163,255,0.42)]"
                 />
               ) : headerLogoMode === 'emblem_and_text' ? (
                 <>
@@ -795,10 +912,10 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
               )}
             </button>
 
-            {/* Primary Navigation Links */}
+            {/* Primary Navigation Links + Condensed All Links Dropdown */}
             <nav
               aria-label="Website Navigation"
-              className="hidden lg:flex items-center gap-7 text-xs font-ui-thdr font-semibold tracking-[0.12em] uppercase"
+              className="hidden lg:flex items-center gap-5 xl:gap-6 text-xs font-ui-thdr font-semibold tracking-[0.11em] uppercase"
             >
               {topNavItems.map((item) => {
                 const isActive = activeNav === item.id;
@@ -825,26 +942,260 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                   </button>
                 );
               })}
+
+              {/* Condensed All Website & Portal Links Popover */}
+              <div ref={portalsMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setPortalsMenuOpen((prev) => !prev)}
+                  aria-expanded={portalsMenuOpen}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    portalsMenuOpen
+                      ? 'border-[#0078FF] bg-[#10284B] text-white'
+                      : 'border-[#2A4E7D]/85 bg-[#08172E]/60 text-[#E6E6E6] hover:border-[#4DA3FF] hover:text-white'
+                  }`}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
+                  <span>All Links</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                      portalsMenuOpen ? 'rotate-180 text-[#4DA3FF]' : ''
+                    }`}
+                  />
+                </button>
+
+                {portalsMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Condensed Website and Portal Directory"
+                    className="absolute right-0 mt-3 w-[540px] max-w-[92vw] rounded-[10px] border border-[#0078FF]/60 bg-[#08172E] shadow-[0_22px_50px_rgba(4,12,26,0.88)] p-5 text-left normal-case tracking-normal z-50"
+                  >
+                    <div className="grid grid-cols-2 gap-6">
+                      {/* Customer Website Links */}
+                      <div className="space-y-2">
+                        <p className="font-ui-thdr text-[11px] font-bold uppercase tracking-[0.16em] text-[#4DA3FF] pb-1 border-b border-[#2A4E7D]/70">
+                          Customer Website
+                        </p>
+                        <div className="space-y-1 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => navigateHomeAndScroll('hero', 'home')}
+                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[6px] text-[#E6E6E6] hover:bg-[#10284B] hover:text-white transition-colors cursor-pointer"
+                          >
+                            <Home className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
+                            <span>Home</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openDivisionPage('interior')}
+                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[6px] text-[#E6E6E6] hover:bg-[#10284B] hover:text-white transition-colors cursor-pointer"
+                          >
+                            <Hammer className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
+                            <span>Interior Renovations</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openDivisionPage('exterior')}
+                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[6px] text-[#E6E6E6] hover:bg-[#10284B] hover:text-white transition-colors cursor-pointer"
+                          >
+                            <Trees className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
+                            <span>Exterior Improvements</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={openAiEstimator}
+                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[6px] text-[#E6E6E6] hover:bg-[#10284B] hover:text-white transition-colors cursor-pointer"
+                          >
+                            <CalendarCheck className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
+                            <span>Self-Service Estimator</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openQuickCalculator()}
+                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[6px] text-[#E6E6E6] hover:bg-[#10284B] hover:text-white transition-colors cursor-pointer"
+                          >
+                            <Calculator className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
+                            <span>Quick Calculator</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={openGalleryDirectory}
+                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[6px] text-[#E6E6E6] hover:bg-[#10284B] hover:text-white transition-colors cursor-pointer"
+                          >
+                            <FolderOpen className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
+                            <span>Photo Gallery</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openContactPage()}
+                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[6px] text-[#E6E6E6] hover:bg-[#10284B] hover:text-white transition-colors cursor-pointer"
+                          >
+                            <Mail className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
+                            <span>Request Quote / Contact</span>
+                          </button>
+                          <a
+                            href={FACEBOOK_PAGE_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => setPortalsMenuOpen(false)}
+                            className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[6px] text-[#E6E6E6] hover:bg-[#10284B] hover:text-white transition-colors"
+                          >
+                            <span className="inline-flex items-center gap-2">
+                              <ExternalLink className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
+                              <span>Facebook Page</span>
+                            </span>
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPortalsMenuOpen(false);
+                              setMode('privacy_policy');
+                            }}
+                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[6px] text-[#E6E6E6] hover:bg-[#10284B] hover:text-white transition-colors cursor-pointer"
+                          >
+                            <ShieldCheck className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
+                            <span>Privacy Policy</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Portals, Apps & Account Links */}
+                      <div className="space-y-2 flex flex-col justify-between">
+                        <div className="space-y-2">
+                          <p className="font-ui-thdr text-[11px] font-bold uppercase tracking-[0.16em] text-[#4DA3FF] pb-1 border-b border-[#2A4E7D]/70">
+                            Apps &amp; Portals
+                          </p>
+                          <div className="space-y-1 text-xs">
+                            <button
+                              type="button"
+                              onClick={() => launchPortal('field_full')}
+                              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[6px] text-[#E6E6E6] hover:bg-[#10284B] hover:text-white transition-colors cursor-pointer"
+                            >
+                              <Smartphone className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
+                              <span>Field App (Full)</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => launchPortal('field_light')}
+                              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[6px] text-[#E6E6E6] hover:bg-[#10284B] hover:text-white transition-colors cursor-pointer"
+                            >
+                              <HardHat className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
+                              <span>Field Crew (Employee Light)</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => launchPortal('web_admin')}
+                              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[6px] text-[#E6E6E6] hover:bg-[#10284B] hover:text-white transition-colors cursor-pointer"
+                            >
+                              <Building2 className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
+                              <span>Contractor Admin Portal</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => launchPortal('platform_owner')}
+                              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[6px] text-[#E6E6E6] hover:bg-[#10284B] hover:text-white transition-colors cursor-pointer"
+                            >
+                              <Shield className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
+                              <span>Platform Owner Console</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => launchPortal('subscribe')}
+                              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[6px] text-[#E6E6E6] hover:bg-[#10284B] hover:text-white transition-colors cursor-pointer"
+                            >
+                              <Layers className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
+                              <span>Contractor Plans &amp; Subscribe</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="pt-3 border-t border-[#2A4E7D]/70 space-y-2">
+                          {user ? (
+                            <>
+                              <p className="text-[11px] text-[#E6E6E6]/75 truncate px-1">
+                                Signed in: {user.email || user.displayName}
+                              </p>
+                              <div className="grid grid-cols-2 gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => launchPortal(activeWorkspaceAction.target)}
+                                  className="px-2.5 py-2 rounded-[6px] thdr-btn-electric text-[11px] font-bold uppercase tracking-wide whitespace-nowrap cursor-pointer"
+                                >
+                                  {activeWorkspaceAction.label}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={handleSignOutAction}
+                                  className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-[6px] border border-[#2A4E7D] bg-[#0B1F3B] text-[#E6E6E6] hover:border-[#4DA3FF] hover:text-white text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap cursor-pointer"
+                                >
+                                  <LogOut className="h-3.5 w-3.5" />
+                                  <span>Sign Out</span>
+                                </button>
+                              </div>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={authBusy}
+                              onClick={handleLoginAction}
+                              className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-[8px] thdr-btn-electric text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-60"
+                            >
+                              <LogIn className="h-4 w-4" />
+                              <span>{authBusy ? 'Signing In...' : 'Team & Contractor Login'}</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
             </nav>
 
-            {/* Primary CTAs & Mobile Menu Trigger */}
+            {/* Primary CTAs, Login / Account Controls & Mobile Menu Trigger */}
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => openQuickCalculator()}
-                className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-[8px] thdr-btn-steel text-xs uppercase tracking-[0.08em] whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Calculator className="h-4 w-4 text-[#4DA3FF] shrink-0" />
-                <span>Quick Calc</span>
-              </button>
+              {user ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => launchPortal(activeWorkspaceAction.target)}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3 sm:px-3.5 py-2 rounded-[8px] thdr-btn-steel font-ui-thdr font-semibold text-[11px] sm:text-xs uppercase tracking-[0.08em] whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Shield className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
+                    <span>{activeWorkspaceAction.label}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSignOutAction}
+                    aria-label="Sign out"
+                    title="Sign Out"
+                    className="hidden sm:inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-[8px] border border-[#2A4E7D] bg-[#08172E]/85 text-[#E6E6E6] hover:border-[#4DA3FF] hover:text-white font-ui-thdr font-semibold text-xs uppercase tracking-[0.08em] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  >
+                    <LogOut className="h-3.5 w-3.5 shrink-0" />
+                    <span className="hidden xl:inline">Sign Out</span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={handleLoginAction}
+                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3 sm:px-3.5 py-2 rounded-[8px] thdr-btn-steel font-ui-thdr font-semibold text-[11px] sm:text-xs uppercase tracking-[0.08em] whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                >
+                  <LogIn className="h-3.5 w-3.5 text-[#4DA3FF] shrink-0" />
+                  <span>{authBusy ? 'Signing In...' : 'Login'}</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={openAiEstimator}
-                className="hidden sm:inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-[8px] thdr-btn-electric font-ui-thdr font-bold text-xs uppercase tracking-[0.1em] whitespace-nowrap shrink-0 cursor-pointer"
+                className="hidden md:inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-[8px] thdr-btn-electric font-ui-thdr font-bold text-xs uppercase tracking-[0.1em] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <CalendarCheck className="h-4 w-4 shrink-0" />
                 <span>Get an Estimate</span>
               </button>
+
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
@@ -878,10 +1229,10 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
           </div>
         </header>
 
-        {/* Mobile Navigation Drawer */}
+        {/* Mobile Navigation Drawer (Condensed Website, Portals & Login Access) */}
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-50 bg-[#0B1F3B]/98 backdrop-blur-md text-white flex flex-col lg:hidden">
-            <div className="flex items-center justify-between h-16 px-5 border-b border-[#0078FF]/45 bg-[#08172E]">
+            <div className="shrink-0 flex items-center justify-between h-16 px-5 border-b border-[#0078FF]/45 bg-[#08172E]">
               <img
                 src={resolvedWideLogoUrl}
                 alt={publicProfile.companyName}
@@ -896,33 +1247,159 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="flex flex-col p-6 divide-y divide-[#2A4E7D]/70">
-              {topNavItems.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={item.action}
-                  className="py-4 text-left font-display-thdr text-xl font-bold text-white hover:text-[#4DA3FF] transition-colors cursor-pointer"
-                >
-                  {item.label}
-                </button>
-              ))}
-              <div className="pt-6 space-y-3">
-                <button
-                  type="button"
-                  onClick={() => openQuickCalculator()}
-                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-[8px] thdr-btn-steel font-ui-thdr font-bold text-sm uppercase tracking-wider cursor-pointer"
-                >
-                  <Calculator className="h-4 w-4 text-[#4DA3FF]" />
-                  <span>Quick Calculator</span>
-                </button>
+            <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-6">
+              {/* Primary Estimate & Account Buttons */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {user ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => launchPortal(activeWorkspaceAction.target)}
+                      className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-[8px] thdr-btn-electric font-ui-thdr font-bold text-xs uppercase tracking-wider cursor-pointer"
+                    >
+                      <Shield className="h-4 w-4" />
+                      <span>{activeWorkspaceAction.label}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSignOutAction}
+                      className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-[8px] thdr-btn-steel font-ui-thdr font-bold text-xs uppercase tracking-wider cursor-pointer"
+                    >
+                      <LogOut className="h-4 w-4 text-[#4DA3FF]" />
+                      <span>Sign Out</span>
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={authBusy}
+                    onClick={handleLoginAction}
+                    className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-[8px] thdr-btn-electric font-ui-thdr font-bold text-xs uppercase tracking-wider cursor-pointer disabled:opacity-60"
+                  >
+                    <LogIn className="h-4 w-4" />
+                    <span>{authBusy ? 'Signing In...' : 'Team & Contractor Login'}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={openAiEstimator}
-                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-[8px] thdr-btn-electric font-ui-thdr font-bold text-sm uppercase tracking-wider cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-[8px] thdr-btn-steel font-ui-thdr font-bold text-xs uppercase tracking-wider cursor-pointer"
                 >
-                  <CalendarCheck className="h-4 w-4" />
+                  <CalendarCheck className="h-4 w-4 text-[#4DA3FF]" />
                   <span>Get an Estimate</span>
+                </button>
+              </div>
+
+              {/* Website Navigation */}
+              <div className="space-y-1.5">
+                <p className="font-ui-thdr text-[11px] font-bold uppercase tracking-[0.16em] text-[#4DA3FF]">
+                  Website Navigation
+                </p>
+                <div className="divide-y divide-[#2A4E7D]/60 border-y border-[#2A4E7D]/60">
+                  {topNavItems.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={item.action}
+                      className="w-full py-3 text-left font-display-thdr text-base font-bold text-white hover:text-[#4DA3FF] transition-colors cursor-pointer"
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => openDivisionPage('interior')}
+                    className="w-full py-3 text-left font-ui-thdr text-sm font-semibold text-[#E6E6E6] hover:text-white transition-colors cursor-pointer"
+                  >
+                    Interior Renovations Guide
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openDivisionPage('exterior')}
+                    className="w-full py-3 text-left font-ui-thdr text-sm font-semibold text-[#E6E6E6] hover:text-white transition-colors cursor-pointer"
+                  >
+                    Exterior Improvements Guide
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openQuickCalculator()}
+                    className="w-full py-3 text-left font-ui-thdr text-sm font-semibold text-[#E6E6E6] hover:text-white transition-colors cursor-pointer"
+                  >
+                    Quick Calculator
+                  </button>
+                </div>
+              </div>
+
+              {/* Condensed Apps & Portals */}
+              <div className="space-y-2">
+                <p className="font-ui-thdr text-[11px] font-bold uppercase tracking-[0.16em] text-[#4DA3FF]">
+                  Apps &amp; Portals
+                </p>
+                <div className="grid grid-cols-1 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => launchPortal('field_full')}
+                    className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-[8px] border border-[#2A4E7D] bg-[#08172E]/85 text-sm font-semibold text-white hover:border-[#4DA3FF] cursor-pointer"
+                  >
+                    <Smartphone className="h-4 w-4 text-[#4DA3FF] shrink-0" />
+                    <span>Field App (Full)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => launchPortal('field_light')}
+                    className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-[8px] border border-[#2A4E7D] bg-[#08172E]/85 text-sm font-semibold text-white hover:border-[#4DA3FF] cursor-pointer"
+                  >
+                    <HardHat className="h-4 w-4 text-[#4DA3FF] shrink-0" />
+                    <span>Field Crew (Employee Light)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => launchPortal('web_admin')}
+                    className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-[8px] border border-[#2A4E7D] bg-[#08172E]/85 text-sm font-semibold text-white hover:border-[#4DA3FF] cursor-pointer"
+                  >
+                    <Building2 className="h-4 w-4 text-[#4DA3FF] shrink-0" />
+                    <span>Contractor Admin Portal</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => launchPortal('platform_owner')}
+                    className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-[8px] border border-[#2A4E7D] bg-[#08172E]/85 text-sm font-semibold text-white hover:border-[#4DA3FF] cursor-pointer"
+                  >
+                    <Shield className="h-4 w-4 text-[#4DA3FF] shrink-0" />
+                    <span>Platform Owner Console</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => launchPortal('subscribe')}
+                    className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-[8px] border border-[#2A4E7D] bg-[#08172E]/85 text-sm font-semibold text-white hover:border-[#4DA3FF] cursor-pointer"
+                  >
+                    <Layers className="h-4 w-4 text-[#4DA3FF] shrink-0" />
+                    <span>Contractor Plans &amp; Subscribe</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Social & Legal */}
+              <div className="pt-2 border-t border-[#2A4E7D]/60 flex flex-wrap items-center justify-between gap-3 text-xs text-[#E6E6E6]/85">
+                <a
+                  href={FACEBOOK_PAGE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="inline-flex items-center gap-1.5 text-[#4DA3FF] hover:text-white font-semibold"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>Facebook Page</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setMode('privacy_policy');
+                  }}
+                  className="hover:text-white font-semibold cursor-pointer"
+                >
+                  Privacy Policy
                 </button>
               </div>
             </div>
@@ -1090,7 +1567,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                       </a>
                     </div>
                     <a
-                      href="https://www.facebook.com/search/top?q=The%20House%20Doctor%20Home%20Improvement"
+                      href="https://www.facebook.com/thehousedrhomeimprovement"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-2 font-ui-thdr font-semibold text-[#4DA3FF] hover:text-white transition-colors"
@@ -1583,11 +2060,11 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
           )}
         </div>
 
-        {/* Deep Blueprint Footer */}
+        {/* Deep Blueprint Footer (Condensed Navigation, Portals & Login Directory) */}
         <footer className="bg-[#08172E] text-white pt-16 pb-10 border-t border-[#0078FF]/45">
           <div className="max-w-[1360px] mx-auto px-5 md:px-8">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-12 border-b border-[#2A4E7D]">
-              <div className="md:col-span-5 space-y-3">
+              <div className="md:col-span-4 space-y-3">
                 <button
                   type="button"
                   onClick={() => navigateHomeAndScroll('hero', 'home')}
@@ -1619,49 +2096,29 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                   Interior renovations, kitchens &amp; bathrooms, and exterior craftsmanship
                   across {effectiveServiceArea}.
                 </p>
-              </div>
-
-              <div className="md:col-span-2 space-y-3">
-                <h4 className="font-ui-thdr text-xs font-semibold text-[#4DA3FF] uppercase tracking-[0.15em]">
-                  Interior
-                </h4>
-                <ul className="space-y-2 text-sm text-[#E6E6E6]/85">
-                  {interiorFolders.slice(0, 6).map((folder) => (
-                    <li key={folder.folderId}>
-                      <button
-                        type="button"
-                        onClick={() => openFolderPage(folder.folderId)}
-                        className="hover:text-white transition-colors cursor-pointer"
-                      >
-                        {folder.title}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="md:col-span-2 space-y-3">
-                <h4 className="font-ui-thdr text-xs font-semibold text-[#4DA3FF] uppercase tracking-[0.15em]">
-                  Exterior
-                </h4>
-                <ul className="space-y-2 text-sm text-[#E6E6E6]/85">
-                  {exteriorFolders.slice(0, 6).map((folder) => (
-                    <li key={folder.folderId}>
-                      <button
-                        type="button"
-                        onClick={() => openFolderPage(folder.folderId)}
-                        className="hover:text-white transition-colors cursor-pointer"
-                      >
-                        {folder.title}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                <div className="pt-1 flex flex-wrap items-center gap-4 text-xs text-[#E6E6E6]/85">
+                  <a
+                    href={`tel:${effectivePhoneClean}`}
+                    className="inline-flex items-center gap-1.5 hover:text-white transition-colors font-mono-num"
+                  >
+                    <Phone className="h-3.5 w-3.5 text-[#4DA3FF]" />
+                    <span>{effectivePhone}</span>
+                  </a>
+                  <a
+                    href={FACEBOOK_PAGE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-[#4DA3FF] hover:text-white transition-colors font-semibold"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>Facebook Page</span>
+                  </a>
+                </div>
               </div>
 
               <div className="md:col-span-3 space-y-3">
                 <h4 className="font-ui-thdr text-xs font-semibold text-[#4DA3FF] uppercase tracking-[0.15em]">
-                  Navigation &amp; Tools
+                  Services &amp; Divisions
                 </h4>
                 <ul className="space-y-2 text-sm text-[#E6E6E6]/85">
                   <li>
@@ -1670,7 +2127,7 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                       onClick={() => openDivisionPage('interior')}
                       className="hover:text-white transition-colors cursor-pointer"
                     >
-                      Interior Services
+                      Interior Renovations
                     </button>
                   </li>
                   <li>
@@ -1679,16 +2136,55 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                       onClick={() => openDivisionPage('exterior')}
                       className="hover:text-white transition-colors cursor-pointer"
                     >
-                      Exterior Services
+                      Exterior Improvements
+                    </button>
+                  </li>
+                  {interiorFolders.slice(0, 2).map((folder) => (
+                    <li key={folder.folderId}>
+                      <button
+                        type="button"
+                        onClick={() => openFolderPage(folder.folderId)}
+                        className="hover:text-white transition-colors cursor-pointer"
+                      >
+                        {folder.title}
+                      </button>
+                    </li>
+                  ))}
+                  {exteriorFolders.slice(0, 2).map((folder) => (
+                    <li key={folder.folderId}>
+                      <button
+                        type="button"
+                        onClick={() => openFolderPage(folder.folderId)}
+                        className="hover:text-white transition-colors cursor-pointer"
+                      >
+                        {folder.title}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="md:col-span-2 space-y-3">
+                <h4 className="font-ui-thdr text-xs font-semibold text-[#4DA3FF] uppercase tracking-[0.15em]">
+                  Customer Tools
+                </h4>
+                <ul className="space-y-2 text-sm text-[#E6E6E6]/85">
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => navigateHomeAndScroll('hero', 'home')}
+                      className="hover:text-white transition-colors cursor-pointer"
+                    >
+                      Home
                     </button>
                   </li>
                   <li>
                     <button
                       type="button"
-                      onClick={openGalleryDirectory}
+                      onClick={openAiEstimator}
                       className="hover:text-white transition-colors cursor-pointer"
                     >
-                      Photo Gallery
+                      Get an Estimate
                     </button>
                   </li>
                   <li>
@@ -1703,11 +2199,105 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                   <li>
                     <button
                       type="button"
+                      onClick={openGalleryDirectory}
+                      className="hover:text-white transition-colors cursor-pointer"
+                    >
+                      Photo Gallery
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
                       onClick={() => openContactPage()}
                       className="hover:text-white transition-colors cursor-pointer"
                     >
-                      Contact Us / Request Quote
+                      Contact Us
                     </button>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="md:col-span-3 space-y-3">
+                <h4 className="font-ui-thdr text-xs font-semibold text-[#4DA3FF] uppercase tracking-[0.15em]">
+                  Portals &amp; Login
+                </h4>
+                <ul className="space-y-2 text-sm text-[#E6E6E6]/85">
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => launchPortal('field_full')}
+                      className="hover:text-white transition-colors cursor-pointer"
+                    >
+                      Field App (Full)
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => launchPortal('field_light')}
+                      className="hover:text-white transition-colors cursor-pointer"
+                    >
+                      Field Crew (Employee Light)
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => launchPortal('web_admin')}
+                      className="hover:text-white transition-colors cursor-pointer"
+                    >
+                      Contractor Admin Portal
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => launchPortal('platform_owner')}
+                      className="hover:text-white transition-colors cursor-pointer"
+                    >
+                      Platform Owner Console
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => launchPortal('subscribe')}
+                      className="hover:text-white transition-colors cursor-pointer"
+                    >
+                      Contractor Plans &amp; Subscribe
+                    </button>
+                  </li>
+                  <li className="pt-1">
+                    {user ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => launchPortal(activeWorkspaceAction.target)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] thdr-btn-electric text-xs font-bold uppercase tracking-wider cursor-pointer"
+                        >
+                          <Shield className="h-3.5 w-3.5" />
+                          <span>{activeWorkspaceAction.label}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleSignOutAction}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[#2A4E7D] bg-[#0B1F3B] text-xs font-semibold text-[#E6E6E6] hover:border-[#4DA3FF] hover:text-white cursor-pointer"
+                        >
+                          <LogOut className="h-3.5 w-3.5" />
+                          <span>Sign Out</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={authBusy}
+                        onClick={handleLoginAction}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] thdr-btn-steel text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-60"
+                      >
+                        <LogIn className="h-3.5 w-3.5 text-[#4DA3FF]" />
+                        <span>{authBusy ? 'Signing In...' : 'Team & Contractor Login'}</span>
+                      </button>
+                    )}
                   </li>
                 </ul>
               </div>
@@ -1718,6 +2308,15 @@ export const PublicWebsiteView: React.FC<{ embedded?: boolean }> = ({ embedded =
                 © {new Date().getFullYear()} {publicProfile.companyName}. All rights reserved.
               </p>
               <div className="flex flex-wrap items-center gap-4 text-[#E6E6E6]/85">
+                <a
+                  href={FACEBOOK_PAGE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-white transition-colors"
+                >
+                  Facebook
+                </a>
+                <span aria-hidden="true">·</span>
                 <button
                   type="button"
                   onClick={() => setMode('privacy_policy')}

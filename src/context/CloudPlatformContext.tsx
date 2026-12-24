@@ -306,7 +306,7 @@ function parseInitialRouteFromUrl(): {
     // ignore
   }
   return {
-    mode: 'platform_owner',
+    mode: 'public_site',
     shareId: null,
     tenantSlug: null,
     standaloneField: false,
@@ -787,7 +787,6 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     });
   }, []);
   const [activeShareId, setActiveShareId] = useState<string | null>(initial.shareId);
-  const ownerAutoLandedRef = useRef(false);
 
   const [activeTenantId, setActiveTenantId] = useState<string>(
     initial.tenantSlug || FOUNDING_TENANT_ID
@@ -996,7 +995,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
     if (isLockedStandaloneFieldHost) {
       return ['field_app', 'web_admin', 'privacy_policy'];
     }
-    return ['public_site', 'subscribe', 'client_proposal', 'privacy_policy', 'web_admin', 'field_app'];
+    return ['public_site', 'subscribe', 'client_proposal', 'privacy_policy', 'web_admin', 'field_app', 'platform_owner'];
   }, [workflowLock, isLockedStandaloneFieldHost, isLockedPublicStorefrontHost]);
 
   const canSwitchTenants = useMemo(() => {
@@ -2644,15 +2643,6 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
       return;
     }
 
-    if (!ownerAutoLandedRef.current) {
-      ownerAutoLandedRef.current = true;
-      if (isPlatformOwner && !initial.hasExplicitRoute) {
-        setOwnerSectionState('overview');
-        setModeState('platform_owner');
-        return;
-      }
-    }
-
     if (workflowLock === 'employee_field_locked') {
       if (
         userMembership?.defaultTenantId &&
@@ -2991,7 +2981,7 @@ export const CloudPlatformProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const buildSubscribeMarketingUrl = useCallback(() => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const origin = resolveFieldAppOrigin();
     return `${origin}/?mode=subscribe`;
   }, []);
 

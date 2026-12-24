@@ -8,6 +8,7 @@ import {
   SavedProposal,
   documentTypeTitle,
   getEffectiveUnit,
+  shouldIncludeMaterialsInDocument,
 } from '../types/models';
 
 export interface DriveDocFile {
@@ -492,7 +493,8 @@ export function formatSavedDocumentForGoogleDoc(
     }
 
     const matEntries = Object.entries(takeoff.materials);
-    if (matEntries.length > 0) {
+    const includeMaterials = shouldIncludeMaterialsInDocument(draft, settings);
+    if (includeMaterials && matEntries.length > 0) {
       lines.push('MATERIALS TAKEOFF REFERENCE', '----------------------------------------');
       matEntries.forEach(([matName, qty]) => {
         lines.push(`• ${matName}: ${EstimatorEngine.formatQty(qty)}`);

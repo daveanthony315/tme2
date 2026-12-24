@@ -17,7 +17,7 @@ export const DEFAULT_BRAND_BACKGROUND = thdrDashboardBackdropImg;
 
 export const DEFAULT_BRAND_AUTH_LOADING_BG = thdrAuthLoadingBgImg;
 
-export const OPENING_LOADING_GIF_URL = '/assets/aistudio/20261220_012713_99f7e8d0.gif';
+export const OPENING_LOADING_GIF_URL = '/assets/aistudio/opening_splash.webp';
 
 export const DEFAULT_BRAND_STEEL_PANEL_TEXTURE = thdrSteelPanelTextureImg;
 
@@ -35,6 +35,7 @@ export const ARCHITECT_REDLINE_BACKDROP = thdrLightSteelBlueprintImg;
 export const ARCHITECT_REDLINE_MASCOT = DEFAULT_BRAND_MASCOT;
 
 const REMOVED_LEGACY_AISTUDIO_ASSETS = new Set([
+  '/assets/aistudio/20261220_012713_99f7e8d0.gif',
   '/assets/aistudio/1796791270999_72ed6737.gif',
   '/assets/aistudio/1796791270999_72ed6737.gif?v=3',
   '/assets/aistudio/Untitled_-_November_29__2026_at_20.22.46-6__3__774c126a.png',

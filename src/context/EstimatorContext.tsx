@@ -114,6 +114,7 @@ function createInitialDraft(
     detailsVisible: false,
     rooms: [],
     manualMaterials: {},
+    includeMaterials: settings.pdfShowMaterialsTable,
     discountText: '0',
     taxText:
       settings.defaultTaxPercent > 0
@@ -753,27 +754,61 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       docType,
       validUntil: prev.validUntil || plusDaysIsoDate(settings.defaultProposalValidDays),
       termsText: prev.termsText || settings.defaultProposalTerms,
+      generatedPdfId: undefined,
+      generatedPdfUrl: undefined,
+      generatedPdfRef: undefined,
+      generatedPdfAt: undefined,
     }));
   }, [settings.defaultProposalTerms, settings.defaultProposalValidDays]);
 
   const setDraftField = useCallback((patch: Partial<EstimateDraft>) => {
-    setDraft((prev) => ({ ...prev, ...patch }));
+    const isUiOnlyPatch = Object.keys(patch).every((k) => k === 'detailsVisible');
+    setDraft((prev) => ({
+      ...prev,
+      ...patch,
+      ...(isUiOnlyPatch
+        ? {}
+        : {
+            generatedPdfId: undefined,
+            generatedPdfUrl: undefined,
+            generatedPdfRef: undefined,
+            generatedPdfAt: undefined,
+          }),
+    }));
   }, []);
 
   const assignCustomerToDraft = useCallback((customer: Customer | null) => {
     if (!customer) {
-      setDraft((prev) => ({ ...prev, customerId: null }));
+      setDraft((prev) => ({
+        ...prev,
+        customerId: null,
+        generatedPdfId: undefined,
+        generatedPdfUrl: undefined,
+        generatedPdfRef: undefined,
+        generatedPdfAt: undefined,
+      }));
     } else {
       setDraft((prev) => ({
         ...prev,
         customerId: customer.id,
         customer: customer.name,
+        generatedPdfId: undefined,
+        generatedPdfUrl: undefined,
+        generatedPdfRef: undefined,
+        generatedPdfAt: undefined,
       }));
     }
   }, []);
 
   const setEstimateSide = useCallback((side: EstimateSide) => {
-    setDraft((prev) => ({ ...prev, estimateSide: side }));
+    setDraft((prev) => ({
+      ...prev,
+      estimateSide: side,
+      generatedPdfId: undefined,
+      generatedPdfUrl: undefined,
+      generatedPdfRef: undefined,
+      generatedPdfAt: undefined,
+    }));
   }, []);
 
   const addRoom = useCallback(
@@ -816,7 +851,15 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           : baseRoom;
       setDraft((prev) => ({
         ...prev,
-        rooms: [...prev.rooms, syncedRoom],
+        detailsVisible: false,
+        generatedPdfId: undefined,
+        generatedPdfUrl: undefined,
+        generatedPdfRef: undefined,
+        generatedPdfAt: undefined,
+        rooms: [
+          ...prev.rooms.map((r) => (r.expanded ? { ...r, expanded: false } : r)),
+          syncedRoom,
+        ],
       }));
       return newId;
     },
@@ -827,6 +870,10 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     (roomId: string, updater: (r: EstimateRoom) => EstimateRoom) => {
       setDraft((prev) => ({
         ...prev,
+        generatedPdfId: undefined,
+        generatedPdfUrl: undefined,
+        generatedPdfRef: undefined,
+        generatedPdfAt: undefined,
         rooms: prev.rooms.map((r) => {
           if (r.id !== roomId) return r;
           const next = updater(r);
@@ -840,17 +887,30 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const removeRoom = useCallback((roomId: string) => {
     setDraft((prev) => ({
       ...prev,
+      generatedPdfId: undefined,
+      generatedPdfUrl: undefined,
+      generatedPdfRef: undefined,
+      generatedPdfAt: undefined,
       rooms: prev.rooms.filter((r) => r.id !== roomId),
     }));
   }, []);
 
   const toggleRoomExpanded = useCallback((roomId: string) => {
-    setDraft((prev) => ({
-      ...prev,
-      rooms: prev.rooms.map((r) =>
-        r.id === roomId ? { ...r, expanded: !r.expanded } : r
-      ),
-    }));
+    setDraft((prev) => {
+      const target = prev.rooms.find((r) => r.id === roomId);
+      const willExpand = target ? !target.expanded : false;
+      return {
+        ...prev,
+        detailsVisible: willExpand ? false : prev.detailsVisible,
+        rooms: prev.rooms.map((r) =>
+          r.id === roomId
+            ? { ...r, expanded: !r.expanded }
+            : willExpand && r.expanded
+              ? { ...r, expanded: false }
+              : r
+        ),
+      };
+    });
   }, []);
 
   const toggleRoomService = useCallback(
@@ -880,6 +940,10 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     ) => {
       setDraft((prev) => ({
         ...prev,
+        generatedPdfId: undefined,
+        generatedPdfUrl: undefined,
+        generatedPdfRef: undefined,
+        generatedPdfAt: undefined,
         rooms: prev.rooms.map((room) => {
           if (room.id !== roomId) return room;
           const items = EstimatorEngine.pbItemsForService(service, priceBook);
@@ -929,6 +993,10 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
       setDraft((prev) => ({
         ...prev,
+        generatedPdfId: undefined,
+        generatedPdfUrl: undefined,
+        generatedPdfRef: undefined,
+        generatedPdfAt: undefined,
         manualMaterials: {
           ...prev.manualMaterials,
           [clean]: (prev.manualMaterials[clean] ?? 0) + qty,
@@ -943,7 +1011,14 @@ export const EstimatorProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setDraft((prev) => {
       const next = { ...prev.manualMaterials };
       delete next[name];
-      return { ...prev, manualMaterials: next };
+      return {
+        ...prev,
+        generatedPdfId: undefined,
+        generatedPdfUrl: undefined,
+        generatedPdfRef: undefined,
+        generatedPdfAt: undefined,
+        manualMaterials: next,
+      };
     });
   }, []);
 

@@ -218,7 +218,7 @@ service cloud.firestore {
           'ownerId', 'numericId', 'docType', 'status', 'customerId', 'customer', 'project',
           'date', 'validUntil', 'depositPercentText', 'termsText', 'estimateSide',
           'discountText', 'taxText', 'total', 'laborTotal', 'materialsTotal', 'estimatedHours',
-          'rooms', 'manualMaterials', 'revisionNotes', 'shareToken', 'savedAt',
+          'rooms', 'manualMaterials', 'includeMaterials', 'revisionNotes', 'shareToken', 'savedAt',
           'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.ownerId) &&
@@ -242,6 +242,7 @@ service cloud.firestore {
         data.rooms is list && data.rooms.size() <= 50 &&
         (data.rooms.size() == 0 || data.rooms[0] is map) &&
         data.manualMaterials is map &&
+        isValidOptionalBool(data, 'includeMaterials') &&
         isValidOptionalString(data, 'revisionNotes', 2000) &&
         isValidOptionalString(data, 'shareToken', 128) &&
         isValidOptionalString(data, 'savedAt', 64) &&
@@ -1029,7 +1030,7 @@ service cloud.firestore {
               incoming().diff(existing()).affectedKeys().hasOnly([
                 'customerId', 'customer', 'project', 'date', 'estimateSide',
                 'discountText', 'taxText', 'total', 'laborTotal', 'materialsTotal',
-                'estimatedHours', 'rooms', 'manualMaterials', 'revisionNotes',
+                'estimatedHours', 'rooms', 'manualMaterials', 'includeMaterials', 'revisionNotes',
                 'savedAt', 'updatedAt'
               ])
             )

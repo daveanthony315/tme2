@@ -347,6 +347,8 @@ export function decodeEstimateDraftJson(jsonStr: string): EstimateDraft {
       raw.manualMaterials && typeof raw.manualMaterials === 'object'
         ? { ...raw.manualMaterials }
         : {},
+    includeMaterials:
+      typeof raw.includeMaterials === 'boolean' ? raw.includeMaterials : undefined,
     discountText: asStr(raw.discountText, '0'),
     taxText: asStr(raw.taxText, '0'),
     revisionNotes: asStr(raw.revisionNotes, ''),
